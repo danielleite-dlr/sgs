@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 12.1-02-PLAN.md
-last_updated: "2026-11-29T23:30:36.025Z"
+stopped_at: Completed 12.1-03-PLAN.md
+last_updated: "2026-11-29T23:53:22.732Z"
 last_activity: 2026-11-29
 progress:
   total_phases: 17
   completed_phases: 13
   total_plans: 206
-  completed_plans: 198
+  completed_plans: 199
   percent: 100
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 ## Current Position
 
 Phase: 12.1 (desconto-no-agendamento-levado-comanda) — EXECUTING
-Plan: 3 of 8
+Plan: 4 of 8
 Plan: 14 of 16
 Plan: 14 of 16
 Plan: 14 of 16
@@ -164,6 +164,7 @@ Progress: [██████████] 100% (Phase 1 of 5)
 | Phase 12 P04 | 40min | 2 tasks | 4 files |
 | Phase 12.1 P01 | 35min | 2 tasks | 8 files |
 | Phase 12.1 P02 | 6min | 2 tasks | 2 files |
+| Phase 12.1 P03 | 45min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -275,6 +276,11 @@ Recent decisions affecting current work:
 - [Phase 12]: Sequência do prefill aplicada uma vez por abertura no efeito do catálogo (sem cascata)
 - [Phase 12.1]: 12.1-01: conceder-desconto é item de ação (NON_MENU_ACCESS_IDS), fora da paridade com o menu; desligar o item barra o Gerente mesmo com comanda.discount no papel
 - [Phase 12.1]: 12.1-02: itens elegíveis com bruto 0 saem do rateio; sobra do clamp vai do primeiro ao último item com folga (Σ parcelas = desconto sempre)
+- [Phase 12.1]: PA-1 (assumida): um desconto por comanda; comanda reaproveitada com desconto recusa outro (DISCOUNT_ALREADY_APPLIED), visita sem desconto herda o %
+- [Phase 12.1]: PA-2 (assumida): elegível = serviço do agendamento/pacote fora de contrato; avulso e produto sem desconto
+- [Phase 12.1]: PA-3 (assumida): itens elegíveis somem -> definição fica, valor cai a 0, sem evento automático
+- [Phase 12.1]: PA-6 (assumida): sinal não é limitado pelo total com desconto
+- [Phase 12.1]: D-03 checado no AppointmentsService antes da transação; recalcComandaTotal é o funil único do desconto
 
 ### Pending Todos
 
@@ -363,8 +369,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-11-29T23:30:36.015Z
-Stopped at: Completed 12.1-02-PLAN.md
+Last session: 2026-11-29T23:53:22.721Z
+Stopped at: Completed 12.1-03-PLAN.md
 Resume file: None
 | 2026-11-12 | fast | Montar manualmente (noivas) sem duplicar serviços do teste | ✅ |
 | 2026-11-13 | fast | Comanda: crédito do cliente em destaque no pagamento e no card da cliente | ✅ |
