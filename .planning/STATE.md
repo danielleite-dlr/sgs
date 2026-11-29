@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 12-04-PLAN.md
-last_updated: "2026-11-28T01:04:56.813Z"
-last_activity: 2026-11-28
+stopped_at: Completed 12.1-01-PLAN.md
+last_updated: "2026-11-29T23:27:37.117Z"
+last_activity: 2026-11-29
 progress:
-  total_phases: 16
+  total_phases: 17
   completed_phases: 13
-  total_plans: 198
-  completed_plans: 196
+  total_plans: 206
+  completed_plans: 197
   percent: 100
 ---
 
@@ -21,12 +21,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-05-02)
 
 **Core value:** Profissional do beleza consegue agendar, atender, cobrar e comunicar com cliente em um único fluxo — sem sair da plataforma.
-**Current focus:** Phase 12 — ajustar-cadastro-de-agendamento
+**Current focus:** Phase 12.1 — desconto-no-agendamento-levado-comanda
 
 ## Current Position
 
-Phase: 12
-Plan: Not started
+Phase: 12.1 (desconto-no-agendamento-levado-comanda) — EXECUTING
+Plan: 2 of 8
 Plan: 14 of 16
 Plan: 14 of 16
 Plan: 14 of 16
@@ -48,7 +48,7 @@ Plan: 14 of 16
 Plan: 14 of 16
 Plan: 14 of 16
 Status: Ready to execute
-Last activity: 2026-11-28
+Last activity: 2026-11-29
 
 Progress: [██████████] 100% (Phase 1 of 5)
 
@@ -162,6 +162,7 @@ Progress: [██████████] 100% (Phase 1 of 5)
 | Phase 12 P01 | 20min | 2 tasks | 2 files |
 | Phase 12 P03 | 40min | 2 tasks | 3 files |
 | Phase 12 P04 | 40min | 2 tasks | 4 files |
+| Phase 12.1 P01 | 35min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -271,6 +272,7 @@ Recent decisions affecting current work:
 - [Phase 11]: Papel ASSISTANT = linha de sistema em roles, implica isProfessional/isBridalAssistant e zera fixa/atende noiva/categorias; sem login
 - [Phase 12]: DateField com grade de mês própria, sem react-day-picker (D-09)
 - [Phase 12]: Sequência do prefill aplicada uma vez por abertura no efeito do catálogo (sem cascata)
+- [Phase 12.1]: 12.1-01: conceder-desconto é item de ação (NON_MENU_ACCESS_IDS), fora da paridade com o menu; desligar o item barra o Gerente mesmo com comanda.discount no papel
 
 ### Pending Todos
 
@@ -359,8 +361,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-11-28T00:53:38.979Z
-Stopped at: Completed 12-04-PLAN.md
+Last session: 2026-11-29T23:27:37.107Z
+Stopped at: Completed 12.1-01-PLAN.md
 Resume file: None
 | 2026-11-12 | fast | Montar manualmente (noivas) sem duplicar serviços do teste | ✅ |
 | 2026-11-13 | fast | Comanda: crédito do cliente em destaque no pagamento e no card da cliente | ✅ |

@@ -557,10 +557,10 @@ Ideias estacionadas, sem ordem. Entram no roadmap só quando a usuária promover
 **Goal:** No "Cadastrar agendamento", quem tem a permissão "Conceder desconto" lança um desconto no total (% ou R$) com motivo; a comanda mostra o desconto com quem concedeu, data/hora e motivo, e permite alterar/remover enquanto aberta, com histórico. Comissão continua sobre o valor cheio
 **Requirements**: DESC-01, DESC-02, DESC-03, DESC-04, DESC-05, DESC-06
 **Depends on:** Phase 12
-**Plans:** 8 plans
+**Plans:** 1/8 plans executed
 
 Plans:
-- [ ] 12.1-01-PLAN.md — migração (colunas de desconto, comanda_discount_events com RLS append-only) + permissão comanda.discount e item de acesso "Conceder desconto"
+- [x] 12.1-01-PLAN.md — migração (colunas de desconto, comanda_discount_events com RLS append-only) + permissão comanda.discount e item de acesso "Conceder desconto"
 - [ ] 12.1-02-PLAN.md — (TDD) rateio e validação puros do desconto (comanda-discount.ts)
 - [ ] 12.1-03-PLAN.md — funil recalcComandaTotal com desconto + desconto no createVisit com checagem de permissão + integração (rateio, comissão cheia, recálculos)
 - [ ] 12.1-04-PLAN.md — alterar/remover na comanda (setComandaDiscount/removeComandaDiscount), histórico, serialização e máscara da profissional + integração
