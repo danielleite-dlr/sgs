@@ -235,7 +235,7 @@ describe('10 — administração de acessos', () => {
     expect(pro.errors).toBeUndefined();
     const v = pro.data.memberAccess;
     expect(v.editable).toBe(true);
-    expect(v.items).toHaveLength(23);
+    expect(v.items).toHaveLength(24);
     const perfis = v.items.find((i: { id: string }) => i.id === 'profissionais-perfis');
     expect(perfis.adjustable).toBe(false);
 

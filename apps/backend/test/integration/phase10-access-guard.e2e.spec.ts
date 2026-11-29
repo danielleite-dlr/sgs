@@ -113,12 +113,12 @@ describe('10 — guard de acesso por pessoa', () => {
   });
 
   describe('myAccess', () => {
-    it('Profissional: papel do banco, 23 itens, 9 ligados, sem gerenciar acessos', async () => {
+    it('Profissional: papel do banco, 24 itens, 9 ligados, sem gerenciar acessos', async () => {
       const res = await gqlAs(w, w.tokens.proA)(MY_ACCESS);
       expect(res.errors).toBeUndefined();
       const a = res.data.myAccess;
       expect(a.roleName).toBe('PROFESSIONAL');
-      expect(a.items).toHaveLength(23);
+      expect(a.items).toHaveLength(24);
       expect(a.items.filter((i: { enabled: boolean }) => i.enabled)).toHaveLength(9);
       expect(a.canManageAccess).toBe(false);
       expect(a.items[0].adjustable).toBe(false);

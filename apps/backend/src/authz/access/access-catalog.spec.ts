@@ -6,6 +6,7 @@ import {
   ACCESS_ITEMS,
   ACCESS_ITEM_IDS,
   ALWAYS_ON_MENU_IDS,
+  NON_MENU_ACCESS_IDS,
   PLACEHOLDER_MENU_IDS,
 } from './access-catalog';
 
@@ -36,7 +37,18 @@ describe('10 — catálogo de itens de acesso', () => {
   it('ids são únicos', () => {
     const ids = ACCESS_ITEMS.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(23);
+    expect(ids).toHaveLength(24);
+  });
+
+  it('12.1 — conceder-desconto é item de ação do grupo Agenda (D-03)', () => {
+    const item = ACCESS_ITEMS.find((i) => i.id === 'conceder-desconto');
+    expect(item).toMatchObject({
+      group: 'agenda',
+      grantable: true,
+      requires: ['comanda.discount'],
+      managerPermissions: ['comanda.discount'],
+    });
+    expect([...NON_MENU_ACCESS_IDS]).toEqual(['conceder-desconto']);
   });
 
   it('requires não vazio e contido em managerPermissions', () => {
@@ -75,7 +87,8 @@ describe('10 — catálogo de itens de acesso', () => {
 
   describe('paridade com menu-config.ts', () => {
     const leaves = leafIdsFromMenu();
-    const items = [...ACCESS_ITEM_IDS];
+    const nonMenu = [...NON_MENU_ACCESS_IDS];
+    const items = [...ACCESS_ITEM_IDS].filter((id) => !nonMenu.includes(id));
     const placeholders = [...PLACEHOLDER_MENU_IDS];
     const alwaysOn = [...ALWAYS_ON_MENU_IDS];
 
@@ -83,9 +96,13 @@ describe('10 — catálogo de itens de acesso', () => {
       expect(leaves.length).toBeGreaterThan(20);
     });
 
-    it('os três conjuntos são disjuntos', () => {
-      const all = [...items, ...placeholders, ...alwaysOn];
+    it('os conjuntos são disjuntos', () => {
+      const all = [...items, ...nonMenu, ...placeholders, ...alwaysOn];
       expect(new Set(all).size).toBe(all.length);
+    });
+
+    it('itens de ação não são folhas do menu', () => {
+      for (const id of nonMenu) expect(leaves).not.toContain(id);
     });
 
     it('folhas do menu = itens + placeholders + sempre ligados', () => {

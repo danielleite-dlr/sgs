@@ -13,6 +13,7 @@ type Override = { itemId: string; enabled: boolean };
 
 const ALL_IDS = [
   'agenda',
+  'conceder-desconto',
   'clientes-todos',
   'profissionais-todos',
   'profissionais-perfis',
@@ -80,7 +81,7 @@ function access(role: Role, overrides: Override[] = []) {
 }
 
 describe('10 — resolveAccess', () => {
-  it('o catálogo tem os 23 ids da matriz', () => {
+  it('o catálogo tem os 24 ids da matriz', () => {
     expect(ACCESS_ITEMS.map((i) => i.id).sort()).toEqual([...ALL_IDS].sort());
   });
 
@@ -97,9 +98,9 @@ describe('10 — resolveAccess', () => {
     expect(item.source).toBe('DEFAULT');
   });
 
-  it('contagens da matriz: 23, 23, 15 e 9', () => {
-    expect(EXPECTED_DEFAULTS.ADMIN).toHaveLength(23);
-    expect(EXPECTED_DEFAULTS.MANAGER).toHaveLength(23);
+  it('contagens da matriz: 24, 24, 15 e 9', () => {
+    expect(EXPECTED_DEFAULTS.ADMIN).toHaveLength(24);
+    expect(EXPECTED_DEFAULTS.MANAGER).toHaveLength(24);
     expect(EXPECTED_DEFAULTS.ATTENDANT).toHaveLength(15);
     expect(EXPECTED_DEFAULTS.PROFESSIONAL).toHaveLength(9);
   });
@@ -167,7 +168,37 @@ describe('10 — resolveAccess', () => {
   it('override com id desconhecido é ignorado', () => {
     const a = access('ATTENDANT', [{ itemId: 'xyz', enabled: true }]);
     expect(a.items.has('xyz')).toBe(false);
-    expect(a.items.size).toBe(23);
+    expect(a.items.size).toBe(24);
+  });
+
+  it('12.1 — ATTENDANT ganha conceder-desconto por ajuste (D-03)', () => {
+    const a = access('ATTENDANT', [
+      { itemId: 'conceder-desconto', enabled: true },
+    ]);
+    expect(a.items.get('conceder-desconto')).toMatchObject({
+      enabled: true,
+      source: 'GRANTED',
+    });
+    expect(checkAccess(a, ['conceder-desconto'], ['comanda.discount']).ok).toBe(
+      true,
+    );
+    expect(
+      checkAccess(
+        access('ATTENDANT'),
+        ['conceder-desconto'],
+        ['comanda.discount'],
+      ).ok,
+    ).toBe(false);
+  });
+
+  it('12.1 — MANAGER com conceder-desconto desligado não concede (Armadilha 1)', () => {
+    const a = access('MANAGER', [
+      { itemId: 'conceder-desconto', enabled: false },
+    ]);
+    expect(a.permissions.has('comanda.discount')).toBe(true);
+    expect(checkAccess(a, ['conceder-desconto'], ['comanda.discount']).ok).toBe(
+      false,
+    );
   });
 
   it('Pitfall 4: comercial-relatorios não dá manage em leads/pipeline', () => {

@@ -51,6 +51,16 @@ export const ACCESS_ITEMS: readonly AccessItemDef[] = [
     ],
     grantable: true,
   },
+  // Fase 12.1 (D-03): item de AÇÃO, não é folha do menu. Aparece na tela de permissões por usuário.
+  {
+    id: 'conceder-desconto',
+    label: 'Conceder desconto',
+    group: 'agenda',
+    groupLabel: 'Agenda',
+    requires: [P.COMANDA_DISCOUNT],
+    managerPermissions: [P.COMANDA_DISCOUNT],
+    grantable: true,
+  },
   {
     id: 'clientes-todos',
     label: 'Todos os clientes',
@@ -296,6 +306,9 @@ export const ACCESS_ITEM_IDS: ReadonlySet<string> = new Set(
 
 /** Folhas do menu que nunca são controladas (sempre visíveis). */
 export const ALWAYS_ON_MENU_IDS = ['home'] as const;
+
+/** Itens de ação (fase 12.1): estão no catálogo de acesso mas não são folhas do menu. */
+export const NON_MENU_ACCESS_IDS: readonly string[] = ['conceder-desconto'];
 
 /** Folhas do menu com a flag desligada (placeholders): ficam fora do catálogo. */
 export const PLACEHOLDER_MENU_IDS: readonly string[] = [
