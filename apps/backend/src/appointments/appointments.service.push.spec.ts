@@ -9,6 +9,7 @@ function setup(runWithTenant: jest.Mock) {
   const svc = new AppointmentsService(
     { runWithTenant } as never,
     push as never,
+    { load: jest.fn().mockResolvedValue(null) } as never,
   );
   return { svc, push, runWithTenant };
 }

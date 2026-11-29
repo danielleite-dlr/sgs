@@ -5,6 +5,7 @@ import {
 } from "../identity/assistant-role";
 import { fromCents, parseMoneyInput } from "../common/money";
 import { CASH_METHODS } from "../comandas/comanda-math";
+import { grantVisitDiscountTx } from "../comandas/comanda-discount-tx";
 import { findReusableComandaTx, openComandaTx } from "../comandas/comanda-open";
 import {
   buildServiceItem,
@@ -46,6 +47,8 @@ export interface CreateVisitInput {
   notes?: string | null;
   /** Força o horário fora do cronograma da noiva (Gerente/Administrador; auditado). */
   timelineOverride?: TimelineOverrideInput | null;
+  /** Desconto no total (fase 12.1, D-01); já autorizado pelo chamador (D-03). */
+  discount?: { type: string; value: string; reason: string } | null;
   /** Visita de um grupo de noivas (04-08): finalidade e cobertura do contrato (D-08). */
   bridal?: {
     groupId: string;
@@ -347,6 +350,9 @@ export async function createVisitTx(
     await tx.comandaItem.createMany({ data: rows });
   }
   await recalcComandaTotal(tx, comandaId);
+  if (input.discount) {
+    await grantVisitDiscountTx(tx, { orgId, comandaId, memberId, input: input.discount });
+  }
 
   if (input.deposit && depositCents > 0) {
     await lockClient(tx, input.clientId);

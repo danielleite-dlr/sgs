@@ -17,6 +17,8 @@ import { createVisitTx, type CreateVisitInput } from "./visits";
 import { findBridalAutoLinkTx } from "../bridal/bridal-autolink";
 import { rebuildTravelBlocksTx } from "../bridal/bridal-schedule";
 import { PushEventsService } from "../push/push-events.service";
+import { AccessService } from "../authz/access/access.service";
+import { canGrantDiscount, DISCOUNT_FORBIDDEN_MESSAGE } from "../comandas/comanda-discount-tx";
 import type { PushJob } from "../push/push.types";
 
 export interface CreateAppointmentInput {
@@ -149,6 +151,7 @@ export class AppointmentsService {
   constructor(
     private readonly tenant: TenantContextService,
     private readonly push: PushEventsService,
+    private readonly access: AccessService,
   ) {}
 
   async list(
@@ -208,6 +211,14 @@ export class AppointmentsService {
     memberId: string,
     input: CreateVisitInput,
   ): Promise<VisitPayload> {
+    // D-03: só quem tem "Conceder desconto" (item ligado + permissão) pode dar desconto.
+    if (input.discount && !canGrantDiscount(await this.access.load(orgId, memberId))) {
+      return {
+        appointments: [],
+        comandaId: null,
+        errors: [{ code: "DISCOUNT_FORBIDDEN", message: DISCOUNT_FORBIDDEN_MESSAGE, field: "discount" }],
+      };
+    }
     const result = await this.tenant
       .runWithTenant(
         orgId,
