@@ -73,6 +73,9 @@ function scopeCommissions(view: ComandaView | null, tenant: Pick<TenantContext, 
   return {
     ...view,
     commissions,
+    // Fase 12.1 (Armadilha 6): profissional não vê quem concedeu/motivo/histórico.
+    discount: null,
+    discountHistory: [],
     hasCommissionWarnings: commissions.some((c) => c.kind === 'accrual' && c.noRule && !c.reversed),
   };
 }

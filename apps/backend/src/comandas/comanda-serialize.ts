@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import type { TenantPrismaClient } from '../database/types';
 import { fromCents, toCents } from '../common/money';
 import { computeComandaTotals, coveredCents } from './comanda-math';
@@ -6,6 +7,11 @@ import {
   linkableTrialContract,
   TRIAL_LINK_APPOINTMENT_SELECT,
 } from './comanda-trial-link';
+
+const DISCOUNT_EVENTS_ORDER: Prisma.ComandaDiscountEventOrderByWithRelationInput[] = [
+  { createdAt: 'desc' },
+  { id: 'desc' },
+];
 
 const COMANDA_INCLUDE = {
   client: true,
@@ -25,6 +31,12 @@ const COMANDA_INCLUDE = {
   },
   payments: { orderBy: { paidAt: 'asc' } },
   appointments: { select: { id: true, startsAt: true } },
+  // Fase 12.1 (D-05): autor do desconto vigente e histórico (mais recente primeiro).
+  discountByMember: { select: { displayName: true } },
+  discountEvents: {
+    include: { actor: { select: { displayName: true } } },
+    orderBy: DISCOUNT_EVENTS_ORDER,
+  },
 } as const;
 
 type ComandaRow = NonNullable<
@@ -117,6 +129,7 @@ export function serializeComanda(
 ) {
   const commissions = serializeCommissions(row, commissionRows);
   const totalCents = toCents(row.total);
+  const discountCents = row.items.reduce((a, i) => a + toCents(i.discountAmount), 0);
   const covered = coveredCents(
     row.items.map((i) => ({ totalCents: toCents(i.total), contractId: i.contractId })),
   );
@@ -134,6 +147,7 @@ export function serializeComanda(
     closedAt: row.closedAt,
     serviceAt: firstServiceAt(row),
     closeCycle: row.closeCycle,
+    subtotal: fromCents(totalCents + discountCents),
     total: fromCents(totalCents),
     covered: fromCents(covered),
     owed: fromCents(totalCents - covered),
@@ -164,6 +178,7 @@ export function serializeComanda(
       listUnitPrice: money(i.listUnitPrice),
       unitPrice: money(i.unitPrice),
       total: money(i.total),
+      discountAmount: money(i.discountAmount),
     })),
     payments: row.payments.map((p) => ({
       id: p.id,
@@ -177,6 +192,28 @@ export function serializeComanda(
     hasCommissionWarnings: commissions.some(
       (c) => c.kind === 'accrual' && c.noRule && !c.reversed,
     ),
+    discount: row.discountType
+      ? {
+          type: row.discountType,
+          value: money(row.discountValue ?? 0),
+          amount: fromCents(discountCents),
+          reason: row.discountReason ?? '',
+          grantedById: row.discountBy,
+          grantedByName: row.discountByMember?.displayName ?? null,
+          grantedAt: row.discountAt,
+        }
+      : null,
+    discountHistory: row.discountEvents.map((e) => ({
+      id: e.id,
+      action: e.action,
+      type: e.discountType,
+      value: e.discountValue ? money(e.discountValue) : null,
+      amount: money(e.amount),
+      reason: e.reason,
+      actorId: e.actorMemberId,
+      actorName: e.actor?.displayName ?? null,
+      createdAt: e.createdAt,
+    })),
   };
 }
 

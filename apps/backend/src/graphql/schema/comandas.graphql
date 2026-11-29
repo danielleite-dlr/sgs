@@ -16,11 +16,52 @@ extend type Mutation {
   "closedOn: YYYY-MM-DD no fuso da org (padrão hoje; não pode ser futura). Caixa, comissão e pagamentos entram nessa data (261124-k9b)."
   closeComanda(id: UUID!, closedOn: String): ComandaPayload!
   reopenComanda(input: ReopenComandaInput!): ComandaPayload!
+  "Cria ou altera o desconto da comanda aberta (fase 12.1, D-04); exige Conceder desconto. Vale para os serviços vindos do agendamento."
+  setComandaDiscount(input: SetComandaDiscountInput!): ComandaPayload!
+  "Remove o desconto da comanda aberta com motivo (D-04); exige Conceder desconto."
+  removeComandaDiscount(input: RemoveComandaDiscountInput!): ComandaPayload!
 }
 
 input ReopenComandaInput {
   id: UUID!
   reason: String!
+}
+
+"type: percent | amount; value decimal com até 2 casas; reason 3 a 200 caracteres."
+input SetComandaDiscountInput {
+  comandaId: UUID!
+  type: String!
+  value: String!
+  reason: String!
+}
+
+input RemoveComandaDiscountInput {
+  comandaId: UUID!
+  reason: String!
+}
+
+"Desconto vigente da comanda (D-05). amount = R$ resolvido (soma das parcelas dos itens)."
+type ComandaDiscount {
+  type: String!
+  value: String!
+  amount: String!
+  reason: String!
+  grantedById: UUID
+  grantedByName: String
+  grantedAt: DateTime!
+}
+
+"Histórico append-only do desconto. action: granted | changed | removed; amount = R$ vigente depois da ação."
+type ComandaDiscountEvent {
+  id: UUID!
+  action: String!
+  type: String
+  value: String
+  amount: String!
+  reason: String!
+  actorId: UUID
+  actorName: String
+  createdAt: DateTime!
 }
 
 "Registro de comissão do ciclo atual da comanda (accrual ou reversal). Valores com 2 casas; reversal é negativo."
@@ -51,6 +92,8 @@ type Comanda {
   "Início do primeiro atendimento ligado à comanda; padrão da data de fechamento (261124-k9b)"
   serviceAt: DateTime
   closeCycle: Int!
+  "Soma dos itens antes do desconto (fase 12.1); total = subtotal - desconto"
+  subtotal: String!
   total: String!
   "Parte coberta por contrato de noiva (D-08); owed = total - covered"
   covered: String!
@@ -70,9 +113,13 @@ type Comanda {
   commissions: [ComandaCommission!]!
   "true quando há comissão sem regra (R$ 0,00) não revertida no ciclo atual (D-24)"
   hasCommissionWarnings: Boolean!
+  "Desconto vigente (null sem desconto ou para a profissional)"
+  discount: ComandaDiscount
+  "Histórico do desconto, mais recente primeiro (vazio para a profissional)"
+  discountHistory: [ComandaDiscountEvent!]!
 }
 
-"listUnitPrice = preço cheio do serviço (base da comissão, D-23); unitPrice = valor cobrado (rateado em pacote)."
+"listUnitPrice = preço cheio do serviço (base da comissão, D-23); unitPrice = valor cobrado (rateado em pacote); discountAmount = parcela do desconto da comanda (fase 12.1)."
 type ComandaItem {
   id: UUID!
   kind: String!
@@ -95,6 +142,8 @@ type ComandaItem {
   listUnitPrice: String!
   unitPrice: String!
   total: String!
+  "Parcela do desconto da comanda neste item; total = unitPrice * quantity - discountAmount"
+  discountAmount: String!
 }
 
 type ComandaPayment {
