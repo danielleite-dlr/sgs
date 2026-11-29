@@ -8,6 +8,12 @@ import {
   type CostContext,
 } from '../catalog/catalog-costs';
 import { professionalServesCategory } from '../identity/member-categories';
+import {
+  computeDiscountShares,
+  isDiscountEligible,
+  type DiscountDef,
+  type DiscountType,
+} from './comanda-discount';
 
 /** Erro de regra de negócio da comanda; lançado dentro da transação (ROLLBACK) e traduzido fora. */
 export class ComandaError extends Error {
@@ -326,10 +332,72 @@ export async function expandPackageItems(
 }
 
 /** comandas.total = soma dos totais dos itens. */
+// Fase 12.1: funil único — reaplica o desconto da comanda (D-01) antes de somar o total.
 export async function recalcComandaTotal(
   tx: TenantPrismaClient,
   comandaId: string,
 ): Promise<void> {
+  const head = await tx.$queryRaw<
+    {
+      discount_type: string | null;
+      discount_value: Prisma.Decimal | null;
+      has_item_discount: boolean;
+    }[]
+  >`
+    SELECT discount_type, discount_value,
+           EXISTS (SELECT 1 FROM comanda_items
+                    WHERE comanda_id = ${comandaId}::uuid AND discount_amount > 0) AS has_item_discount
+      FROM comandas
+     WHERE id = ${comandaId}::uuid`;
+  const h = head?.[0];
+  if (h && (h.discount_type !== null || h.has_item_discount)) {
+    const items = await tx.comandaItem.findMany({
+      where: { comandaId },
+      select: {
+        id: true,
+        kind: true,
+        contractId: true,
+        appointmentId: true,
+        packageId: true,
+        unitPrice: true,
+        quantity: true,
+        discountAmount: true,
+        total: true,
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const def: DiscountDef | null =
+      h.discount_type !== null && h.discount_value !== null
+        ? {
+            type: h.discount_type as DiscountType,
+            value: fromCents(toCents(h.discount_value)),
+          }
+        : null;
+    const { shares } = computeDiscountShares(
+      items.map((i) => ({
+        id: i.id,
+        grossCents: toCents(i.unitPrice) * i.quantity,
+        eligible: isDiscountEligible(i),
+      })),
+      def,
+    );
+    for (const i of items) {
+      const share = shares.get(i.id) ?? 0;
+      const gross = toCents(i.unitPrice) * i.quantity;
+      if (
+        toCents(i.discountAmount) !== share ||
+        toCents(i.total) !== gross - share
+      ) {
+        await tx.comandaItem.update({
+          where: { id: i.id },
+          data: {
+            discountAmount: fromCents(share),
+            total: fromCents(gross - share),
+          },
+        });
+      }
+    }
+  }
   await tx.$executeRaw`
     UPDATE comandas
        SET total = COALESCE((SELECT SUM(total) FROM comanda_items WHERE comanda_id = ${comandaId}::uuid), 0),

@@ -16,6 +16,7 @@ export async function deletePhase3Rows(orgFilterSql: string): Promise<void> {
     `DELETE FROM audit_log WHERE ${org}`,
     `DELETE FROM cash_movements WHERE ${org}`,
     `DELETE FROM client_credit_movements WHERE ${org}`,
+    `DELETE FROM comanda_discount_events WHERE ${org}`,
     `DELETE FROM comanda_payments WHERE ${org}`,
     `DELETE FROM comanda_items WHERE ${org}`,
     `UPDATE stock_movements SET comanda_id = NULL WHERE ${org}`,

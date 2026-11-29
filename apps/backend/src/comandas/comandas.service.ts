@@ -295,7 +295,7 @@ export class ComandasService {
       }
       await tx.comandaItem.update({
         where: { id: item.id },
-        data: { contractId: contract.id, unitPrice: '0', total: '0' },
+        data: { contractId: contract.id, unitPrice: '0', total: '0', discountAmount: '0' },
       });
       await tx.appointment.update({
         where: { id: item.appointmentId },

@@ -163,6 +163,7 @@ export async function syncContractCoverageTx(
           contractId,
           unitPrice: fromCents(unitCents),
           total: fromCents(unitCents * item.quantity),
+          discountAmount: '0',
         },
       });
     }

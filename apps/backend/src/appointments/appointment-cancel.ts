@@ -1,6 +1,7 @@
 import type { TenantPrismaClient } from "../database/types";
 import { BLOCKING_STATUSES, CANCELLABLE_STATUSES } from "./appointment-status";
 import { SchedulingError } from "./scheduling-guard";
+import { recalcComandaTotal } from "../comandas/comanda-items";
 
 /**
  * Cancelar um agendamento ligado a comanda: comanda fechada bloqueia;
@@ -43,9 +44,7 @@ export async function releaseComandaTx(
   }
 
   await tx.comandaItem.deleteMany({ where: { appointmentId, comandaId } });
-  await tx.$executeRaw`
-      UPDATE comandas SET total = COALESCE((SELECT SUM(total) FROM comanda_items WHERE comanda_id = ${comandaId}::uuid), 0)
-      WHERE id = ${comandaId}::uuid`;
+  await recalcComandaTotal(tx, comandaId);
   const remainingItems = await tx.comandaItem.count({ where: { comandaId } });
   if (remainingItems === 0 && otherActive === 0) {
     await tx.$executeRaw`
