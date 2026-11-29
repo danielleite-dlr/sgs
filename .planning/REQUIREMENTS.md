@@ -134,6 +134,15 @@
 - [x] **PRIO-15**: Tudo da fase vale igual para noiva e debutante (`eventKind`); o título do texto do cronograma mantém o formato da 04.2 _(11 D-17, D-21)_
 - [x] **PRIO-16**: Todos os seletores de profissional mostram as fixas primeiro (depois as não fixas); a ordem das colunas da grade da Agenda não muda _(11 D-09, D-20)_
 
+### Desconto no agendamento (Fase 12.1)
+
+- [ ] **DESC-01**: No "Cadastrar agendamento", um único desconto no total (tipo % ou R$ + valor + motivo) é rateado entre os itens de serviço vindos do agendamento proporcionalmente ao preço, com o resto de centavos no último item e soma exata; % em (0,100], R$ não maior que o total elegível, zero = sem desconto _(12.1 D-01)_
+- [ ] **DESC-02**: A comissão da profissional continua calculada sobre o preço cheio (`list_unit_price × quantidade`); o desconto sai só do salão, inclusive ao reabrir e fechar de novo _(12.1 D-02)_
+- [ ] **DESC-03**: Nova permissão "Conceder desconto" (item de acesso `conceder-desconto` + permissão `comanda.discount`, padrão Administrador e Gerente) aparece na tela de permissões por usuário; sem ela o campo some do modal e das ações da comanda e a API recusa (`DISCOUNT_FORBIDDEN`) _(12.1 D-03)_
+- [ ] **DESC-04**: Na comanda aberta, quem tem a permissão altera ou remove o desconto; cada concessão/alteração/remoção grava um evento append-only (quem, quando, motivo) e a comanda mostra o histórico; comanda fechada/cancelada não edita _(12.1 D-04)_
+- [ ] **DESC-05**: A comanda mostra Subtotal, Desconto e Total, com quem concedeu (membro logado), data/hora no fuso do salão e motivo obrigatório; a profissional (papel PROFESSIONAL) não recebe o bloco de desconto _(12.1 D-05)_
+- [ ] **DESC-06**: O total líquido é coerente em todo recálculo (cancelar agendamento, adicionar/remover item, cobertura de contrato, vincular teste, fechar) e nos leitores existentes (a receber, pagamento, fechamento, Faturado, previsão, ficha da cliente) _(12.1 Claude's Discretion)_
+
 ### Qualidade / Observabilidade
 
 - [ ] **QA-01**: Cobertura de testes unitários ≥80% do código de domínio no backend (regras de negócio, entidades, value objects)
@@ -274,16 +283,22 @@
 | PRIO-14 | Phase 11 | Complete |
 | PRIO-15 | Phase 11 | Complete |
 | PRIO-16 | Phase 11 | Complete |
+| DESC-01 | Phase 12.1 | Pending |
+| DESC-02 | Phase 12.1 | Pending |
+| DESC-03 | Phase 12.1 | Pending |
+| DESC-04 | Phase 12.1 | Pending |
+| DESC-05 | Phase 12.1 | Pending |
+| DESC-06 | Phase 12.1 | Pending |
 | QA-01 | Backlog | Deferred |
 | QA-02 | Backlog | Deferred |
 | QA-03 | Backlog | Deferred |
 | QA-04 | Backlog | Deferred |
 
 **Coverage:**
-- v1 requirements: 88 total
-- Mapped to phases: 88/88 ✓
+- v1 requirements: 94 total
+- Mapped to phases: 94/94 ✓
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-05-02*
-*Last updated: 2026-11-26 — PRIO-01..PRIO-16 (fase 11, Prioridade de profissionais e cronograma da noiva) acrescentados no plan-phase*
+*Last updated: 2026-11-29 — DESC-01..DESC-06 (fase 12.1, Desconto no agendamento levado à comanda) acrescentados no plan-phase*

@@ -555,9 +555,16 @@ Ideias estacionadas, sem ordem. Entram no roadmap só quando a usuária promover
 ### Phase 12.1: Desconto no agendamento levado à comanda (INSERTED)
 
 **Goal:** No "Cadastrar agendamento", quem tem a permissão "Conceder desconto" lança um desconto no total (% ou R$) com motivo; a comanda mostra o desconto com quem concedeu, data/hora e motivo, e permite alterar/remover enquanto aberta, com histórico. Comissão continua sobre o valor cheio
-**Requirements**: TBD
+**Requirements**: DESC-01, DESC-02, DESC-03, DESC-04, DESC-05, DESC-06
 **Depends on:** Phase 12
-**Plans:** 0 plans
+**Plans:** 8 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 12.1 to break down)
+- [ ] 12.1-01-PLAN.md — migração (colunas de desconto, comanda_discount_events com RLS append-only) + permissão comanda.discount e item de acesso "Conceder desconto"
+- [ ] 12.1-02-PLAN.md — (TDD) rateio e validação puros do desconto (comanda-discount.ts)
+- [ ] 12.1-03-PLAN.md — funil recalcComandaTotal com desconto + desconto no createVisit com checagem de permissão + integração (rateio, comissão cheia, recálculos)
+- [ ] 12.1-04-PLAN.md — alterar/remover na comanda (setComandaDiscount/removeComandaDiscount), histórico, serialização e máscara da profissional + integração
+- [ ] 12.1-05-PLAN.md — bloco "Desconto" no modal Cadastrar agendamento (só com a permissão) + buildCreateVisitInput
+- [ ] 12.1-06-PLAN.md — comanda: Subtotal/Desconto/Total, quem/quando/motivo, Alterar/Remover e histórico
+- [ ] 12.1-07-PLAN.md — E2E Playwright do fluxo + gate completo + mapa de validação
+- [ ] 12.1-08-PLAN.md — backup do staging, push, deploy, CI e verificação humana
