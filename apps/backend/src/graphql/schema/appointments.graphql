@@ -75,15 +75,6 @@ input CreateAppointmentInput {
   notes: String
   "Forçar o horário fora do cronograma da noiva; só Gerente/Administrador (auditado)."
   timelineOverride: TimelineOverrideInput
-  "Desconto no total do agendamento (fase 12.1); exige a permissão Conceder desconto."
-  discount: VisitDiscountInput
-}
-
-"type: percent | amount; value decimal com até 2 casas (\"10\" = 10% ou R$ 10,00); reason obrigatório (3 a 200 caracteres)."
-input VisitDiscountInput {
-  type: String!
-  value: String!
-  reason: String!
 }
 
 type AppointmentPayload {
@@ -155,6 +146,15 @@ input CreateVisitInput {
   notes: String
   "Forçar o horário fora do cronograma da noiva; só Gerente/Administrador (auditado)."
   timelineOverride: TimelineOverrideInput
+  "Desconto no total do agendamento (fase 12.1); exige a permissão Conceder desconto."
+  discount: VisitDiscountInput
+}
+
+"type: percent | amount; value decimal com até 2 casas (\"10\" = 10% ou R$ 10,00); reason obrigatório (3 a 200 caracteres)."
+input VisitDiscountInput {
+  type: String!
+  value: String!
+  reason: String!
 }
 
 type VisitPayload {
