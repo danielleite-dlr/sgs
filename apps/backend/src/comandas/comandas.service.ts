@@ -4,6 +4,13 @@ import { fromCents, parseMoneyInput, toCents } from '../common/money';
 import { TenantContextService } from '../database/tenant-context.service';
 import type { TenantPrismaClient } from '../database/types';
 import type { TenantContext } from '../authz/decorators/current-tenant.decorator';
+import { AccessService } from '../authz/access/access.service';
+import {
+  canGrantDiscount,
+  DISCOUNT_FORBIDDEN_MESSAGE,
+  removeComandaDiscountTx,
+  setComandaDiscountTx,
+} from './comanda-discount-tx';
 import {
   CLIENT_CREDIT_METHOD,
   PAYMENT_METHODS,
@@ -80,6 +87,11 @@ function scopeCommissions(view: ComandaView | null, tenant: Pick<TenantContext, 
   };
 }
 
+const discountForbidden = (): ComandaPayload => ({
+  comanda: null,
+  errors: [{ code: 'DISCOUNT_FORBIDDEN', message: DISCOUNT_FORBIDDEN_MESSAGE, field: 'discount' }],
+});
+
 const brl = (cents: number) => fromCents(cents).replace('.', ',');
 
 type LockedComanda = { id: string; status: string; client_id: string };
@@ -91,7 +103,10 @@ type LockedComanda = { id: string; status: string; client_id: string };
  */
 @Injectable()
 export class ComandasService {
-  constructor(private readonly tenant: TenantContextService) {}
+  constructor(
+    private readonly tenant: TenantContextService,
+    private readonly access: AccessService,
+  ) {}
 
   /** Trava e valida a comanda, executa `fn` e devolve a view atualizada. */
   private async mutate(
@@ -469,6 +484,44 @@ export class ComandasService {
     } catch (e) {
       return fail(e);
     }
+  }
+
+  /** Fase 12.1 (D-04): cria/altera o desconto da comanda aberta; mesma permissão do D-03. */
+  async setDiscount(
+    orgId: string,
+    tenant: Pick<TenantContext, 'memberId'>,
+    input: { comandaId: string; type: string; value: string; reason: string },
+  ): Promise<ComandaPayload> {
+    if (!canGrantDiscount(await this.access.load(orgId, tenant.memberId))) {
+      return discountForbidden();
+    }
+    return this.mutate(orgId, input.comandaId, (tx) =>
+      setComandaDiscountTx(tx, {
+        orgId,
+        comandaId: input.comandaId,
+        memberId: tenant.memberId,
+        input,
+      }),
+    );
+  }
+
+  /** Fase 12.1 (D-04): remove o desconto da comanda aberta com motivo. */
+  async removeDiscount(
+    orgId: string,
+    tenant: Pick<TenantContext, 'memberId'>,
+    input: { comandaId: string; reason: string },
+  ): Promise<ComandaPayload> {
+    if (!canGrantDiscount(await this.access.load(orgId, tenant.memberId))) {
+      return discountForbidden();
+    }
+    return this.mutate(orgId, input.comandaId, (tx) =>
+      removeComandaDiscountTx(tx, {
+        orgId,
+        comandaId: input.comandaId,
+        memberId: tenant.memberId,
+        reason: input.reason,
+      }),
+    );
   }
 
   async get(

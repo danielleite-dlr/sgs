@@ -152,4 +152,24 @@ export class ComandasResolver {
   ) {
     return this.comandas.reopen(tenant.organizationId, tenant, input);
   }
+
+  @Mutation('setComandaDiscount')
+  @RequireAccess('fin-comandas')
+  @RequirePermission(PERMISSIONS.COMANDA_WRITE)
+  setDiscount(
+    @CurrentTenant() tenant: TenantContext,
+    @Args('input') input: { comandaId: string; type: string; value: string; reason: string },
+  ) {
+    return this.comandas.setDiscount(tenant.organizationId, tenant, input);
+  }
+
+  @Mutation('removeComandaDiscount')
+  @RequireAccess('fin-comandas')
+  @RequirePermission(PERMISSIONS.COMANDA_WRITE)
+  removeDiscount(
+    @CurrentTenant() tenant: TenantContext,
+    @Args('input') input: { comandaId: string; reason: string },
+  ) {
+    return this.comandas.removeDiscount(tenant.organizationId, tenant, input);
+  }
 }
