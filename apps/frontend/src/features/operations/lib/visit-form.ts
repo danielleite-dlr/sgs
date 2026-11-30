@@ -1,5 +1,6 @@
 import { unmaskCurrency } from '@/features/catalog/utils/currency-mask';
 import type { CreateVisitInputVars } from '../api/appointments.api';
+import { DISCOUNT_REASON_MAX, DISCOUNT_REASON_MIN } from './discount';
 import { brDateToIso } from './input-masks';
 
 export interface VisitLine {
@@ -18,6 +19,10 @@ export interface VisitFormValues {
   depositAmount: string; // máscara BR
   depositMethod: string;
   notes?: string;
+  /** Fase 12.1 (D-01): desconto no total; sem valor (ou zero) = sem desconto. */
+  discountType?: 'percent' | 'amount';
+  discountValue?: string; // máscara BR
+  discountReason?: string;
 }
 
 export type BuildResult =
@@ -80,6 +85,22 @@ export function buildCreateVisitInput(v: VisitFormValues): BuildResult {
   const amount = v.depositAmount ? unmaskCurrency(v.depositAmount) : '';
   const hasDeposit = amount !== '' && Number(amount) > 0;
   const notes = v.notes?.trim();
+
+  const discountType = v.discountType ?? 'percent';
+  const discountValue = v.discountValue ? unmaskCurrency(v.discountValue) : '';
+  const hasDiscount = discountValue !== '' && Number(discountValue) > 0;
+  const discountReason = (v.discountReason ?? '').trim();
+  if (hasDiscount) {
+    if (discountReason.length < DISCOUNT_REASON_MIN) {
+      return { ok: false, error: 'Informe o motivo do desconto (mínimo 3 caracteres).' };
+    }
+    if (discountReason.length > DISCOUNT_REASON_MAX) {
+      return { ok: false, error: 'O motivo do desconto pode ter no máximo 200 caracteres.' };
+    }
+    if (discountType === 'percent' && Number(discountValue) > 100) {
+      return { ok: false, error: 'O desconto em % deve ser no máximo 100.' };
+    }
+  }
   return {
     ok: true,
     input: {
@@ -88,6 +109,9 @@ export function buildCreateVisitInput(v: VisitFormValues): BuildResult {
       packageId: v.packageId,
       deposit: hasDeposit ? { amount, method: v.depositMethod } : null,
       ...(notes ? { notes } : {}),
+      ...(hasDiscount
+        ? { discount: { type: discountType, value: discountValue, reason: discountReason } }
+        : {}),
     },
   };
 }

@@ -80,6 +80,73 @@ describe('buildCreateVisitInput', () => {
   });
 });
 
+describe('buildCreateVisitInput — desconto (fase 12.1)', () => {
+  it('envia o desconto em % com o motivo aparado', () => {
+    const r = buildCreateVisitInput({
+      ...base,
+      discountType: 'percent',
+      discountValue: '10,00',
+      discountReason: ' Cliente fiel ',
+    });
+    expect(r.ok && r.input.discount).toEqual({
+      type: 'percent',
+      value: '10.00',
+      reason: 'Cliente fiel',
+    });
+  });
+  it('envia o desconto em R$', () => {
+    const r = buildCreateVisitInput({
+      ...base,
+      discountType: 'amount',
+      discountValue: '15,50',
+      discountReason: 'Aniversário',
+    });
+    expect(r.ok && r.input.discount).toEqual({
+      type: 'amount',
+      value: '15.50',
+      reason: 'Aniversário',
+    });
+  });
+  it('sem valor ou com zero não manda discount', () => {
+    for (const discountValue of ['', '0,00']) {
+      const r = buildCreateVisitInput({ ...base, discountValue, discountReason: 'Cliente fiel' });
+      expect(r.ok).toBe(true);
+      expect(r.ok && 'discount' in r.input).toBe(false);
+    }
+  });
+  it('exige motivo com no mínimo 3 caracteres', () => {
+    const r = buildCreateVisitInput({ ...base, discountValue: '10,00', discountReason: 'ab' });
+    expect(r).toEqual({ ok: false, error: 'Informe o motivo do desconto (mínimo 3 caracteres).' });
+  });
+  it('recusa motivo com mais de 200 caracteres', () => {
+    const r = buildCreateVisitInput({
+      ...base,
+      discountValue: '10,00',
+      discountReason: 'a'.repeat(201),
+    });
+    expect(r).toEqual({
+      ok: false,
+      error: 'O motivo do desconto pode ter no máximo 200 caracteres.',
+    });
+  });
+  it('% acima de 100 é recusado; 100 passa', () => {
+    const over = buildCreateVisitInput({
+      ...base,
+      discountType: 'percent',
+      discountValue: '100,01',
+      discountReason: 'Cortesia',
+    });
+    expect(over).toEqual({ ok: false, error: 'O desconto em % deve ser no máximo 100.' });
+    const max = buildCreateVisitInput({
+      ...base,
+      discountType: 'percent',
+      discountValue: '100,00',
+      discountReason: 'Cortesia',
+    });
+    expect(max.ok && max.input.discount?.value).toBe('100.00');
+  });
+});
+
 describe('expandPackageLines', () => {
   it('uma linha por serviço distinto, em sequência', () => {
     const lines = expandPackageLines(

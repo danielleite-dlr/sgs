@@ -24,6 +24,7 @@ const ROLE_OPERATION_PERMISSIONS: Record<string, readonly string[]> = {
     'commissionRecord.read',
     'commission.write',
     'financial.expenseWrite',
+    'comanda.discount',
   ],
   MANAGER: [
     ...COMANDA_FULL,
@@ -34,6 +35,8 @@ const ROLE_OPERATION_PERMISSIONS: Record<string, readonly string[]> = {
     'financial.read',
     'commissionRecord.read',
     'financial.expenseWrite',
+    // Fase 12.1: fallback por papel; o gate real é useItemPermission('conceder-desconto', ...).
+    'comanda.discount',
   ],
   ATTENDANT: [...COMANDA_FULL, CLIENT_WRITE, 'credit.read'],
   PROFESSIONAL: ['comanda.read', 'commissionRecord.read'],

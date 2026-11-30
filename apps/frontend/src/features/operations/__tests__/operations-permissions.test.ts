@@ -17,6 +17,13 @@ describe("roleHasPermission (espelha ROLE_PERMISSIONS do backend)", () => {
     expect(roleHasPermission("ADMIN", "commission.write")).toBe(true);
   });
 
+  it("Conceder desconto (fase 12.1): só ADMIN e MANAGER no fallback por papel", () => {
+    expect(roleHasPermission("ADMIN", "comanda.discount")).toBe(true);
+    expect(roleHasPermission("MANAGER", "comanda.discount")).toBe(true);
+    expect(roleHasPermission("ATTENDANT", "comanda.discount")).toBe(false);
+    expect(roleHasPermission("PROFESSIONAL", "comanda.discount")).toBe(false);
+  });
+
   it("PROFESSIONAL só lê comanda e as próprias comissões", () => {
     expect(roleHasPermission("PROFESSIONAL", "comanda.read")).toBe(true);
     expect(roleHasPermission("PROFESSIONAL", "commissionRecord.read")).toBe(true);

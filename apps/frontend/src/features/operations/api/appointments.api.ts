@@ -210,6 +210,8 @@ export interface CreateVisitInputVars {
   packageId: string | null;
   deposit: { amount: string; method: string } | null;
   notes?: string | null;
+  /** Fase 12.1 (D-01): desconto no total dos serviços; value decimal ("10.00"). */
+  discount?: { type: 'percent' | 'amount'; value: string; reason: string } | null;
 }
 
 export const CreateVisitMutation = gql`
