@@ -4,8 +4,11 @@ import { gqlAs, type Phase3World } from './phase3-fixtures';
 export const COMANDA_FIELDS = `id code status closedAt closeCycle total paid remaining change canClose closeError clientCreditBalance
   hasCommissionWarnings
   commissions { id comandaItemId memberId memberName itemName kind cycle baseAmount chargedAmount calculatedAmount noRule reversed }
-  items { id kind name professionalId listUnitPrice unitPrice total }
-  payments { id method amount }`;
+  items { id kind name professionalId listUnitPrice unitPrice total discountAmount }
+  payments { id method amount }
+  subtotal
+  discount { type value amount reason grantedById grantedByName grantedAt }
+  discountHistory { id action type value amount reason actorId actorName createdAt }`;
 export const PAYLOAD = `comanda { ${COMANDA_FIELDS} } errors { code message field }`;
 export const OPEN = `mutation($i: OpenWalkInComandaInput!) { openWalkInComanda(input: $i) { ${PAYLOAD} } }`;
 export const ADD_ITEM = `mutation($i: AddComandaItemInput!) { addComandaItem(input: $i) { ${PAYLOAD} } }`;
@@ -13,6 +16,8 @@ export const REMOVE_ITEM = `mutation($c: UUID!, $i: UUID!) { removeComandaItem(c
 export const ADD_PAY = `mutation($i: AddComandaPaymentInput!) { addComandaPayment(input: $i) { ${PAYLOAD} } }`;
 export const CLOSE = `mutation($id: UUID!) { closeComanda(id: $id) { ${PAYLOAD} } }`;
 export const REOPEN = `mutation($i: ReopenComandaInput!) { reopenComanda(input: $i) { ${PAYLOAD} } }`;
+export const SET_DISCOUNT = `mutation($i: SetComandaDiscountInput!) { setComandaDiscount(input: $i) { ${PAYLOAD} } }`;
+export const REMOVE_DISCOUNT = `mutation($i: RemoveComandaDiscountInput!) { removeComandaDiscount(input: $i) { ${PAYLOAD} } }`;
 
 export type ComandaView = {
   id: string;
@@ -22,6 +27,7 @@ export type ComandaView = {
   closeCycle: number;
   total: string;
   change: string;
+  canClose?: boolean;
   clientCreditBalance: string;
   hasCommissionWarnings: boolean;
   commissions: {
@@ -37,8 +43,39 @@ export type ComandaView = {
     noRule: boolean;
     reversed: boolean;
   }[];
-  items: { id: string; kind: string; name: string; professionalId: string }[];
+  items: {
+    id: string;
+    kind: string;
+    name: string;
+    professionalId: string;
+    listUnitPrice?: string;
+    unitPrice?: string;
+    total?: string;
+    discountAmount?: string;
+  }[];
   payments: { id: string; method: string; amount: string }[];
+  // Fase 12.1 (D-05)
+  subtotal?: string;
+  discount?: {
+    type: string;
+    value: string;
+    amount: string;
+    reason: string;
+    grantedById: string | null;
+    grantedByName: string | null;
+    grantedAt: string;
+  } | null;
+  discountHistory?: {
+    id: string;
+    action: string;
+    type: string | null;
+    value: string | null;
+    amount: string;
+    reason: string;
+    actorId: string | null;
+    actorName: string | null;
+    createdAt: string;
+  }[];
 };
 export type Payload = {
   comanda: ComandaView | null;
