@@ -136,7 +136,7 @@
 
 ### Desconto no agendamento (Fase 12.1)
 
-- [ ] **DESC-01**: No "Cadastrar agendamento", um único desconto no total (tipo % ou R$ + valor + motivo) é rateado entre os itens de serviço vindos do agendamento proporcionalmente ao preço, com o resto de centavos no último item e soma exata; % em (0,100], R$ não maior que o total elegível, zero = sem desconto _(12.1 D-01)_
+- [x] **DESC-01**: No "Cadastrar agendamento", um único desconto no total (tipo % ou R$ + valor + motivo) é rateado entre os itens de serviço vindos do agendamento proporcionalmente ao preço, com o resto de centavos no último item e soma exata; % em (0,100], R$ não maior que o total elegível, zero = sem desconto _(12.1 D-01)_
 - [ ] **DESC-02**: A comissão da profissional continua calculada sobre o preço cheio (`list_unit_price × quantidade`); o desconto sai só do salão, inclusive ao reabrir e fechar de novo _(12.1 D-02)_
 - [ ] **DESC-03**: Nova permissão "Conceder desconto" (item de acesso `conceder-desconto` + permissão `comanda.discount`, padrão Administrador e Gerente) aparece na tela de permissões por usuário; sem ela o campo some do modal e das ações da comanda e a API recusa (`DISCOUNT_FORBIDDEN`) _(12.1 D-03)_
 - [ ] **DESC-04**: Na comanda aberta, quem tem a permissão altera ou remove o desconto; cada concessão/alteração/remoção grava um evento append-only (quem, quando, motivo) e a comanda mostra o histórico; comanda fechada/cancelada não edita _(12.1 D-04)_
@@ -283,7 +283,7 @@
 | PRIO-14 | Phase 11 | Complete |
 | PRIO-15 | Phase 11 | Complete |
 | PRIO-16 | Phase 11 | Complete |
-| DESC-01 | Phase 12.1 | Pending |
+| DESC-01 | Phase 12.1 | Complete |
 | DESC-02 | Phase 12.1 | Pending |
 | DESC-03 | Phase 12.1 | Pending |
 | DESC-04 | Phase 12.1 | Pending |

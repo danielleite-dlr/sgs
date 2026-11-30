@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 12.1-04-PLAN.md
-last_updated: "2026-11-30T00:15:33.800Z"
+stopped_at: Completed 12.1-05-PLAN.md
+last_updated: "2026-11-30T00:26:05.619Z"
 last_activity: 2026-11-30
 progress:
   total_phases: 17
   completed_phases: 13
   total_plans: 206
-  completed_plans: 200
+  completed_plans: 201
   percent: 100
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 ## Current Position
 
 Phase: 12.1 (desconto-no-agendamento-levado-comanda) — EXECUTING
-Plan: 5 of 8
+Plan: 6 of 8
 Plan: 14 of 16
 Plan: 14 of 16
 Plan: 14 of 16
@@ -166,6 +166,7 @@ Progress: [██████████] 100% (Phase 1 of 5)
 | Phase 12.1 P02 | 6min | 2 tasks | 2 files |
 | Phase 12.1 P03 | 45min | 3 tasks | 11 files |
 | Phase 12.1 P04 | 20min | 3 tasks | 7 files |
+| Phase 12.1 P05 | 12min | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -284,6 +285,8 @@ Recent decisions affecting current work:
 - [Phase 12.1]: D-03 checado no AppointmentsService antes da transação; recalcComandaTotal é o funil único do desconto
 - [Phase 12.1]: 12.1-04: alterar/remover desconto usa a mesma permissão Conceder desconto (checada no serviço); DISCOUNT_BELOW_PAID quando não-dinheiro passa do total
 - [Phase 12.1]: 12.1-04: PROFESSIONAL recebe discount null e discountHistory [] (get/list/close/reopen)
+- [Phase 12.1]: 12.1-05: data/hora do desconto no front usa ORG_TIMEZONE_DEFAULT (front não recebe o fuso da org)
+- [Phase 12.1]: 12.1-05: campos do desconto no modal zeram ao abrir/fechar; estimativa some com pacote ou preço desconhecido
 
 ### Pending Todos
 
@@ -372,8 +375,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-11-30T00:15:33.788Z
-Stopped at: Completed 12.1-04-PLAN.md
+Last session: 2026-11-30T00:26:05.609Z
+Stopped at: Completed 12.1-05-PLAN.md
 Resume file: None
 | 2026-11-12 | fast | Montar manualmente (noivas) sem duplicar serviços do teste | ✅ |
 | 2026-11-13 | fast | Comanda: crédito do cliente em destaque no pagamento e no card da cliente | ✅ |
