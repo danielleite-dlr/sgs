@@ -16,6 +16,7 @@ export const COMANDA_FIELDS = gql`
     closedAt
     serviceAt
     closeCycle
+    subtotal
     total
     covered
     owed
@@ -27,6 +28,26 @@ export const COMANDA_FIELDS = gql`
     clientCreditBalance
     appointmentIds
     hasCommissionWarnings
+    discount {
+      type
+      value
+      amount
+      reason
+      grantedById
+      grantedByName
+      grantedAt
+    }
+    discountHistory {
+      id
+      action
+      type
+      value
+      amount
+      reason
+      actorId
+      actorName
+      createdAt
+    }
     items {
       id
       kind
@@ -45,6 +66,7 @@ export const COMANDA_FIELDS = gql`
       listUnitPrice
       unitPrice
       total
+      discountAmount
       contractId
       contractCode
       includedInEvent
@@ -237,6 +259,38 @@ export const ReopenComandaMutation = gql`
   }
 `;
 
+export const SetComandaDiscountMutation = gql`
+  ${COMANDA_FIELDS}
+  mutation SetComandaDiscount($input: SetComandaDiscountInput!) {
+    setComandaDiscount(input: $input) {
+      comanda {
+        ...ComandaFields
+      }
+      errors {
+        code
+        message
+        field
+      }
+    }
+  }
+`;
+
+export const RemoveComandaDiscountMutation = gql`
+  ${COMANDA_FIELDS}
+  mutation RemoveComandaDiscount($input: RemoveComandaDiscountInput!) {
+    removeComandaDiscount(input: $input) {
+      comanda {
+        ...ComandaFields
+      }
+      errors {
+        code
+        message
+        field
+      }
+    }
+  }
+`;
+
 // ---- TypeScript response shapes ----
 
 export interface ComandaItemData {
@@ -254,6 +308,8 @@ export interface ComandaItemData {
   listUnitPrice: string;
   unitPrice: string;
   total: string;
+  /** Parcela do desconto da comanda neste item (fase 12.1); total já vem líquido. */
+  discountAmount: string;
   contractId?: string | null;
   contractCode?: string | null;
   /** Teste incluso no pacote: cobrado na comanda do evento (261108-n2o). */
@@ -286,6 +342,30 @@ export interface ComandaCommissionData {
   reversed: boolean;
 }
 
+/** Desconto vigente da comanda (fase 12.1, D-04/D-05). */
+export interface ComandaDiscountData {
+  type: string;
+  value: string;
+  amount: string;
+  reason: string;
+  grantedById: string | null;
+  grantedByName: string | null;
+  grantedAt: string;
+}
+
+/** Evento do histórico do desconto: granted | changed | removed (mais recente primeiro). */
+export interface ComandaDiscountEventData {
+  id: string;
+  action: string;
+  type: string | null;
+  value: string | null;
+  amount: string;
+  reason: string;
+  actorId: string | null;
+  actorName: string | null;
+  createdAt: string;
+}
+
 export interface ComandaData {
   id: string;
   code: string;
@@ -297,6 +377,8 @@ export interface ComandaData {
   /** Início do primeiro atendimento da comanda; padrão da data de fechamento (261124-k9b). */
   serviceAt: string | null;
   closeCycle: number;
+  /** Total antes do desconto (fase 12.1); igual ao total quando não há desconto. */
+  subtotal: string;
   total: string;
   /** Parte coberta por contrato de noiva (D-08). */
   covered: string;
@@ -310,6 +392,8 @@ export interface ComandaData {
   clientCreditBalance: string;
   appointmentIds: string[];
   hasCommissionWarnings: boolean;
+  discount: ComandaDiscountData | null;
+  discountHistory: ComandaDiscountEventData[];
   items: ComandaItemData[];
   payments: ComandaPaymentData[];
   commissions: ComandaCommissionData[];
@@ -358,4 +442,10 @@ export interface CloseComandaResult {
 }
 export interface ReopenComandaResult {
   reopenComanda: ComandaPayloadResult;
+}
+export interface SetComandaDiscountResult {
+  setComandaDiscount: ComandaPayloadResult;
+}
+export interface RemoveComandaDiscountResult {
+  removeComandaDiscount: ComandaPayloadResult;
 }

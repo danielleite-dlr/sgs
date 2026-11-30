@@ -43,6 +43,7 @@ const trial: ComandaItemData = {
   listUnitPrice: '0.00',
   unitPrice: '0.00',
   total: '0.00',
+  discountAmount: '0.00',
   contractId: null,
   contractCode: null,
   includedInEvent: false,

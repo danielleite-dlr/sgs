@@ -56,6 +56,7 @@ const items = [
     listUnitPrice: '80.00',
     unitPrice: '80.00',
     total: '80.00',
+    discountAmount: '0.00',
   },
   {
     id: 'i2',
@@ -72,6 +73,7 @@ const items = [
     listUnitPrice: '55.00',
     unitPrice: '55.00',
     total: '55.00',
+    discountAmount: '0.00',
   },
 ];
 
