@@ -38,6 +38,7 @@ import {
 } from '@/features/clients/api/clients.api';
 import { maskBrPhone, normalizeBrPhone } from '@/features/identity/member-validation';
 import { useHasPermission } from '../../operations-permissions';
+import { useItemPermission } from '@/features/access/access-hooks';
 import { useBridalPermission } from '@/features/bridal/bridal-permissions';
 import { isOverridableTimelineError, requestTimelineOverride } from '../../lib/timeline-override';
 import {
@@ -45,7 +46,14 @@ import {
   type ServiceData,
   type ServicesQueryResult,
 } from '@/features/catalog/api/servicos.api';
-import { maskCurrency, formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
+import {
+  maskCurrency,
+  maskPercentage,
+  formatCurrencyDisplay,
+  unmaskCurrency,
+} from '@/features/catalog/utils/currency-mask';
+import { estimateDiscountCents, type DiscountType } from '../../lib/discount';
+import { centsToDecimal, decimalToCents } from '../../lib/money';
 import { maskTime } from '../../lib/input-masks';
 import { PAYMENT_METHODS } from '../../lib/operations-labels';
 import {
@@ -635,6 +643,34 @@ function serviceChips(lines: LineState[], services: ServiceData[]): ServiceChip[
   });
 }
 
+function brlCents(cents: number): string {
+  return formatCurrencyDisplay(centsToDecimal(cents));
+}
+
+/**
+ * Fase 12.1: soma de tabela (centavos) dos serviços, só para a estimativa do desconto. null com
+ * pacote (o preço real muda) ou se algum serviço escolhido não tem preço conhecido.
+ */
+function discountBaseCentsOf(lines: LineState[], services: ServiceData[]): number | null {
+  if (lines.some((l) => l.kind === 'package' || l.fromPackage)) return null;
+  let total = 0;
+  let any = false;
+  for (const l of lines) {
+    if (!l.serviceId) continue;
+    const s = services.find((x) => x.id === l.serviceId);
+    const variant = s?.pricingVariants.find((v) => v.id === l.variantId);
+    const price = s ? (variant?.price ?? s.basePrice) : null;
+    if (!price) return null;
+    try {
+      total += decimalToCents(price);
+    } catch {
+      return null;
+    }
+    any = true;
+  }
+  return any ? total : null;
+}
+
 export function VisitFormDialog({
   open,
   onOpenChange,
@@ -672,6 +708,12 @@ export function VisitFormDialog({
   const [depositMethod, setDepositMethod] = useState('pix');
   // D-20: "Sinal" começa recolhido; abre sozinho se já houver valor preenchido.
   const [depositOpen, setDepositOpen] = useState(false);
+  // Fase 12.1 (D-01/D-03): desconto no total, só para quem tem "Conceder desconto".
+  const canDiscount = useItemPermission('conceder-desconto', 'comanda.discount'); // D-03
+  const [discountOpen, setDiscountOpen] = useState(false);
+  const [discountType, setDiscountType] = useState<DiscountType>('percent');
+  const [discountValue, setDiscountValue] = useState('');
+  const [discountReason, setDiscountReason] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   // UX-03: no celular, avisa que há mais campos até o corpo chegar ao fim.
@@ -728,6 +770,7 @@ export function VisitFormDialog({
       setPackageName('');
       setError('');
       setDepositOpen(depositAmount !== '');
+      resetDiscount();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialTime, prefill]);
@@ -760,7 +803,16 @@ export function VisitFormDialog({
   // Remede o aviso de rolagem quando o conteúdo do corpo muda de altura.
   useEffect(() => {
     if (open) updateAtBottom(bodyRef.current);
-  }, [open, lines.length, packageId, newClientOpen, error, depositOpen, updateAtBottom]);
+  }, [
+    open,
+    lines.length,
+    packageId,
+    newClientOpen,
+    error,
+    depositOpen,
+    discountOpen,
+    updateAtBottom,
+  ]);
 
   const clientRows = clientsData?.clients.rows ?? [];
   const selectedClient = clientId
@@ -768,6 +820,22 @@ export function VisitFormDialog({
     : null;
   const chips = serviceChips(lines, services);
   const depositLabel = PAYMENT_METHODS.find((m) => m.value === depositMethod)?.label ?? '';
+  const discountBaseCents = discountBaseCentsOf(lines, services);
+  const discountEstimate =
+    discountBaseCents == null
+      ? 0
+      : estimateDiscountCents(
+          discountBaseCents,
+          discountType,
+          discountValue ? unmaskCurrency(discountValue) : '',
+        );
+
+  function resetDiscount() {
+    setDiscountOpen(false);
+    setDiscountType('percent');
+    setDiscountValue('');
+    setDiscountReason('');
+  }
 
   function pickClient(id: string, fullName: string, phone: string | null) {
     setClientId(id);
@@ -824,6 +892,7 @@ export function VisitFormDialog({
     setDepositAmount('');
     setDepositMethod('pix');
     setDepositOpen(false);
+    resetDiscount();
     setNotes('');
     setError('');
   }
@@ -904,6 +973,9 @@ export function VisitFormDialog({
       depositAmount,
       depositMethod,
       notes,
+      discountType,
+      discountValue: canDiscount ? discountValue : '',
+      discountReason,
     });
     if (!built.ok) {
       setError(built.error);
@@ -1283,6 +1355,125 @@ export function VisitFormDialog({
               </div>
             )}
           </section>
+
+          {canDiscount && (
+            <section className="rounded-md border border-neutral-200 bg-neutral-100">
+              <button
+                type="button"
+                data-testid="visit-discount-toggle"
+                aria-expanded={discountOpen}
+                aria-controls="visit-discount-content"
+                onClick={() => setDiscountOpen((o) => !o)}
+                className="flex min-h-[44px] w-full items-center justify-between gap-sm rounded-md px-sm text-left text-label text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="min-w-0 truncate">
+                  Desconto <span className="font-normal text-neutral-500">(opcional)</span>
+                  {discountValue && (
+                    <span className="font-normal text-neutral-500">
+                      {': '}
+                      <span className="font-semibold tabular-nums text-neutral-800">
+                        {discountType === 'percent' ? `${discountValue}%` : `R$ ${discountValue}`}
+                      </span>
+                    </span>
+                  )}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    'h-4 w-4 shrink-0 text-neutral-500 transition-transform',
+                    discountOpen && 'rotate-180',
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+              {discountOpen && (
+                <div
+                  id="visit-discount-content"
+                  className="space-y-xs border-t border-neutral-200 px-sm pb-sm pt-sm"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-sm">
+                    <div>
+                      <Label className={LABEL_CLASS} htmlFor="visit-discount-type">
+                        Tipo
+                      </Label>
+                      <select
+                        id="visit-discount-type"
+                        data-testid="visit-discount-type"
+                        value={discountType}
+                        onChange={(e) => {
+                          setDiscountType(e.target.value as DiscountType);
+                          setDiscountValue('');
+                        }}
+                        className={SELECT_CLASS}
+                      >
+                        <option value="percent">%</option>
+                        <option value="amount">R$</option>
+                      </select>
+                    </div>
+                    <div>
+                      <Label className={LABEL_CLASS} htmlFor="visit-discount-value">
+                        Valor
+                      </Label>
+                      <div className="relative mt-xs">
+                        <span
+                          className={cn(
+                            'absolute top-1/2 -translate-y-1/2 text-body text-neutral-500',
+                            discountType === 'percent' ? 'right-sm' : 'left-sm',
+                          )}
+                        >
+                          {discountType === 'percent' ? '%' : 'R$'}
+                        </span>
+                        <Input
+                          id="visit-discount-value"
+                          data-testid="visit-discount-value"
+                          value={discountValue}
+                          onChange={(e) =>
+                            setDiscountValue(
+                              discountType === 'percent'
+                                ? maskPercentage(e.target.value)
+                                : maskCurrency(e.target.value),
+                            )
+                          }
+                          inputMode="numeric"
+                          placeholder="0,00"
+                          className={cn(
+                            'tabular-nums',
+                            discountType === 'percent' ? 'pr-9' : 'pl-9',
+                          )}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <Label className={LABEL_CLASS} htmlFor="visit-discount-reason">
+                      Motivo
+                    </Label>
+                    <Input
+                      id="visit-discount-reason"
+                      data-testid="visit-discount-reason"
+                      value={discountReason}
+                      onChange={(e) => setDiscountReason(e.target.value)}
+                      maxLength={200}
+                      placeholder="Ex.: cliente fiel"
+                      className="mt-xs"
+                    />
+                  </div>
+                  {discountEstimate > 0 && discountBaseCents ? (
+                    <p
+                      data-testid="visit-discount-estimate"
+                      className="text-[12px] leading-4 text-neutral-500"
+                    >
+                      Desconto estimado: R$ {brlCents(discountEstimate)} de R${' '}
+                      {brlCents(discountBaseCents)} (valores de tabela)
+                    </p>
+                  ) : null}
+                  <p className="text-[12px] leading-4 text-neutral-500">
+                    Vale para os serviços deste agendamento. A comissão continua sobre o valor
+                    cheio.
+                  </p>
+                </div>
+              )}
+            </section>
+          )}
 
           <div>
             <Label className={LABEL_CLASS} htmlFor="visit-notes">
