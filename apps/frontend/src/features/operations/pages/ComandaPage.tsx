@@ -25,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useHasPermission } from '../operations-permissions';
+import { useItemPermission } from '@/features/access/access-hooks';
 import { agendaHrefFromComanda } from '../lib/agenda-link';
 import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import {
@@ -47,6 +48,8 @@ import { PaymentPanel } from '../components/comanda/PaymentPanel';
 import { formatPhoneBr } from '@/lib/format-phone';
 import { toDisplayName } from '@/lib/format-name';
 import { ReopenComandaDialog } from '../components/comanda/ReopenComandaDialog';
+import { DiscountDialog } from '../components/comanda/DiscountDialog';
+import { DiscountSummary } from '../components/comanda/DiscountSummary';
 import { COMANDA_STATUS_LABELS } from '../lib/operations-labels';
 
 const brl = (v: string) => `R$ ${formatCurrencyDisplay(v)}`;
@@ -74,6 +77,7 @@ export function ComandaPage() {
   const canClose = useHasPermission('comanda.close');
   const canReopen = useHasPermission('comanda.reopen');
   const canReviewRules = useHasPermission('commission.write');
+  const canDiscount = useItemPermission('conceder-desconto', 'comanda.discount');
 
   const { data, loading } = useQuery<ComandaQueryResult>(ComandaQuery, {
     variables: { id },
@@ -81,6 +85,7 @@ export function ComandaPage() {
   });
   const [addMode, setAddMode] = useState<AddItemMode | null>(null);
   const [reopenOpen, setReopenOpen] = useState(false);
+  const [discountDialog, setDiscountDialog] = useState<null | 'set' | 'remove'>(null);
 
   const [removeItem, removeItemState] = useMutation<RemoveComandaItemResult>(RemoveComandaItemMutation);
   const [linkItem, linkItemState] = useMutation<LinkComandaItemToContractResult>(
@@ -352,6 +357,14 @@ export function ComandaPage() {
                             )}
                             {brl(item.unitPrice)}
                           </span>
+                          {Number(item.discountAmount) > 0 && (
+                            <span
+                              data-testid={`comanda-item-discount-${item.id}`}
+                              className="block text-[12px] text-neutral-500"
+                            >
+                              desconto - {brl(item.discountAmount)}
+                            </span>
+                          )}
                         </p>
                         {item.contractCode && (
                           <Badge
@@ -413,6 +426,13 @@ export function ComandaPage() {
                   ))}
                 </ul>
               )}
+              <DiscountSummary
+                comanda={comanda}
+                canEdit={isOpen && canWrite && canDiscount}
+                onEdit={() => setDiscountDialog('set')}
+                onRemove={() => setDiscountDialog('remove')}
+                onAdd={() => setDiscountDialog('set')}
+              />
               <div className="mt-sm flex items-baseline justify-between gap-sm border-t border-neutral-200 pt-sm">
                 <span className="font-serif text-headline-sm text-neutral-800">Total</span>
                 <span className="whitespace-nowrap text-headline-sm tabular-nums text-neutral-800">
@@ -565,6 +585,15 @@ export function ComandaPage() {
           open
           onOpenChange={(o) => !o && setAddMode(null)}
           onDone={() => setAddMode(null)}
+        />
+      )}
+      {discountDialog && (
+        <DiscountDialog
+          comandaId={comanda.id}
+          mode={discountDialog}
+          current={comanda.discount}
+          open
+          onOpenChange={(o) => !o && setDiscountDialog(null)}
         />
       )}
       <ReopenComandaDialog
