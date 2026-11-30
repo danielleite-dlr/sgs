@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 12.1-06-PLAN.md
-last_updated: "2026-11-30T00:45:58.089Z"
+stopped_at: Completed 12.1-07-PLAN.md
+last_updated: "2026-11-30T01:39:34.192Z"
 last_activity: 2026-11-30
 progress:
   total_phases: 17
   completed_phases: 13
   total_plans: 206
-  completed_plans: 202
+  completed_plans: 203
   percent: 100
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 ## Current Position
 
 Phase: 12.1 (desconto-no-agendamento-levado-comanda) — EXECUTING
-Plan: 7 of 8
+Plan: 8 of 8
 Plan: 14 of 16
 Plan: 14 of 16
 Plan: 14 of 16
@@ -168,6 +168,7 @@ Progress: [██████████] 100% (Phase 1 of 5)
 | Phase 12.1 P04 | 20min | 3 tasks | 7 files |
 | Phase 12.1 P05 | 12min | 2 tasks | 10 files |
 | Phase 12.1 P06 | 18min | 2 tasks | 8 files |
+| Phase 12.1 P07 | 52min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -291,6 +292,7 @@ Recent decisions affecting current work:
 - [Phase 12.1]: 12.1-06: data/hora do desconto na comanda via formatOrgDateTime com ORG_TIMEZONE_DEFAULT (o front não recebe o fuso da org)
 - [Phase 12.1]: 12.1-06: desconto e histórico visíveis sem permissão e com comanda fechada; só os botões Alterar/Remover/Dar desconto dependem de aberta + comanda.write + conceder-desconto
 - [Phase 12.1]: 12.1-06: 'Dar desconto' só com serviço de agendamento/pacote fora de contrato; ator ausente vira 'Pessoa removida'
+- [Phase 12.1]: 12.1-07: E2E de contrato (noivas-contrato, pacote-teste-incluso) estoura 30 s só por carga externa da VPS; passa com timeout maior; registrado em deferred-items
 
 ### Pending Todos
 
@@ -379,8 +381,8 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-11-30T00:45:58.079Z
-Stopped at: Completed 12.1-06-PLAN.md
+Last session: 2026-11-30T01:39:34.173Z
+Stopped at: Completed 12.1-07-PLAN.md
 Resume file: None
 | 2026-11-12 | fast | Montar manualmente (noivas) sem duplicar serviços do teste | ✅ |
 | 2026-11-13 | fast | Comanda: crédito do cliente em destaque no pagamento e no card da cliente | ✅ |
