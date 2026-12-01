@@ -15,6 +15,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { AccessRoute } from '@/features/access/AccessRoute';
 import { FEATURES, HOME_PATH, isPathEnabled } from '@/config/features';
 import { HomeRoute } from '@/pages/HomeRoute';
+import { RootRoute } from '@/features/landing/RootRoute';
 import { CategoriasPage } from '@/pages/CategoriasPage';
 import { ServicosPage } from '@/pages/ServicosPage';
 import { PacotesPage } from '@/pages/PacotesPage';
@@ -78,6 +79,7 @@ import { RelatoriosPage } from '@/pages/RelatoriosPage';
  *
  * Route structure:
  *   Public routes (no AppShell):
+ *     /                         — Landing para visitante; logado/app/PWA → HOME_PATH
  *     /login                    — Login screen
  *     /verificar-email          — Email verification pending
  *     /verificar-email/sucesso  — Email verified success
@@ -176,7 +178,7 @@ if (!FEATURES.dashboard) {
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <Navigate to={HOME_PATH} replace />,
+    element: <RootRoute />,
   },
   {
     path: '/login',
