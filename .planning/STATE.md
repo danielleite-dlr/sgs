@@ -48,7 +48,7 @@ Plan: 14 of 16
 Plan: 14 of 16
 Plan: 14 of 16
 Status: Ready to execute
-Last activity: 2026-12-01 - Completed quick task 261201-d1p: Pipeline estilo Atimos no SGS
+Last activity: 2026-12-01 - Completed quick task 261201-f0p: Histórico automático e follow-up no backend
 
 Progress: [██████████] 100% (Phase 1 of 5)
 
@@ -382,6 +382,7 @@ Recent decisions affecting current work:
 | 261130-wyl | Landing page do Gestor Beauty no frontend (rota / para visitantes; app e PWA seguem ao sistema) | 2026-12-01 | f30e746 | [261130-wyl-landing-page-do-gestor-beauty-no-fronten](./quick/261130-wyl-landing-page-do-gestor-beauty-no-fronten/) |
 | 261201-cib | Pipeline: ficha do lead abre em painel lateral (estilo Atimos) em vez de nova página | 2026-12-01 | 9e6f74e | [261201-cib-pipeline-ficha-do-lead-em-painel-lateral](./quick/261201-cib-pipeline-ficha-do-lead-em-painel-lateral/) |
 | 261201-d1p | Pipeline no modelo do Atimos (métricas, filtros, card, painel com abas, ligação/WhatsApp, lembretes) | 2026-12-01 | 4dad5e1 | [261201-d1p-pipeline-estilo-atimos-no-sgs](./quick/261201-d1p-pipeline-estilo-atimos-no-sgs/) |
+| 261201-f0p | Histórico automático do negócio e cadência de follow-up (backend + front) | 2026-12-01 | 29a3be9 | [261201-f0p-historico-automatico-e-follow-up-no-back](./quick/261201-f0p-historico-automatico-e-follow-up-no-back/) |
 
 ## Session Continuity
 
