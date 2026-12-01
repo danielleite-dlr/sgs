@@ -48,7 +48,26 @@ function report(truncated = false) {
     lostReasons: [
       { __typename: 'CommercialLostReasonSummary', code: 'price', label: 'Preço', count: 1 },
     ],
-    rows: [],
+    rows: [
+      {
+        __typename: 'CommercialReportRow',
+        dealId: 'd1',
+        leadName: 'Ana Souza',
+        phone: '(11) 99999-0000',
+        kind: 'noiva',
+        eventDate: '2027-05-10',
+        stageName: 'Proposta',
+        status: 'open',
+        assigneeName: 'Bia',
+        source: 'instagram',
+        packageName: 'Noiva Completo',
+        finalAmount: '500.00',
+        lostReasonLabel: null,
+        lostReasonText: null,
+        createdAt: '2026-11-10T12:00:00.000Z',
+        closedAt: null,
+      },
+    ],
     truncated,
   };
 }
@@ -118,6 +137,10 @@ describe('ReportsPage', () => {
       </MockedProvider>,
     );
     expect(await screen.findByText('Motivos de perda')).toBeTruthy();
+    // tabela no modelo Atimos: lead, etapa, status e total no rodapé
+    expect(screen.getByText('Ana Souza')).toBeTruthy();
+    expect(screen.getByText('Em aberto', { selector: 'td span' })).toBeTruthy();
+    expect(screen.getByTestId('report-count').textContent).toBe('1 resultado');
     expect(screen.getByText('Preço')).toBeTruthy();
     expect(screen.getByText('Instagram', { selector: 'td' })).toBeTruthy();
     expect(screen.getByText('50%')).toBeTruthy();

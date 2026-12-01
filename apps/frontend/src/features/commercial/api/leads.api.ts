@@ -40,6 +40,16 @@ export interface CommercialLead {
   lastInteractionAt: string | null;
   deals?: CommercialDeal[];
   interactions?: CommercialInteraction[];
+  /** Negócio aberto mais recente (só na listagem). */
+  activeDeal?: CommercialActiveDealRef | null;
+}
+
+export interface CommercialActiveDealRef {
+  id: string;
+  stageId: string;
+  stageName: string;
+  stageColor: string;
+  assigneeName: string | null;
 }
 
 export interface CommercialLeadPayload {
@@ -112,6 +122,13 @@ export const CommercialLeadsQuery = gql`
       total
       items {
         ...CommercialLeadFields
+        activeDeal {
+          id
+          stageId
+          stageName
+          stageColor
+          assigneeName
+        }
       }
     }
   }

@@ -54,6 +54,7 @@ input CommercialReportFilter {
   status: String
   kind: String
   source: String
+  search: String
 }
 
 type CommercialReportTotals {

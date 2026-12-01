@@ -61,7 +61,7 @@ const COUNTS: MockedResponse = {
 function renderPage(url: string, mocks: MockedResponse[]) {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <MockedProvider mocks={[COUNTS, ...mocks]}>
+      <MockedProvider mocks={[COUNTS, page('done', []), ...mocks]}>
         <Routes>
           <Route path="/comercial/lembretes" element={<RemindersPage />} />
         </Routes>
@@ -73,25 +73,36 @@ function renderPage(url: string, mocks: MockedResponse[]) {
 afterEach(() => setRole(null));
 
 describe('RemindersPage', () => {
-  it('abre em Vencidos quando não há lembretes de hoje e mostra lead, etapa e selo', async () => {
+  it('mostra lead, etapa, selo Atrasado e o atalho para o Pipeline', async () => {
     setRole('ATTENDANT');
-    renderPage('/comercial/lembretes', [page('overdue', [reminder({})])]);
+    renderPage('/comercial/lembretes', [page('pending', [reminder({})])]);
     const item = await screen.findByTestId('reminder-r1');
+    expect(item.textContent).toContain('Ana Souza');
     expect(item.textContent).toContain('Ligar para Ana');
-    expect(item.textContent).toContain('Vencido');
+    expect(item.textContent).toContain('Atrasado');
     expect(item.textContent).toContain('Proposta');
     expect(item.textContent).toContain('Noiva');
-    expect(screen.getByRole('link', { name: 'Ana Souza' }).getAttribute('href')).toBe(
-      '/comercial/leads/lead-ana',
+    // atalho abre o negócio no painel do Pipeline
+    expect(screen.getByRole('link', { name: 'Abrir Ana Souza' }).getAttribute('href')).toBe(
+      '/comercial/pipeline?negocio=d1',
     );
-    expect(screen.getByRole('tab', { name: /Vencidos/ }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('count-overdue').textContent).toBe('1 atrasado');
+  });
+
+  it('filtro de prazo Hoje esconde os atrasados e mostra o vazio', async () => {
+    setRole('ATTENDANT');
+    renderPage('/comercial/lembretes', [page('pending', [reminder({})])]);
+    await screen.findByTestId('reminder-r1');
+    fireEvent.click(screen.getByRole('button', { name: 'Hoje' }));
+    expect(screen.queryByTestId('reminder-r1')).toBeNull();
+    expect(screen.getByText('Nenhum lembrete encontrado')).toBeTruthy();
   });
 
   it('conclui o lembrete chamando a mutation com completed=true', async () => {
     setRole('ATTENDANT');
     let called = false;
     renderPage('/comercial/lembretes', [
-      page('overdue', [reminder({})]),
+      page('pending', [reminder({})]),
       {
         request: { query: CompleteCommercialReminderMutation },
         variableMatcher: (v) => {
@@ -122,7 +133,7 @@ describe('RemindersPage', () => {
         maxUsageCount: 5,
         result: { data: { commercialReminder: reminder({}) } },
       },
-      page('overdue', [reminder({})]),
+      page('pending', [reminder({})]),
     ]);
     const item = await screen.findByTestId('reminder-r1');
     expect(item.getAttribute('data-highlight')).toBe('true');
@@ -138,7 +149,7 @@ describe('RemindersPage', () => {
         maxUsageCount: 5,
         result: { data: { commercialReminder: null } },
       },
-      page('today', []),
+      page('pending', []),
     ]);
     expect(await screen.findByText('Lembrete não encontrado ou sem acesso')).toBeTruthy();
   });

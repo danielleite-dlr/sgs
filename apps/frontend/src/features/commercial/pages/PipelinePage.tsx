@@ -119,15 +119,29 @@ export function PipelinePage() {
     setParams({}, { replace: true });
   }, [linked, acao, canWin, setParams]);
 
+  // Atalho do Painel: ?prazo=estourado mostra só negócios abertos com prazo da etapa estourado.
+  const onlyOverdue = params.get('prazo') === 'estourado';
+  function clearOverdue() {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('prazo');
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
   const filtered = useMemo(() => {
-    const out = filterDeals(deals, filters);
+    const base = onlyOverdue ? deals.filter((d) => d.status === 'open' && d.overdue) : deals;
+    const out = filterDeals(base, filters);
     if (filters.status || filters.period) return out;
     const cutoff = Date.now() - BOARD_CLOSED_DAYS * DAY_MS;
     return out.filter(
       (d) => d.status === 'open' || new Date(d.closedAt ?? d.stageEnteredAt).getTime() >= cutoff,
     );
-  }, [deals, filters]);
-  const active = hasActiveFilters(filters) || kind !== '' || assignee !== '';
+  }, [deals, filters, onlyOverdue]);
+  const active = hasActiveFilters(filters) || kind !== '' || assignee !== '' || onlyOverdue;
 
   const total = useMemo(() => {
     if (filters.status) {
@@ -173,6 +187,7 @@ export function PipelinePage() {
     setFilters(EMPTY_FILTERS);
     setKind('');
     setAssignee('');
+    if (onlyOverdue) clearOverdue();
   }
 
   const scrollBy = (dx: number) => scrollRef.current?.scrollBy({ left: dx, behavior: 'smooth' });
@@ -272,6 +287,25 @@ export function PipelinePage() {
           </Button>
         </div>
       </div>
+
+      {onlyOverdue && (
+        <div className="mb-sm flex flex-wrap items-center gap-xs">
+          <span
+            data-testid="overdue-chip"
+            className="inline-flex items-center gap-xs rounded-full border border-warning-200 bg-warning-50 px-sm py-[2px] text-xs font-semibold text-warning-700"
+          >
+            Só negócios com prazo estourado
+            <button
+              type="button"
+              aria-label="Remover filtro de prazo estourado"
+              onClick={clearOverdue}
+              className="inline-flex h-5 w-5 items-center justify-center rounded-full hover:bg-warning-100"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </span>
+        </div>
+      )}
 
       {showFilters && (
         <div

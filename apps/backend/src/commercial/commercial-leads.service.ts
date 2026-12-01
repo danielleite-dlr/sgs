@@ -31,6 +31,8 @@ export interface CommercialLeadFilterDto {
   search?: string | null;
   source?: string | null;
   assigneeMemberId?: string | null;
+  /** Só leads com negócio ABERTO nesta etapa. */
+  stageId?: string | null;
   unassigned?: boolean | null;
   limit?: number | null;
   offset?: number | null;
@@ -180,6 +182,23 @@ export class CommercialLeadsService {
       where: { leadId: { in: ids }, ...NOT_SYSTEM },
       _max: { occurredAt: true },
     });
+    // Negócio aberto mais recente de cada lead (etapa e responsável na listagem).
+    const active = await tx.commercialDeal.findMany({
+      where: {
+        leadId: { in: ids },
+        status: 'open',
+        ...(visibilityWhere(viewer).deal as Prisma.CommercialDealWhereInput),
+      },
+      orderBy: [{ stageEnteredAt: 'desc' }, { id: 'desc' }],
+      select: {
+        id: true,
+        leadId: true,
+        stage: { select: { id: true, name: true, color: true } },
+        assignee: { select: { displayName: true } },
+      },
+    });
+    const activeByLead = new Map<string, (typeof active)[number]>();
+    for (const d of active) if (!activeByLead.has(d.leadId)) activeByLead.set(d.leadId, d);
     const dealCount = new Map(deals.map((d) => [d.leadId, d._count._all]));
     const lastAt = new Map(inter.map((i) => [i.leadId, i._max.occurredAt]));
     return rows.map((r) => ({
@@ -197,6 +216,18 @@ export class CommercialLeadsService {
       createdAt: r.createdAt,
       openDeals: dealCount.get(r.id) ?? 0,
       lastInteractionAt: lastAt.get(r.id) ?? null,
+      activeDeal: (() => {
+        const d = activeByLead.get(r.id);
+        return d
+          ? {
+              id: d.id,
+              stageId: d.stage.id,
+              stageName: d.stage.name,
+              stageColor: d.stage.color,
+              assigneeName: d.assignee?.displayName ?? null,
+            }
+          : null;
+      })(),
     }));
   }
 
@@ -225,6 +256,17 @@ export class CommercialLeadsService {
       });
     }
     if (f.source) and.push({ source: f.source });
+    if (f.stageId) {
+      and.push({
+        deals: {
+          some: {
+            stageId: f.stageId,
+            status: 'open',
+            ...(visibilityWhere(viewer).deal as Prisma.CommercialDealWhereInput),
+          },
+        },
+      });
+    }
     if (viewer.scopeAll) {
       if (f.assigneeMemberId) {
         and.push({

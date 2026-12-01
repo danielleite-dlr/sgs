@@ -74,7 +74,7 @@ describe('LeadsPage', () => {
     setRole('MANAGER');
     const calls = setup();
     await screen.findByText('Ana Souza');
-    fireEvent.click(screen.getByLabelText('Sem responsável'));
+    fireEvent.click(screen.getByRole('button', { name: 'Sem responsável' }));
     await waitFor(() => expect(calls.some((c) => c.unassigned === true)).toBe(true));
   });
 
@@ -82,7 +82,7 @@ describe('LeadsPage', () => {
     setRole('ATTENDANT');
     setup();
     await screen.findByText('Ana Souza');
-    expect(screen.queryByLabelText('Sem responsável')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sem responsável' })).toBeNull();
   });
 
   it('Importar planilha abre o diálogo de importação', async () => {

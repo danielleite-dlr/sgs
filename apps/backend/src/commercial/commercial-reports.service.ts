@@ -37,9 +37,28 @@ export interface CommercialReportFilterDto {
   status?: string | null;
   kind?: string | null;
   source?: string | null;
+  /** Texto: nome ou telefone do lead, responsável ou pacote. */
+  search?: string | null;
 }
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Busca livre do relatório: nome/telefone do lead, responsável ou pacote. */
+function searchWhere(search?: string | null): Prisma.CommercialDealWhereInput[] {
+  const q = search?.trim();
+  if (!q) return [];
+  const digits = q.replace(/\D/g, '');
+  return [
+    {
+      OR: [
+        { lead: { fullName: { contains: q, mode: 'insensitive' } } },
+        ...(digits.length >= 3 ? [{ lead: { phoneDigits: { contains: digits } } }] : []),
+        { assignee: { displayName: { contains: q, mode: 'insensitive' } } },
+        { packageName: { contains: q, mode: 'insensitive' } },
+      ],
+    },
+  ];
+}
 const STATUSES = ['open', 'won', 'lost'];
 
 const invalid = (code: string, message: string) =>
@@ -69,6 +88,9 @@ function validateFilter(f: CommercialReportFilterDto): void {
   if (f.kind && !isDealKind(f.kind)) throw invalid('KIND_INVALID', 'Tipo inválido.');
   if (f.source && !isCommercialSource(f.source)) {
     throw invalid('SOURCE_INVALID', 'Origem inválida.');
+  }
+  if ((f.search ?? '').trim().length > 100) {
+    throw invalid('SEARCH_TOO_LONG', 'Busca: até 100 caracteres.');
   }
 }
 
@@ -103,6 +125,7 @@ export class CommercialReportsService {
           ...(filter.status ? [{ status: filter.status }] : []),
           ...(filter.kind ? [{ kind: filter.kind }] : []),
           ...(filter.source ? [{ source: filter.source }] : []),
+          ...searchWhere(filter.search),
         ],
       };
       const orderBy = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
@@ -277,6 +300,7 @@ export class CommercialReportsService {
     }
     if (filter.kind) descricao.push(`Tipo: ${labelOf(DEAL_KINDS, filter.kind)}`);
     if (filter.source) descricao.push(`Origem: ${labelOf(COMMERCIAL_SOURCES, filter.source)}`);
+    if (filter.search?.trim()) descricao.push(`Busca: ${filter.search.trim()}`);
     if (report.truncated) descricao.push(`Limitado às primeiras ${REPORT_ROW_LIMIT} linhas`);
 
     const data: CommercialReportData = {

@@ -65,8 +65,12 @@ describe('StagesSettingsTab', () => {
     expect(within(ganho).queryByText('Prazo (dias)')).toBeNull();
     expect(within(ganho).queryByRole('button', { name: /Excluir/ })).toBeNull();
     const novo = screen.getByTestId('stage-row-a');
-    expect((within(novo).getByLabelText('Prazo (dias)') as HTMLInputElement).value).toBe('1');
+    expect(novo.textContent).toContain('Prazo: 1 dia(s)');
     expect(within(novo).getByRole('button', { name: 'Excluir etapa Novo' })).toBeTruthy();
+    // editar abre o formulário inline com o prazo atual
+    fireEvent.click(within(novo).getByRole('button', { name: 'Editar etapa Novo' }));
+    expect((within(novo).getByLabelText('Prazo (dias)') as HTMLInputElement).value).toBe('1');
+    expect(within(novo).getByRole('radiogroup', { name: /Paleta de cores/ })).toBeTruthy();
   });
 
   it('Nova etapa exige nome e chama createCommercialStage', async () => {
@@ -90,7 +94,8 @@ describe('StagesSettingsTab', () => {
       },
     ]);
     await screen.findByTestId('stage-row-a');
-    const botao = screen.getByRole('button', { name: 'Nova etapa' }) as HTMLButtonElement;
+    fireEvent.click(screen.getByRole('button', { name: 'Nova etapa' }));
+    const botao = screen.getByRole('button', { name: 'Criar etapa' }) as HTMLButtonElement;
     expect(botao.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Nome da nova etapa'), { target: { value: 'Visita' } });
     fireEvent.change(screen.getByLabelText('Prazo da nova etapa (dias)'), {

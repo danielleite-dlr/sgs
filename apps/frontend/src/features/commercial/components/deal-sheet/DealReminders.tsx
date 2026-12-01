@@ -221,7 +221,7 @@ export function QuickReminderForm({
   onCreated,
 }: {
   leadId: string;
-  dealId: string;
+  dealId: string | null;
   onClose: () => void;
   onCreated: () => void;
 }) {

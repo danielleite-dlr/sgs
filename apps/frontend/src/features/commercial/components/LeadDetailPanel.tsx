@@ -1,19 +1,32 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Circle } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bell,
+  Calendar,
+  Kanban,
+  Mail,
+  MessageCircle,
+  Package,
+  Pencil,
+  Phone,
+  Plus,
+  Trash2,
+  UserRound,
+} from 'lucide-react';
 import { toast } from 'sonner';
-import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmByNameDialog } from '@/components/ui/confirm-by-name-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import {
   AssignCommercialDealMutation,
+  CreateCommercialInteractionMutation,
   MoveCommercialDealMutation,
   type CommercialDealPayload,
+  type CommercialInteractionPayload,
 } from '../api/deals.api';
 import {
   CommercialAssigneesQuery,
@@ -26,29 +39,52 @@ import {
   type CommercialOkPayload,
   type CommercialStage,
 } from '../api/leads.api';
-import {
-  CommercialRemindersQuery,
-  CompleteCommercialReminderMutation,
-  type CommercialReminder,
-  type CommercialReminderPayload,
-} from '../api/reminders.api';
 import { useCommercialAccess } from '../commercial-permissions';
 import {
   KIND_LABEL,
   firstError,
-  formatDateTime,
   formatMoney,
   formatYmd,
-  interactionTypeLabel,
   sourceLabel,
+  whatsAppChatUrl,
 } from '../lib/commercial-labels';
+import { initials, sortStages } from '../lib/pipeline';
+import type { LogInteraction } from './deal-sheet/ContactLogSections';
+import { DealRecordTab } from './deal-sheet/DealRecordTab';
+import { DealRemindersList, QuickReminderForm } from './deal-sheet/DealReminders';
+import { useLeadReminders } from './deal-sheet/use-lead-reminders';
 import { DealFormDialog } from './DealFormDialog';
 import { InteractionFormDialog } from './InteractionFormDialog';
 import { LeadFormDialog } from './LeadFormDialog';
-import { ReminderFormDialog } from './ReminderFormDialog';
 
 const SELECT_CLASS =
-  'min-h-[44px] rounded-md border border-neutral-200 bg-white px-sm py-xs text-sm';
+  'min-h-[40px] rounded-md border border-neutral-200 bg-white px-sm text-sm text-neutral-800';
+const CARD = 'rounded-lg border border-neutral-200 bg-white p-md';
+const SECTION_TITLE = 'font-serif text-lg font-semibold text-neutral-800';
+
+function Indicator({
+  icon,
+  label,
+  value,
+  strong,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: React.ReactNode;
+  strong?: boolean;
+}) {
+  return (
+    <div className="rounded-md border border-neutral-200 px-sm py-xs">
+      <dt className="flex items-center gap-xs text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
+        {icon}
+        {label}
+      </dt>
+      <dd className={cn('mt-[2px] text-sm', strong ? 'font-bold text-success-700' : 'text-neutral-900')}>
+        {value}
+      </dd>
+    </div>
+  );
+}
 
 function DealCard({
   deal,
@@ -58,8 +94,6 @@ function DealCard({
   canWin,
   onEdit,
   onChanged,
-  onWin,
-  onLose,
 }: {
   deal: CommercialDeal;
   stages: CommercialStage[];
@@ -68,8 +102,6 @@ function DealCard({
   canWin: boolean;
   onEdit: () => void;
   onChanged: () => void;
-  onWin?: (deal: CommercialDeal) => void;
-  onLose?: (deal: CommercialDeal) => void;
 }) {
   const [moveDeal] = useMutation<{ moveCommercialDeal: CommercialDealPayload }>(
     MoveCommercialDealMutation,
@@ -78,7 +110,7 @@ function DealCard({
     AssignCommercialDealMutation,
   );
   const isOpen = deal.stage.kind === 'open';
-  const openStages = stages.filter((s) => s.kind === 'open');
+  const openStages = sortStages(stages).filter((s) => s.kind === 'open');
   const q = `/comercial/pipeline?negocio=${deal.id}`;
   const title = KIND_LABEL[deal.kind] ?? deal.kind;
 
@@ -86,7 +118,10 @@ function DealCard({
     const res = await moveDeal({ variables: { id: deal.id, stageId } });
     const p = res.data?.moveCommercialDeal;
     if (p?.errors.length) toast.error(firstError(p.errors, 'Não foi possível mover.'));
-    else onChanged();
+    else {
+      toast.success('Negócio movido de etapa.');
+      onChanged();
+    }
   }
   async function assign(memberId: string) {
     const res = await assignDeal({
@@ -99,7 +134,7 @@ function DealCard({
 
   return (
     <li
-      className="rounded-md border border-neutral-200 border-l-4 bg-white p-md"
+      className="rounded-lg border border-neutral-200 border-l-4 bg-white p-md"
       style={{ borderLeftColor: deal.stage.color }}
       data-testid={`deal-${deal.id}`}
     >
@@ -108,42 +143,48 @@ function DealCard({
           {title}
           {deal.beneficiaryName ? ` — ${deal.beneficiaryName}` : ''}
         </h3>
-        <Badge variant="secondary">{deal.stage.name}</Badge>
+        <span
+          className="rounded-full px-sm py-[1px] text-xs font-semibold"
+          style={{ backgroundColor: `${deal.stage.color}22`, color: deal.stage.color }}
+        >
+          {deal.stage.name}
+        </span>
         {deal.overdue && <Badge variant="destructive">Atrasado</Badge>}
       </div>
-      <dl className="mt-sm grid grid-cols-1 gap-x-md gap-y-xs text-sm sm:grid-cols-2">
-        <div>
-          <dt className="text-xs text-neutral-500">Data do evento</dt>
-          <dd>{formatYmd(deal.eventDate)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-neutral-500">Pacote</dt>
-          <dd>{deal.packageName ?? deal.package?.name ?? '—'}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-neutral-500">Desconto</dt>
-          <dd>{formatMoney(deal.discountAmount)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-neutral-500">Valor final</dt>
-          <dd className="font-semibold">{formatMoney(deal.finalAmount)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-neutral-500">Responsável</dt>
-          <dd>{deal.assignee?.displayName ?? 'Sem responsável'}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-neutral-500">Origem</dt>
-          <dd>{sourceLabel(deal.source)}</dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-xs text-neutral-500">Local</dt>
-          <dd className="break-words">{deal.location ?? '—'}</dd>
-        </div>
-      </dl>
 
-      {isOpen && (
-        <div className="mt-md flex flex-wrap items-center gap-sm">
+      <dl className="mt-sm grid grid-cols-2 gap-xs sm:grid-cols-4">
+        <Indicator
+          icon={<span aria-hidden>R$</span>}
+          label="Valor do contrato"
+          value={formatMoney(deal.finalAmount)}
+          strong
+        />
+        <Indicator
+          icon={<Calendar className="h-3 w-3" aria-hidden />}
+          label="Data do evento"
+          value={formatYmd(deal.eventDate)}
+        />
+        <Indicator
+          icon={<Package className="h-3 w-3" aria-hidden />}
+          label="Pacote"
+          value={deal.packageName ?? deal.package?.name ?? '—'}
+        />
+        <Indicator
+          icon={<UserRound className="h-3 w-3" aria-hidden />}
+          label="Responsável"
+          value={deal.assignee?.displayName ?? 'Sem responsável'}
+        />
+      </dl>
+      {(deal.location || Number(deal.discountAmount) > 0) && (
+        <p className="mt-xs text-xs text-neutral-600">
+          {deal.location ? `Local: ${deal.location}` : ''}
+          {deal.location && Number(deal.discountAmount) > 0 ? ' · ' : ''}
+          {Number(deal.discountAmount) > 0 ? `Desconto: ${formatMoney(deal.discountAmount)}` : ''}
+        </p>
+      )}
+
+      <div className="mt-md flex flex-wrap items-center gap-sm">
+        {isOpen && (
           <select
             aria-label="Mover para a etapa"
             className={SELECT_CLASS}
@@ -156,212 +197,63 @@ function DealCard({
               </option>
             ))}
           </select>
-          {isManager && (
-            <select
-              aria-label="Responsável"
-              className={SELECT_CLASS}
-              value={deal.assignee?.id ?? ''}
-              onChange={(e) => void assign(e.target.value)}
-            >
-              <option value="">Sem responsável</option>
-              {assignees.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.displayName}
-                </option>
-              ))}
-            </select>
-          )}
-          <Button type="button" variant="outline" className="shrink-0" onClick={onEdit}>
+        )}
+        {isOpen && isManager && (
+          <select
+            aria-label="Responsável"
+            className={SELECT_CLASS}
+            value={deal.assignee?.id ?? ''}
+            onChange={(e) => void assign(e.target.value)}
+          >
+            <option value="">Sem responsável</option>
+            {assignees.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.displayName}
+              </option>
+            ))}
+          </select>
+        )}
+        <Button asChild variant="outline" className="h-10 shrink-0">
+          <Link to={q}>
+            <Kanban className="mr-xs h-4 w-4" aria-hidden />
+            Abrir no Pipeline
+          </Link>
+        </Button>
+        {isOpen && (
+          <Button type="button" variant="outline" className="h-10 shrink-0" onClick={onEdit}>
             Editar
           </Button>
-          {canWin &&
-            (onWin ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="shrink-0"
-                onClick={() => onWin(deal)}
-              >
-                Marcar ganho
-              </Button>
-            ) : (
-              <Button asChild variant="outline" className="shrink-0">
-                <Link to={`${q}&acao=ganhar`}>Marcar ganho</Link>
-              </Button>
-            ))}
-          {onLose ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="shrink-0"
-              onClick={() => onLose(deal)}
-            >
-              Marcar perdido
-            </Button>
-          ) : (
-            <Button asChild variant="outline" className="shrink-0">
-              <Link to={`${q}&acao=perder`}>Marcar perdido</Link>
-            </Button>
-          )}
-        </div>
-      )}
-    </li>
-  );
-}
-
-function ReminderItem({ reminder, onChanged }: { reminder: CommercialReminder; onChanged: () => void }) {
-  const [complete, { loading }] = useMutation<{
-    completeCommercialReminder: CommercialReminderPayload;
-  }>(CompleteCommercialReminderMutation);
-  const done = reminder.completedAt != null;
-
-  async function toggle() {
-    try {
-      const res = await complete({ variables: { id: reminder.id, completed: !done } });
-      const p = res.data?.completeCommercialReminder;
-      if (p?.errors.length) toast.error(firstError(p.errors, 'Não foi possível atualizar o lembrete.'));
-      else onChanged();
-    } catch {
-      toast.error('Não foi possível atualizar o lembrete.');
-    }
-  }
-
-  return (
-    <li
-      data-testid={`reminder-${reminder.id}`}
-      className={cn(
-        'flex items-start gap-sm rounded-md border p-md',
-        done
-          ? 'border-neutral-200 bg-neutral-50'
-          : reminder.overdue
-            ? 'border-error-500 bg-error-50'
-            : 'border-neutral-200 bg-white',
-      )}
-    >
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="h-11 w-11 shrink-0"
-        disabled={loading}
-        aria-label={done ? `Reabrir lembrete ${reminder.title}` : `Concluir lembrete ${reminder.title}`}
-        onClick={() => void toggle()}
-      >
-        {done ? (
-          <CheckCircle2 className="h-5 w-5 text-success-700" />
-        ) : (
-          <Circle className="h-5 w-5 text-neutral-500" />
         )}
-      </Button>
-      <div className="min-w-0 flex-1">
-        <p
-          className={cn(
-            'break-words text-sm font-semibold',
-            done ? 'text-neutral-500 line-through' : 'text-neutral-900',
-          )}
-        >
-          {reminder.title}
-        </p>
-        <p className="text-xs text-neutral-600">
-          {formatDateTime(reminder.dueAt)}
-          {done && ' · concluído'}
-          {!done && reminder.overdue && ' · atrasado'}
-        </p>
-        {reminder.description && (
-          <p className="mt-xs whitespace-pre-wrap break-words text-sm text-neutral-700">
-            {reminder.description}
-          </p>
+        {isOpen && canWin && (
+          <Button asChild variant="outline" className="h-10 shrink-0">
+            <Link to={`${q}&acao=ganhar`}>Marcar ganho</Link>
+          </Button>
         )}
-        {reminder.createdBy && (
-          <p className="text-xs text-neutral-500">Criado por {reminder.createdBy.displayName}</p>
+        {isOpen && (
+          <Button asChild variant="outline" className="h-10 shrink-0">
+            <Link to={`${q}&acao=perder`}>Marcar perdido</Link>
+          </Button>
         )}
       </div>
     </li>
-  );
-}
-
-function RemindersTab({ leadId }: { leadId: string }) {
-  const [formOpen, setFormOpen] = useState(false);
-  const pending = useQuery<{ commercialReminders: { items: CommercialReminder[] } }>(
-    CommercialRemindersQuery,
-    {
-      variables: { filter: { status: 'pending', leadId, limit: 50, offset: 0 } },
-      fetchPolicy: 'cache-and-network',
-    },
-  );
-  const done = useQuery<{ commercialReminders: { items: CommercialReminder[] } }>(
-    CommercialRemindersQuery,
-    {
-      variables: { filter: { status: 'done', leadId, limit: 20, offset: 0 } },
-      fetchPolicy: 'cache-and-network',
-    },
-  );
-  const reload = () => {
-    void pending.refetch();
-    void done.refetch();
-  };
-  const items = [
-    ...(pending.data?.commercialReminders.items ?? []),
-    ...(done.data?.commercialReminders.items ?? []),
-  ];
-  const loading = (pending.loading || done.loading) && items.length === 0;
-
-  return (
-    <div>
-      <div className="mb-sm flex justify-end">
-        <Button type="button" className="shrink-0" onClick={() => setFormOpen(true)}>
-          Novo lembrete
-        </Button>
-      </div>
-      {loading ? (
-        <Skeleton className="h-20 w-full" />
-      ) : items.length === 0 ? (
-        <p className="text-sm text-neutral-600">Nenhum lembrete para este lead.</p>
-      ) : (
-        <ul className="space-y-sm">
-          {items.map((r) => (
-            <ReminderItem key={r.id} reminder={r} onChanged={reload} />
-          ))}
-        </ul>
-      )}
-      {formOpen && (
-        <ReminderFormDialog
-          open
-          onOpenChange={setFormOpen}
-          defaultLeadId={leadId}
-          onSaved={reload}
-        />
-      )}
-    </div>
   );
 }
 
 interface Props {
   leadId: string;
-  /** Quando fornecidos, ganhar/perder abrem os diálogos do chamador em vez de navegar. */
-  onWin?: (deal: CommercialDeal) => void;
-  onLose?: (deal: CommercialDeal) => void;
-  /** Chamado após qualquer alteração (para o chamador recarregar seus dados). */
-  onChanged?: () => void;
   /** Chamado após excluir o lead. */
   onDeleted?: () => void;
 }
 
-/** Ficha do lead (rota /comercial/leads/:id). */
-export function LeadDetailPanel({
-  leadId,
-  onWin,
-  onLose,
-  onChanged,
-  onDeleted,
-}: Props) {
+/** Ficha do lead (rota /comercial/leads/:id), no modelo do perfil de cliente do Atimos. */
+export function LeadDetailPanel({ leadId, onDeleted }: Props) {
   const { isManager, canWin } = useCommercialAccess();
   const [editOpen, setEditOpen] = useState(false);
   const [dealForm, setDealForm] = useState<{ open: boolean; deal?: CommercialDeal }>({
     open: false,
   });
-  // null = fechado; senão o tipo já selecionado no diálogo de interação.
-  const [interactionType, setInteractionType] = useState<string | null>(null);
+  const [interactionOpen, setInteractionOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -376,21 +268,23 @@ export function LeadDetailPanel({
     CommercialAssigneesQuery,
     { skip: !isManager },
   );
+  const reminders = useLeadReminders(leadId);
   const [deleteLead, { loading: deleting }] = useMutation<{
     deleteCommercialLead: CommercialOkPayload;
   }>(DeleteCommercialLeadMutation);
+  const [createInteraction] = useMutation<{
+    createCommercialInteraction: CommercialInteractionPayload;
+  }>(CreateCommercialInteractionMutation);
 
   const lead = data?.commercialLead ?? null;
   const stages = stagesData?.commercialStages ?? [];
   const assignees = assigneesData?.commercialAssignees ?? [];
 
-  if (loading && !data) {
-    return <Skeleton className="h-40 w-full" />;
-  }
+  if (loading && !data) return <Skeleton className="h-40 w-full" />;
   if (!lead) {
     return (
       <div>
-        <PageHeader title="Lead não encontrado" />
+        <h1 className="mb-sm font-serif text-headline-lg text-neutral-800">Lead não encontrado</h1>
         <Link to="/comercial/leads" className="text-sm font-semibold text-primary underline">
           Voltar para a lista de leads
         </Link>
@@ -399,10 +293,34 @@ export function LeadDetailPanel({
   }
 
   const deals = lead.deals ?? [];
-  const interactions = lead.interactions ?? [];
+  const openDeals = deals.filter((d) => d.status === 'open');
+  const singleOpen = openDeals.length === 1 ? openDeals[0]!.id : null;
+  const entries = [...(lead.interactions ?? [])].sort(
+    (a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime(),
+  );
+  const wa = whatsAppChatUrl(lead.phone);
   const reload = () => {
     void refetch();
-    onChanged?.();
+    reminders.reload();
+  };
+
+  const logNote: LogInteraction = async (type, notes) => {
+    try {
+      const res = await createInteraction({
+        variables: { input: { leadId: lead.id, dealId: singleOpen, type, notes } },
+      });
+      const p = res.data?.createCommercialInteraction;
+      if (!p?.interaction) {
+        toast.error(firstError(p?.errors, 'Não foi possível registrar.'));
+        return false;
+      }
+      toast.success('Nota registrada.');
+      reload();
+      return true;
+    } catch {
+      toast.error('Não foi possível registrar. Tente novamente.');
+      return false;
+    }
   };
 
   async function confirmDelete() {
@@ -422,47 +340,115 @@ export function LeadDetailPanel({
     }
   }
 
-  const actions = (
-    <>
-      <Button type="button" variant="outline" onClick={() => setEditOpen(true)}>
-        Editar lead
-      </Button>
-      {isManager && (
-        <Button type="button" variant="destructive" onClick={() => setDeleteOpen(true)}>
-          Excluir lead
-        </Button>
-      )}
-    </>
-  );
-
   return (
     <div>
-        <PageHeader
-          title={lead.fullName}
-          breadcrumbs={[{ label: 'Leads', to: '/comercial/leads' }, { label: lead.fullName }]}
-          cta={actions}
-        />
+      <header className="mb-md flex flex-wrap items-center gap-sm">
+        <Link
+          to="/comercial/leads"
+          aria-label="Voltar para a lista de leads"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate font-serif text-headline-lg text-neutral-800">{lead.fullName}</h1>
+          <p className="flex items-center gap-xs text-xs text-neutral-600">
+            <span
+              aria-hidden
+              className={cn('h-2 w-2 rounded-full', openDeals.length ? 'bg-success-500' : 'bg-neutral-400')}
+            />
+            {openDeals.length
+              ? `${openDeals.length} negócio${openDeals.length > 1 ? 's' : ''} em andamento`
+              : 'Sem negócio em andamento'}
+          </p>
+        </div>
+        <div className="flex w-full flex-wrap gap-xs sm:w-auto">
+          <Button
+            type="button"
+            variant="outline"
+            aria-expanded={reminderOpen}
+            onClick={() => setReminderOpen((o) => !o)}
+          >
+            <Bell className="mr-xs h-4 w-4" aria-hidden />
+            Adicionar lembrete
+          </Button>
+          <Button type="button" variant="outline" onClick={() => setEditOpen(true)}>
+            <Pencil className="mr-xs h-4 w-4" aria-hidden />
+            Editar lead
+          </Button>
+          {isManager && (
+            <Button type="button" variant="destructive" onClick={() => setDeleteOpen(true)}>
+              <Trash2 className="mr-xs h-4 w-4" aria-hidden />
+              Excluir lead
+            </Button>
+          )}
+        </div>
+      </header>
 
-      <Tabs defaultValue="resumo">
-        <TabsList>
-          <TabsTrigger value="resumo">Resumo</TabsTrigger>
-          <TabsTrigger value="interacoes">
-            Interações{interactions.length > 0 ? ` (${interactions.length})` : ''}
-          </TabsTrigger>
-          <TabsTrigger value="lembretes">Lembretes</TabsTrigger>
-        </TabsList>
+      {reminderOpen && (
+        <div className="mb-md max-w-xl">
+          <QuickReminderForm
+            leadId={lead.id}
+            dealId={singleOpen}
+            onClose={() => setReminderOpen(false)}
+            onCreated={reload}
+          />
+        </div>
+      )}
 
-        <TabsContent value="resumo" className="mt-md space-y-md">
-          <section className="rounded-md border border-neutral-200 bg-white p-md">
-            <dl className="grid grid-cols-1 gap-x-md gap-y-xs text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-xs text-neutral-500">Telefone</dt>
-                <dd>{lead.phone ?? '—'}</dd>
+      <div className="grid grid-cols-1 gap-md lg:grid-cols-3">
+        <aside className="space-y-md">
+          <section className={CARD} aria-label="Contato">
+            <h2 className="mb-sm text-xs font-semibold uppercase tracking-wide text-neutral-500">
+              Contato
+            </h2>
+            <div className="flex items-center gap-sm">
+              <span
+                aria-hidden
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-50 font-bold text-primary-700"
+              >
+                {initials(lead.fullName)}
+              </span>
+              <div className="min-w-0 text-sm">
+                <p className="flex items-center gap-xs font-mono text-neutral-900">
+                  <Phone className="h-3.5 w-3.5 text-neutral-400" aria-hidden />
+                  {lead.phone ?? 'Sem telefone'}
+                </p>
+                {lead.email ? (
+                  <a
+                    href={`mailto:${lead.email}`}
+                    className="flex items-center gap-xs break-all text-primary-700 hover:underline"
+                  >
+                    <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    {lead.email}
+                  </a>
+                ) : (
+                  <p className="flex items-center gap-xs text-neutral-500">
+                    <Mail className="h-3.5 w-3.5" aria-hidden />
+                    Sem e-mail
+                  </p>
+                )}
               </div>
-              <div>
-                <dt className="text-xs text-neutral-500">E-mail</dt>
-                <dd className="break-all">{lead.email ?? '—'}</dd>
+            </div>
+            {lead.phone && (
+              <div className="mt-sm grid grid-cols-2 gap-xs">
+                <Button asChild variant="outline" className="h-10">
+                  <a href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`}>
+                    <Phone className="mr-xs h-4 w-4" aria-hidden />
+                    Ligar
+                  </a>
+                </Button>
+                {wa && (
+                  <Button asChild className="h-10 bg-success-600 text-white hover:bg-success-700">
+                    <a href={wa} target="_blank" rel="noopener noreferrer">
+                      <MessageCircle className="mr-xs h-4 w-4" aria-hidden />
+                      WhatsApp
+                    </a>
+                  </Button>
+                )}
               </div>
+            )}
+            <dl className="mt-md space-y-xs text-sm">
               <div>
                 <dt className="text-xs text-neutral-500">Origem</dt>
                 <dd>{sourceLabel(lead.source)}</dd>
@@ -471,10 +457,7 @@ export function LeadDetailPanel({
                 <dt className="text-xs text-neutral-500">Cliente ligada</dt>
                 <dd>
                   {lead.client ? (
-                    <Link
-                      to={`/clientes/${lead.client.id}`}
-                      className="font-semibold text-primary underline"
-                    >
+                    <Link to={`/clientes/${lead.client.id}`} className="font-semibold text-primary underline">
                       {lead.client.fullName}
                     </Link>
                   ) : (
@@ -483,7 +466,7 @@ export function LeadDetailPanel({
                 </dd>
               </div>
               {lead.notes && (
-                <div className="sm:col-span-2">
+                <div>
                   <dt className="text-xs text-neutral-500">Observações</dt>
                   <dd className="whitespace-pre-wrap break-words">{lead.notes}</dd>
                 </div>
@@ -491,15 +474,39 @@ export function LeadDetailPanel({
             </dl>
           </section>
 
-          <section>
+          <section className={CARD} aria-label="Lembretes">
+            <div className="mb-sm flex items-center justify-between gap-sm">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                Lembretes
+              </h2>
+              <Link
+                to={`/comercial/lembretes?lead=${lead.id}`}
+                className="text-xs font-semibold text-primary-700 hover:underline"
+              >
+                Ver todos
+              </Link>
+            </div>
+            <DealRemindersList
+              items={reminders.items}
+              loading={reminders.loading}
+              onChanged={reminders.reload}
+            />
+          </section>
+        </aside>
+
+        <div className="space-y-md lg:col-span-2">
+          <section aria-label="Negócios">
             <div className="mb-sm flex flex-wrap items-center justify-between gap-sm">
-              <h2 className="font-serif text-lg font-semibold text-neutral-800">Negócios</h2>
+              <h2 className={SECTION_TITLE}>Negócios</h2>
               <Button type="button" className="shrink-0" onClick={() => setDealForm({ open: true })}>
+                <Plus className="mr-xs h-4 w-4" aria-hidden />
                 Novo negócio
               </Button>
             </div>
             {deals.length === 0 ? (
-              <p className="text-sm text-neutral-600">Nenhum negócio ainda.</p>
+              <p className="rounded-lg border border-dashed border-neutral-200 bg-white p-md text-sm text-neutral-600">
+                Nenhum negócio ainda.
+              </p>
             ) : (
               <ul className="space-y-sm">
                 {deals.map((d) => (
@@ -512,50 +519,28 @@ export function LeadDetailPanel({
                     canWin={canWin}
                     onEdit={() => setDealForm({ open: true, deal: d })}
                     onChanged={reload}
-                    onWin={onWin}
-                    onLose={onLose}
                   />
                 ))}
               </ul>
             )}
           </section>
-        </TabsContent>
 
-        <TabsContent value="interacoes" className="mt-md">
-          <div className="mb-sm flex justify-end">
-            <Button type="button" className="shrink-0" onClick={() => setInteractionType('call')}>
-              Registrar interação
-            </Button>
-          </div>
-          {interactions.length === 0 ? (
-            <p className="text-sm text-neutral-600">Nenhuma interação registrada.</p>
-          ) : (
-            <ol className="space-y-sm">
-              {interactions.map((i) => (
-                <li key={i.id} className="rounded-md border border-neutral-200 bg-white p-md">
-                  <div className="flex flex-wrap items-center gap-xs text-sm">
-                    <Badge variant="secondary">{interactionTypeLabel(i.type)}</Badge>
-                    <span className="text-neutral-600">{formatDateTime(i.occurredAt)}</span>
-                    {i.createdBy && (
-                      <span className="text-neutral-500">por {i.createdBy.displayName}</span>
-                    )}
-                  </div>
-                  {i.notes && (
-                    <p className="mt-xs whitespace-pre-wrap break-words text-sm text-neutral-800">
-                      {i.notes}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-        </TabsContent>
-
-        <TabsContent value="lembretes" className="mt-md">
-          <RemindersTab leadId={lead.id} />
-        </TabsContent>
-      </Tabs>
-
+          <section className={CARD} aria-label="Histórico de interações">
+            <div className="mb-sm flex flex-wrap items-center justify-between gap-sm">
+              <h2 className={SECTION_TITLE}>Histórico de interações</h2>
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0"
+                onClick={() => setInteractionOpen(true)}
+              >
+                Registrar interação
+              </Button>
+            </div>
+            <DealRecordTab entries={entries} onLog={logNote} />
+          </section>
+        </div>
+      </div>
 
       {editOpen && (
         <LeadFormDialog open={editOpen} onOpenChange={setEditOpen} lead={lead} onSaved={reload} />
@@ -570,13 +555,12 @@ export function LeadDetailPanel({
           onSaved={reload}
         />
       )}
-      {interactionType && (
+      {interactionOpen && (
         <InteractionFormDialog
           open
-          onOpenChange={(o) => !o && setInteractionType(null)}
+          onOpenChange={setInteractionOpen}
           leadId={lead.id}
           deals={deals}
-          defaultType={interactionType}
           onSaved={reload}
         />
       )}

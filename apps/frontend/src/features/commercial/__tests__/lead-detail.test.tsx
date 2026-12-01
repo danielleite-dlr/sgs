@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MockedProvider, type MockedResponse } from '@apollo/client/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ContractPackagesQuery } from '@/features/bridal/api/contracts.api';
+import { CommercialRemindersQuery } from '../api/reminders.api';
 import { CreateCommercialInteractionMutation } from '../api/deals.api';
 import {
   CommercialAssigneesQuery,
@@ -119,6 +120,14 @@ function render_(leadData: unknown, extra: MockedResponse[] = []) {
       maxUsageCount: 10,
       result: { data: { packages: [] } },
     },
+    {
+      request: { query: CommercialRemindersQuery },
+      variableMatcher: () => true,
+      maxUsageCount: 10,
+      result: {
+        data: { commercialReminders: { __typename: 'CommercialReminderPage', total: 0, items: [] } },
+      },
+    },
     ...extra,
   ];
   render(
@@ -210,8 +219,6 @@ describe('LeadDetailPage', () => {
       },
     ]);
     await screen.findByTestId('deal-d1');
-    fireEvent.click(screen.getByRole('tab', { name: 'Interações' }));
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Interações' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Registrar interação' }));
     const select = (await screen.findByLabelText('Tipo')) as HTMLSelectElement;
     expect(select.options.length).toBe(6);
@@ -222,6 +229,20 @@ describe('LeadDetailPage', () => {
     await waitFor(() => expect(sent.input).toBeDefined());
     expect(sent.input?.nextContactAt).toBe(new Date('2026-12-01T10:00').toISOString());
     expect(sent.input?.type).toBe('call');
+  });
+
+  it('ficha mostra contato com Ligar e WhatsApp e o histórico de interações', async () => {
+    setRole('MANAGER');
+    render_(LEAD);
+    await screen.findByTestId('deal-d1');
+    expect(screen.getByRole('link', { name: /WhatsApp/ }).getAttribute('href')).toBe(
+      'https://wa.me/5511999990000',
+    );
+    expect(screen.getByRole('link', { name: /Ligar/ }).getAttribute('href')).toBe('tel:11999990000');
+    expect(screen.getAllByRole('link', { name: /Abrir no Pipeline/ })[0]?.getAttribute('href')).toBe(
+      '/comercial/pipeline?negocio=d1',
+    );
+    expect(screen.getByRole('region', { name: 'Histórico de interações' })).toBeTruthy();
   });
 
   it('lead inexistente mostra Lead não encontrado', async () => {

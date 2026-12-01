@@ -53,6 +53,7 @@ export interface CommercialReportFilterInput {
   status?: string | null;
   kind?: string | null;
   source?: string | null;
+  search?: string | null;
 }
 
 export interface CommercialReport {

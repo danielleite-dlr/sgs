@@ -59,6 +59,16 @@ type CommercialLead {
   createdAt: DateTime!
   openDeals: Int!
   lastInteractionAt: DateTime
+  # negócio aberto mais recente (etapa e responsável na listagem)
+  activeDeal: CommercialActiveDealRef
+}
+
+type CommercialActiveDealRef {
+  id: UUID!
+  stageId: UUID!
+  stageName: String!
+  stageColor: String!
+  assigneeName: String
 }
 
 type CommercialLeadPage {
@@ -70,6 +80,7 @@ input CommercialLeadFilter {
   search: String
   source: String
   assigneeMemberId: UUID
+  stageId: UUID
   unassigned: Boolean
   limit: Int
   offset: Int

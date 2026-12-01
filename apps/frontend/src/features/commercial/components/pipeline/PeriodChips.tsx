@@ -12,6 +12,8 @@ interface Props<T extends string> {
   onChange: (value: T | '') => void;
   /** Quando true, clicar no item já selecionado limpa a seleção. */
   toggleable?: boolean;
+  /** Quando informado, mostra antes uma pílula "todos" (valor ''). */
+  allLabel?: string;
 }
 
 /** Grupo de "pílulas" de seleção única (período, status). */
@@ -21,14 +23,18 @@ export function PillGroup<T extends string>({
   value,
   onChange,
   toggleable = false,
+  allLabel,
 }: Props<T>) {
+  const items: { code: T | ''; label: string }[] = allLabel
+    ? [{ code: '', label: allLabel }, ...options]
+    : options;
   return (
     <div role="group" aria-label={label} className="flex flex-wrap items-center gap-xs">
-      {options.map((o) => {
+      {items.map((o) => {
         const selected = value === o.code;
         return (
           <button
-            key={o.code}
+            key={o.code || '__all'}
             type="button"
             aria-pressed={selected}
             onClick={() => onChange(selected && toggleable ? '' : o.code)}
