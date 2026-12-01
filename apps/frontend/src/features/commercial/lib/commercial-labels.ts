@@ -97,3 +97,13 @@ export function formatDateTime(
 export function firstError(errors: { message: string }[] | undefined, fallback: string): string {
   return errors && errors.length > 0 ? errors[0]!.message : fallback;
 }
+
+/**
+ * Link da conversa no WhatsApp. Telefone brasileiro sem DDI (10–11 dígitos)
+ * ganha o 55; sem telefone válido retorna null.
+ */
+export function whatsAppChatUrl(phone: string | null | undefined): string | null {
+  let digits = (phone ?? '').replace(/\D/g, '');
+  if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
+  return digits.length >= 12 ? `https://wa.me/${digits}` : null;
+}

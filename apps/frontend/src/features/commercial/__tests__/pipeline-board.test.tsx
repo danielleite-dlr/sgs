@@ -16,7 +16,7 @@ import { CommercialRemindersQuery } from '../api/reminders.api';
 import { PipelinePage } from '../pages/PipelinePage';
 import { setRole } from './commercial-fixtures';
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 const access = vi.hoisted(() => ({ canWinOverride: null as null | boolean }));
 vi.mock('../commercial-permissions', async (importOriginal) => {
@@ -364,5 +364,17 @@ describe('Pipeline', () => {
     );
     // O quadro continua montado por trás do painel.
     expect(screen.getByTestId('stage-st-novo')).toBeTruthy();
+
+    // Rodapé: WhatsApp abre a conversa e o registro já com o tipo WhatsApp.
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const footer = within(sheet).getByTestId('lead-sheet-footer');
+    await userEvent.click(within(footer).getByRole('button', { name: /Registrar WhatsApp/ }));
+    expect(openSpy).toHaveBeenCalledWith(
+      'https://wa.me/5511999990000',
+      '_blank',
+      'noopener,noreferrer',
+    );
+    const dialog = await screen.findByRole('dialog', { name: /interação/i });
+    expect((within(dialog).getByLabelText(/Tipo/) as HTMLSelectElement).value).toBe('whatsapp');
   });
 });

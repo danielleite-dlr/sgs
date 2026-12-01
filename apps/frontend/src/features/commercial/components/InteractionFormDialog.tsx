@@ -28,6 +28,8 @@ interface Props {
   dealId?: string | null;
   /** Negócios do lead, para escolher a qual a interação se refere. */
   deals?: CommercialDeal[];
+  /** Tipo já selecionado ao abrir (padrão: ligação). */
+  defaultType?: string;
   onSaved: () => void;
 }
 
@@ -44,9 +46,10 @@ export function InteractionFormDialog({
   leadId,
   dealId,
   deals,
+  defaultType = 'call',
   onSaved,
 }: Props) {
-  const [type, setType] = useState('call');
+  const [type, setType] = useState(defaultType);
   const [notes, setNotes] = useState('');
   const [occurredAt, setOccurredAt] = useState('');
   const [nextContact, setNextContact] = useState('');

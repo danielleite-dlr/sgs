@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Circle, ExternalLink } from 'lucide-react';
+import { CheckCircle2, Circle, ExternalLink, MessageCircle, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -42,6 +42,7 @@ import {
   formatYmd,
   interactionTypeLabel,
   sourceLabel,
+  whatsAppChatUrl,
 } from '../lib/commercial-labels';
 import { DealFormDialog } from './DealFormDialog';
 import { InteractionFormDialog } from './InteractionFormDialog';
@@ -366,7 +367,8 @@ export function LeadDetailPanel({
   const [dealForm, setDealForm] = useState<{ open: boolean; deal?: CommercialDeal }>({
     open: false,
   });
-  const [interactionOpen, setInteractionOpen] = useState(false);
+  // null = fechado; senão o tipo já selecionado no diálogo de interação.
+  const [interactionType, setInteractionType] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -437,6 +439,14 @@ export function LeadDetailPanel({
     }
   }
 
+  /** Abre a conversa no WhatsApp (se houver telefone) e o registro da interação. */
+  function openWhatsApp() {
+    const url = whatsAppChatUrl(lead?.phone);
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+    else toast.info('Lead sem telefone válido — só registrando a interação.');
+    setInteractionType('whatsapp');
+  }
+
   const actions = (
     <>
       <Button type="button" variant="outline" onClick={() => setEditOpen(true)}>
@@ -451,7 +461,7 @@ export function LeadDetailPanel({
   );
 
   return (
-    <div className={cn(isSheet && 'flex flex-col')}>
+    <div className={cn(isSheet && 'flex min-h-full flex-col')}>
       {isSheet ? (
         <header className="border-b border-neutral-200 pb-md pr-xl">
           <div className="flex items-center gap-sm">
@@ -487,7 +497,7 @@ export function LeadDetailPanel({
         />
       )}
 
-      <Tabs defaultValue="resumo" className={cn(isSheet && 'mt-md')}>
+      <Tabs defaultValue="resumo" className={cn(isSheet && 'mt-md flex-1')}>
         <TabsList>
           <TabsTrigger value="resumo">Resumo</TabsTrigger>
           <TabsTrigger value="interacoes">
@@ -567,7 +577,7 @@ export function LeadDetailPanel({
 
         <TabsContent value="interacoes" className="mt-md">
           <div className="mb-sm flex justify-end">
-            <Button type="button" className="shrink-0" onClick={() => setInteractionOpen(true)}>
+            <Button type="button" className="shrink-0" onClick={() => setInteractionType('call')}>
               Registrar interação
             </Button>
           </div>
@@ -600,6 +610,26 @@ export function LeadDetailPanel({
         </TabsContent>
       </Tabs>
 
+      {isSheet && (
+        <footer
+          data-testid="lead-sheet-footer"
+          className="sticky bottom-0 -mx-lg -mb-lg mt-lg grid grid-cols-2 gap-sm border-t border-neutral-200 bg-white px-lg py-md"
+        >
+          <Button type="button" variant="outline" onClick={() => setInteractionType('call')}>
+            <Phone className="mr-xs h-4 w-4" aria-hidden />
+            Registrar Ligação
+          </Button>
+          <Button
+            type="button"
+            className="bg-success-600 text-white hover:bg-success-700"
+            onClick={openWhatsApp}
+          >
+            <MessageCircle className="mr-xs h-4 w-4" aria-hidden />
+            Registrar WhatsApp
+          </Button>
+        </footer>
+      )}
+
       {editOpen && (
         <LeadFormDialog open={editOpen} onOpenChange={setEditOpen} lead={lead} onSaved={reload} />
       )}
@@ -613,12 +643,13 @@ export function LeadDetailPanel({
           onSaved={reload}
         />
       )}
-      {interactionOpen && (
+      {interactionType && (
         <InteractionFormDialog
           open
-          onOpenChange={setInteractionOpen}
+          onOpenChange={(o) => !o && setInteractionType(null)}
           leadId={lead.id}
           deals={deals}
+          defaultType={interactionType}
           onSaved={reload}
         />
       )}
