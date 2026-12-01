@@ -39,7 +39,7 @@ export default function LandingPage() {
       <a
         href="#comecar"
         aria-label="Fale com a gente"
-        className={`${BTN_PRIMARY} fixed bottom-4 right-4 z-40 max-sm:size-[52px] max-sm:px-0 shadow-[0_2px_8px_rgb(0_0_0/0.18)]`}
+        className={`${BTN_PRIMARY} fixed bottom-4 right-4 z-40 max-sm:size-[52px] max-sm:px-0 shadow-sm`}
       >
         <MessageCircle size={20} aria-hidden="true" />
         <span className="max-sm:hidden">Fale com a gente</span>

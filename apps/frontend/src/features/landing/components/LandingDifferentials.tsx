@@ -91,9 +91,9 @@ export function LandingDifferentials() {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setActive(i)}
                   onKeyDown={(e) => onKeyDown(e, i)}
-                  className={`min-h-12 whitespace-nowrap rounded-md border px-4 text-left text-[0.98rem] ${FOCUS} ${
+                  className={`relative min-h-12 whitespace-nowrap rounded-md border px-4 text-left text-[0.98rem] ${FOCUS} ${
                     selected
-                      ? 'border-neutral-200 bg-white font-semibold text-primary shadow-[inset_3px_0_0_#7E22CE]'
+                      ? "border-neutral-200 bg-white font-semibold text-primary before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:rounded-l-md before:bg-primary before:content-['']"
                       : 'border-transparent bg-transparent font-medium text-neutral-600 hover:bg-white hover:text-neutral-800'
                   }`}
                 >
