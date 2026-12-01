@@ -27,6 +27,9 @@ if [[ "${1:-}" == "--pull" ]]; then
   git pull --ff-only
 fi
 
+echo "▸ Empacotando a extensão do WhatsApp…"
+SGS_URL="$URL" ./scripts/build-whatsapp-extension.sh
+
 echo "▸ Construindo imagens…"
 $COMPOSE --profile tools build
 

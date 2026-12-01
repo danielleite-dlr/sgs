@@ -84,3 +84,6 @@ apps/mobile/android/app/release/
 apps/mobile/android/.gradle/
 apps/mobile/android/build/
 apps/mobile/android/app/build/
+
+# Extensão do WhatsApp empacotada no deploy (scripts/build-whatsapp-extension.sh)
+apps/frontend/public/downloads/

@@ -1,0 +1,23 @@
+# Extensão do WhatsApp Web: token pessoal (só o hash fica no banco).
+type CommercialExtensionTokenStatus {
+  active: Boolean!
+  # primeiros caracteres do segredo, para reconhecer o token
+  prefix: String
+  createdAt: DateTime
+  lastUsedAt: DateTime
+}
+
+type CommercialExtensionTokenPayload {
+  # aparece só nesta resposta
+  token: String!
+  status: CommercialExtensionTokenStatus!
+}
+
+extend type Query {
+  commercialExtensionToken: CommercialExtensionTokenStatus!
+}
+
+extend type Mutation {
+  generateCommercialExtensionToken: CommercialExtensionTokenPayload!
+  revokeCommercialExtensionToken: CommercialExtensionTokenStatus!
+}

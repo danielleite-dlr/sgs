@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Gestor Beauty — WhatsApp · Configurações</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <main>
+    <header class="hd">
+      <img src="../icons/icon48.png" alt="" width="40" height="40" />
+      <div><h1>Extensão do WhatsApp</h1><p>Gestor Beauty</p></div>
+    </header>
+
+    <section class="card">
+      <h2>Como conectar</h2>
+      <ol>
+        <li>No Gestor Beauty, abra <b>Comercial › Extensão WhatsApp</b>.</li>
+        <li>Clique em <b>Gerar token</b> e copie o token (ele aparece uma vez só).</li>
+        <li>Cole abaixo, clique em <b>Testar</b> e depois em <b>Salvar</b>.</li>
+        <li>Recarregue a aba do WhatsApp Web.</li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <label for="url">Endereço do Gestor Beauty</label>
+      <input id="url" type="url" autocomplete="off" />
+      <p class="hint">Só mude se o suporte pedir.</p>
+
+      <label for="token">Seu token</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="sgsx_…" />
+      <p class="hint">O token é pessoal: os registros saem no seu nome e seguem o seu acesso.</p>
+
+      <div id="alert" class="alert" role="status" hidden></div>
+
+      <div class="actions">
+        <button class="btn" id="btnTest" type="button">Testar</button>
+        <button class="btn primary" id="btnSave" type="button">Salvar</button>
+        <button class="btn danger" id="btnClear" type="button">Desconectar</button>
+      </div>
+    </section>
+  </main>
+  <script src="../config.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

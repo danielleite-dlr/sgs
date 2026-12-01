@@ -18,6 +18,7 @@ model Organization {
   commercialInteractions CommercialInteraction[]
   commercialReminders    CommercialReminder[]
   commercialFormSettings CommercialFormSettings?
+  commercialExtTokens    CommercialExtensionToken[]
   id                     String                  @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
   legalName              String                  @map("legal_name") @db.VarChar(255)
   tradeName              String                  @map("trade_name") @db.VarChar(255)
@@ -148,6 +149,7 @@ model Member {
   commercialReminders     CommercialReminder[]
   commercialFormAssignee  CommercialFormSettings[] @relation("CommercialFormAssignee")
   commercialFormUpdated   CommercialFormSettings[] @relation("CommercialFormUpdatedBy")
+  commercialExtTokens     CommercialExtensionToken[]
   id                      String                   @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
   organizationId          String                   @map("organization_id") @db.Uuid
   userId                  String                   @map("user_id") @db.Uuid
@@ -1496,6 +1498,23 @@ model CommercialFormSettings {
   updater         Member?      @relation("CommercialFormUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
 
   @@map("commercial_form_settings")
+}
+
+/// Extensão do WhatsApp Web: token por membro (só o hash SHA-256). RLS forçada.
+model CommercialExtensionToken {
+  id             String    @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  memberId       String    @map("member_id") @db.Uuid
+  tokenHash      String    @unique(map: "uq_cet_hash") @map("token_hash") @db.Char(64)
+  tokenPrefix    String    @map("token_prefix") @db.VarChar(16)
+  lastUsedAt     DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  member       Member       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@map("commercial_extension_tokens")
 }
 
 /// Fase 10: ajuste de acesso por pessoa (só diferenças do padrão do papel). RLS forçada.

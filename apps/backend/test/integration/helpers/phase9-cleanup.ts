@@ -15,6 +15,7 @@ export async function deletePhase9Rows(orgFilterSql: string): Promise<void> {
     `DELETE FROM commercial_deals WHERE ${org}`,
     `DELETE FROM commercial_leads WHERE ${org}`,
     `DELETE FROM commercial_form_settings WHERE ${org}`,
+    `DELETE FROM commercial_extension_tokens WHERE ${org}`,
   ];
   for (const sql of statements) {
     await adminPrisma.$executeRawUnsafe(sql);

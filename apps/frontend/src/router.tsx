@@ -48,6 +48,7 @@ import { PipelinePage } from '@/features/commercial/pages/PipelinePage';
 import { RemindersPage } from '@/features/commercial/pages/RemindersPage';
 import { ReportsPage } from '@/features/commercial/pages/ReportsPage';
 import { CommercialSettingsPage } from '@/features/commercial/pages/CommercialSettingsPage';
+import { WhatsAppExtensionPage } from '@/features/commercial/pages/WhatsAppExtensionPage';
 import { PublicLeadFormPage } from '@/features/commercial/public/PublicLeadFormPage';
 // Phase 5 — Communication
 import { CampaignsPlaceholder } from '@/features/communication/pages/CampaignsPlaceholder';
@@ -156,6 +157,7 @@ const PROTECTED_ROUTES: GatedRoute[] = [
   { path: '/comercial/pipeline', access: ['comercial-pipeline'], element: <PipelinePage /> },
   { path: '/comercial/lembretes', access: ['comercial-lembretes'], element: <RemindersPage /> },
   { path: '/comercial/relatorios', access: ['comercial-relatorios'], element: <ReportsPage /> },
+  { path: '/comercial/whatsapp', access: ['comercial-leads', 'comercial-pipeline'], element: <WhatsAppExtensionPage /> },
   { path: '/comercial/configuracoes', access: ['comercial-config'], element: <CommercialSettingsPage /> },
 ];
 

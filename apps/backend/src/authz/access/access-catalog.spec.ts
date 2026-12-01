@@ -6,6 +6,7 @@ import {
   ACCESS_ITEMS,
   ACCESS_ITEM_IDS,
   ALWAYS_ON_MENU_IDS,
+  DERIVED_MENU_IDS,
   NON_MENU_ACCESS_IDS,
   PLACEHOLDER_MENU_IDS,
 } from './access-catalog';
@@ -91,13 +92,14 @@ describe('10 — catálogo de itens de acesso', () => {
     const items = [...ACCESS_ITEM_IDS].filter((id) => !nonMenu.includes(id));
     const placeholders = [...PLACEHOLDER_MENU_IDS];
     const alwaysOn = [...ALWAYS_ON_MENU_IDS];
+    const derived = [...DERIVED_MENU_IDS];
 
     it('encontra folhas no menu', () => {
       expect(leaves.length).toBeGreaterThan(20);
     });
 
     it('os conjuntos são disjuntos', () => {
-      const all = [...items, ...nonMenu, ...placeholders, ...alwaysOn];
+      const all = [...items, ...nonMenu, ...placeholders, ...alwaysOn, ...derived];
       expect(new Set(all).size).toBe(all.length);
     });
 
@@ -105,8 +107,8 @@ describe('10 — catálogo de itens de acesso', () => {
       for (const id of nonMenu) expect(leaves).not.toContain(id);
     });
 
-    it('folhas do menu = itens + placeholders + sempre ligados', () => {
-      const expected = new Set([...items, ...placeholders, ...alwaysOn]);
+    it('folhas do menu = itens + placeholders + sempre ligados + derivadas', () => {
+      const expected = new Set([...items, ...placeholders, ...alwaysOn, ...derived]);
       const actual = new Set(leaves);
       expect([...actual].filter((id) => !expected.has(id))).toEqual([]);
       expect([...expected].filter((id) => !actual.has(id))).toEqual([]);

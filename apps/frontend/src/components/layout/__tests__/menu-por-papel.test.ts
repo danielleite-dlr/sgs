@@ -18,7 +18,8 @@ function ids(items: readonly MenuItem[]): string[] {
   return out;
 }
 
-const FILHOS = [
+/** Itens de acesso do Comercial. */
+const COMERCIAL = [
   'comercial-painel',
   'comercial-leads',
   'comercial-pipeline',
@@ -27,7 +28,8 @@ const FILHOS = [
   'comercial-config',
 ];
 
-const COMERCIAL = FILHOS;
+/** Filhos no menu: os itens + Extensão WhatsApp (aparece com Leads ou Pipeline). */
+const FILHOS = [...COMERCIAL.slice(0, 5), 'comercial-whatsapp', 'comercial-config'];
 const ATENDENTE_COMERCIAL = [
   'comercial-painel',
   'comercial-leads',
@@ -47,14 +49,14 @@ describe('menu por acesso: Comercial (D-11, D-13)', () => {
     for (const f of FILHOS) expect(todos).not.toContain(f);
   });
 
-  it('ATTENDANT com o padrão vê 4 filhos, sem Relatórios nem Etapas e formulário', () => {
+  it('ATTENDANT com o padrão vê 4 itens + Extensão WhatsApp, sem Relatórios nem Etapas e formulário', () => {
     const grupo = menuForAccess(accessWith(ATENDENTE_COMERCIAL, COMERCIAL), 'ATTENDANT').find(
       (i) => i.id === 'comercial',
     );
-    expect(grupo?.children?.map((c) => c.id)).toEqual(ATENDENTE_COMERCIAL);
+    expect(grupo?.children?.map((c) => c.id)).toEqual([...ATENDENTE_COMERCIAL, 'comercial-whatsapp']);
   });
 
-  it('ADMIN e MANAGER com tudo ligado veem os 6 filhos', () => {
+  it('ADMIN e MANAGER com tudo ligado veem os 7 filhos', () => {
     for (const papel of ['ADMIN', 'MANAGER']) {
       const grupo = menuForAccess(accessWith(COMERCIAL), papel).find((i) => i.id === 'comercial');
       expect(grupo?.children?.map((c) => c.id)).toEqual(FILHOS);
@@ -92,7 +94,14 @@ describe('menu por acesso efetivo (fase 10)', () => {
   it('Comercial aparece por item ligado, sem papel fixo', () => {
     const menu = menuForAccess(accessWith(['comercial-leads']), 'ATTENDANT');
     const grupo = menu.find((i) => i.id === 'comercial');
-    expect(grupo?.children?.map((c) => c.id)).toEqual(['comercial-leads']);
+    expect(grupo?.children?.map((c) => c.id)).toEqual(['comercial-leads', 'comercial-whatsapp']);
+  });
+
+  it('Extensão WhatsApp: com Pipeline sim, só com Painel não', () => {
+    const comPipeline = menuForAccess(accessWith(['comercial-pipeline']), 'ATTENDANT');
+    expect(ids(comPipeline)).toContain('comercial-whatsapp');
+    const soPainel = menuForAccess(accessWith(['comercial-painel']), 'ATTENDANT');
+    expect(ids(soPainel)).not.toContain('comercial-whatsapp');
   });
 
   it('home fica mesmo sem nenhum item ligado', () => {

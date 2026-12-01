@@ -1,0 +1,19 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 300px; font: 13px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #1c1917; background: #f7f6f3; }
+.hd { display: flex; gap: 10px; align-items: center; padding: 14px; color: #fff; background: linear-gradient(135deg, #6b21a8, #9333ea); }
+.hd img { border-radius: 8px; }
+.hd h1 { font-size: 15px; }
+.hd p { font-size: 11px; opacity: .8; }
+.status { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #fff; border-bottom: 1px solid #e7e5e4; font-size: 12px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #dc2626; }
+.dot.ok { background: #16a34a; }
+.dot.warn { background: #f59e0b; }
+.card { margin: 8px; padding: 10px; background: #fff; border: 1px solid #e7e5e4; border-radius: 10px; }
+.ttl { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #78716c; margin-bottom: 6px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+.num { font-size: 20px; font-weight: 700; color: #6b21a8; }
+.lbl { font-size: 10px; color: #78716c; }
+.muted { color: #78716c; font-size: 12px; }
+.actions { display: flex; gap: 8px; padding: 8px; }
+.btn { flex: 1; padding: 8px; border: 1px solid #e7e5e4; border-radius: 8px; background: #fff; font-weight: 600; cursor: pointer; }
+.btn.primary { background: #7e22ce; border-color: #7e22ce; color: #fff; }

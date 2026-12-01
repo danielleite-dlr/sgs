@@ -47,6 +47,7 @@ import {
   Wallet,
   Handshake,
   Kanban,
+  MessageCircle,
   BellRing,
   type LucideIcon,
 } from 'lucide-react';
@@ -63,6 +64,11 @@ export interface MenuItem {
   badge?: 'lowStock';
   /** Papéis que veem o item (e os filhos). Ausente = todos. */
   roles?: readonly string[];
+  /**
+   * Folha que não é item de acesso: aparece com qualquer um destes ligado
+   * (ex.: Extensão WhatsApp com Leads ou Pipeline). Ausente = o próprio id.
+   */
+  accessAny?: readonly string[];
 }
 
 /**
@@ -497,6 +503,14 @@ const ALL_MENU: MenuItem[] = [
         searchTerms: ['relatório comercial', 'conversão', 'perdas'],
       },
       {
+        id: 'comercial-whatsapp',
+        label: 'Extensão WhatsApp',
+        to: '/comercial/whatsapp',
+        icon: MessageCircle,
+        searchTerms: ['extensão', 'whatsapp', 'whatsapp web', 'token'],
+        accessAny: ['comercial-leads', 'comercial-pipeline'],
+      },
+      {
         id: 'comercial-config',
         label: 'Etapas e formulário',
         to: '/comercial/configuracoes',
@@ -571,7 +585,8 @@ export function filterMenuByAccess(
       kept.push({ ...item, children });
       continue;
     }
-    if (item.id === 'home' || enabledIds.has(item.id)) kept.push(item);
+    const ids = item.accessAny ?? [item.id];
+    if (item.id === 'home' || ids.some((id) => enabledIds.has(id))) kept.push(item);
   }
   return kept;
 }
