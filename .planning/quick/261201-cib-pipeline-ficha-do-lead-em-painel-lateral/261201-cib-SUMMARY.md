@@ -12,3 +12,9 @@
 - `vitest run src/features/commercial`: 15 arquivos, 72 testes passando (1 novo: abrir painel pelo card).
 - `tsc --noEmit` e `eslint src/features/commercial`: limpos.
 - Não verificado no navegador.
+
+## Complemento — rodapé com Ligação/WhatsApp (commit da2d019)
+- Rodapé fixo no painel: "Registrar Ligação" abre o diálogo de interação com tipo Ligação; "Registrar WhatsApp" abre wa.me/55… em nova aba e o diálogo com tipo WhatsApp (sem telefone válido: só o diálogo + aviso).
+- `InteractionFormDialog` ganhou `defaultType`; `whatsAppChatUrl` em `lib/commercial-labels.ts`.
+- Testes: 72 passando (teste do painel cobre o botão WhatsApp). tsc e eslint limpos.
+- Deploy do commit 9e6f74e/b2452c5 em sgs.jessicaseixasmakeup.com.br concluído (exit 0, HTTP 200).
