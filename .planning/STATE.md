@@ -378,6 +378,7 @@ Recent decisions affecting current work:
 | 261126-w01 | Agendamento mostra pacote de noiva só no dia do contrato; senão só sociais | 2026-11-26 | 09d796e | [261126-w01-pacotes-do-agendamento-pelo-contrato](./quick/261126-w01-pacotes-do-agendamento-pelo-contrato/) |
 | 261127-oea | Marca Gestor Beauty: logo no login e menu, favicon/PWA, paleta #7E22CE, ícone/splash Android e cor do push | 2026-11-27 | 7adf877 | [261127-oea-marca-gestor-beauty-no-web-e-no-app-andr](./quick/261127-oea-marca-gestor-beauty-no-web-e-no-app-andr/) |
 | 261127-vmx | Busca nos campos Serviço e Pacote do agendamento + ícone e caixa alta no nome do estabelecimento | 2026-11-28 | 7421289 | [261127-vmx-busca-nos-selects-de-servi-o-e-pacote-do](./quick/261127-vmx-busca-nos-selects-de-servi-o-e-pacote-do/) |
+| fast-261130 | Landing do Gestor Beauty na raiz do staging (app Android segue para o SPA) | 2026-11-30 | b230a38 | — |
 
 ## Session Continuity
 
