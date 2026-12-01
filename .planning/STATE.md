@@ -48,7 +48,7 @@ Plan: 14 of 16
 Plan: 14 of 16
 Plan: 14 of 16
 Status: Ready to execute
-Last activity: 2026-12-01 - Completed quick task 261130-wyl: landing page do Gestor Beauty no frontend
+Last activity: 2026-12-01 - Completed quick task 261201-cib: Pipeline — ficha do lead em painel lateral
 
 Progress: [██████████] 100% (Phase 1 of 5)
 
@@ -380,6 +380,7 @@ Recent decisions affecting current work:
 | 261127-vmx | Busca nos campos Serviço e Pacote do agendamento + ícone e caixa alta no nome do estabelecimento | 2026-11-28 | 7421289 | [261127-vmx-busca-nos-selects-de-servi-o-e-pacote-do](./quick/261127-vmx-busca-nos-selects-de-servi-o-e-pacote-do/) |
 | fast-261130 | Landing do Gestor Beauty na raiz do staging (app Android segue para o SPA) | 2026-11-30 | b230a38 | — |
 | 261130-wyl | Landing page do Gestor Beauty no frontend (rota / para visitantes; app e PWA seguem ao sistema) | 2026-12-01 | f30e746 | [261130-wyl-landing-page-do-gestor-beauty-no-fronten](./quick/261130-wyl-landing-page-do-gestor-beauty-no-fronten/) |
+| 261201-cib | Pipeline: ficha do lead abre em painel lateral (estilo Atimos) em vez de nova página | 2026-12-01 | 9e6f74e | [261201-cib-pipeline-ficha-do-lead-em-painel-lateral](./quick/261201-cib-pipeline-ficha-do-lead-em-painel-lateral/) |
 
 ## Session Continuity
 
