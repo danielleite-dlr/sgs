@@ -1,10 +1,13 @@
+import { useState, type RefObject } from 'react';
 import {
   DndContext,
+  DragOverlay,
   PointerSensor,
   TouchSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core';
 import { useMutation } from '@apollo/client';
 import { toast } from 'sonner';
@@ -16,6 +19,8 @@ import {
 } from '../api/deals.api';
 import { useCommercialAccess } from '../commercial-permissions';
 import { firstError } from '../lib/commercial-labels';
+import { sortStages } from '../lib/pipeline';
+import { DealCardBody } from './DealCard';
 import { StageColumn } from './StageColumn';
 
 interface Props {
@@ -24,9 +29,11 @@ interface Props {
   onWin: (deal: CommercialDeal) => void;
   onLose: (deal: CommercialDeal) => void;
   onOpen: (deal: CommercialDeal) => void;
+  /** Contêiner com rolagem horizontal (setas da página). */
+  scrollRef?: RefObject<HTMLDivElement | null>;
 }
 
-export function PipelineBoard({ stages, deals, onWin, onLose, onOpen }: Props) {
+export function PipelineBoard({ stages, deals, onWin, onLose, onOpen, scrollRef }: Props) {
   const { canWin } = useCommercialAccess();
   const [moveDeal] = useMutation<{ moveCommercialDeal: CommercialDealPayload }>(
     MoveCommercialDealMutation,
@@ -35,7 +42,8 @@ export function PipelineBoard({ stages, deals, onWin, onLose, onOpen }: Props) {
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   );
-  const ordered = [...stages].sort((a, b) => a.position - b.position);
+  const [active, setActive] = useState<CommercialDeal | null>(null);
+  const ordered = sortStages(stages);
   const openStages = ordered.filter((s) => s.kind === 'open');
 
   function handleWin(deal: CommercialDeal) {
@@ -82,7 +90,12 @@ export function PipelineBoard({ stages, deals, onWin, onLose, onOpen }: Props) {
     else void move(deal, target);
   }
 
+  function onDragStart(e: DragStartEvent) {
+    setActive(deals.find((d) => d.id === String(e.active.id)) ?? null);
+  }
+
   function onDragEnd(e: DragEndEvent) {
+    setActive(null);
     if (!e.over) return;
     const deal = deals.find((d) => d.id === String(e.active.id));
     const target = ordered.find((s) => s.id === String(e.over!.id));
@@ -90,8 +103,17 @@ export function PipelineBoard({ stages, deals, onWin, onLose, onOpen }: Props) {
   }
 
   return (
-    <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-      <div className="flex snap-x snap-mandatory gap-sm overflow-x-auto pb-sm lg:grid lg:auto-cols-fr lg:grid-flow-col lg:overflow-visible">
+    <DndContext
+      sensors={sensors}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onDragCancel={() => setActive(null)}
+    >
+      <div
+        ref={scrollRef}
+        data-testid="pipeline-scroll"
+        className="flex snap-x gap-md overflow-x-auto scroll-smooth pb-sm"
+      >
         {ordered.map((s) => (
           <StageColumn
             key={s.id}
@@ -105,6 +127,13 @@ export function PipelineBoard({ stages, deals, onWin, onLose, onOpen }: Props) {
           />
         ))}
       </div>
+      <DragOverlay>
+        {active ? (
+          <div className="w-[300px] rotate-2 cursor-grabbing rounded-lg border border-neutral-200 bg-white p-md shadow-xl">
+            <DealCardBody deal={active} />
+          </div>
+        ) : null}
+      </DragOverlay>
     </DndContext>
   );
 }

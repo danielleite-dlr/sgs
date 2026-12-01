@@ -7,7 +7,6 @@ export function LeadDetailPage() {
   return (
     <LeadDetailPanel
       leadId={id}
-      variant="page"
       onDeleted={() => navigate('/comercial/leads')}
     />
   );

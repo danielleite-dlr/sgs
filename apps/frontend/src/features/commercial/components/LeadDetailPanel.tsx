@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Circle, ExternalLink, MessageCircle, Phone } from 'lucide-react';
+import { CheckCircle2, Circle } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmByNameDialog } from '@/components/ui/confirm-by-name-dialog';
-import { SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
@@ -42,7 +41,6 @@ import {
   formatYmd,
   interactionTypeLabel,
   sourceLabel,
-  whatsAppChatUrl,
 } from '../lib/commercial-labels';
 import { DealFormDialog } from './DealFormDialog';
 import { InteractionFormDialog } from './InteractionFormDialog';
@@ -51,8 +49,6 @@ import { ReminderFormDialog } from './ReminderFormDialog';
 
 const SELECT_CLASS =
   'min-h-[44px] rounded-md border border-neutral-200 bg-white px-sm py-xs text-sm';
-
-type Variant = 'page' | 'sheet';
 
 function DealCard({
   deal,
@@ -342,8 +338,6 @@ function RemindersTab({ leadId }: { leadId: string }) {
 
 interface Props {
   leadId: string;
-  /** `page` = rota /comercial/leads/:id; `sheet` = painel lateral do Pipeline. */
-  variant?: Variant;
   /** Quando fornecidos, ganhar/perder abrem os diálogos do chamador em vez de navegar. */
   onWin?: (deal: CommercialDeal) => void;
   onLose?: (deal: CommercialDeal) => void;
@@ -353,10 +347,9 @@ interface Props {
   onDeleted?: () => void;
 }
 
-/** Ficha do lead: usada na página dedicada e no painel lateral do Pipeline. */
+/** Ficha do lead (rota /comercial/leads/:id). */
 export function LeadDetailPanel({
   leadId,
-  variant = 'page',
   onWin,
   onLose,
   onChanged,
@@ -390,22 +383,12 @@ export function LeadDetailPanel({
   const lead = data?.commercialLead ?? null;
   const stages = stagesData?.commercialStages ?? [];
   const assignees = assigneesData?.commercialAssignees ?? [];
-  const isSheet = variant === 'sheet';
 
   if (loading && !data) {
-    return (
-      <>
-        {isSheet && <SheetTitle className="sr-only">Carregando lead</SheetTitle>}
-        <Skeleton className="h-40 w-full" />
-      </>
-    );
+    return <Skeleton className="h-40 w-full" />;
   }
   if (!lead) {
-    return isSheet ? (
-      <div className="p-lg">
-        <SheetTitle>Lead não encontrado</SheetTitle>
-      </div>
-    ) : (
+    return (
       <div>
         <PageHeader title="Lead não encontrado" />
         <Link to="/comercial/leads" className="text-sm font-semibold text-primary underline">
@@ -439,14 +422,6 @@ export function LeadDetailPanel({
     }
   }
 
-  /** Abre a conversa no WhatsApp (se houver telefone) e o registro da interação. */
-  function openWhatsApp() {
-    const url = whatsAppChatUrl(lead?.phone);
-    if (url) window.open(url, '_blank', 'noopener,noreferrer');
-    else toast.info('Lead sem telefone válido — só registrando a interação.');
-    setInteractionType('whatsapp');
-  }
-
   const actions = (
     <>
       <Button type="button" variant="outline" onClick={() => setEditOpen(true)}>
@@ -461,43 +436,14 @@ export function LeadDetailPanel({
   );
 
   return (
-    <div className={cn(isSheet && 'flex min-h-full flex-col')}>
-      {isSheet ? (
-        <header className="border-b border-neutral-200 pb-md pr-xl">
-          <div className="flex items-center gap-sm">
-            <span
-              aria-hidden
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 font-semibold text-primary-700"
-            >
-              {lead.fullName.trim().charAt(0).toUpperCase()}
-            </span>
-            <div className="min-w-0">
-              <SheetTitle className="break-words text-lg">{lead.fullName}</SheetTitle>
-              <SheetDescription className="text-sm">
-                {lead.phone ?? lead.email ?? sourceLabel(lead.source)}
-              </SheetDescription>
-            </div>
-          </div>
-          <div className="mt-sm flex flex-wrap items-center gap-sm">
-            {actions}
-            <Link
-              to={`/comercial/leads/${lead.id}`}
-              className="inline-flex min-h-[44px] items-center gap-xs text-sm font-semibold text-primary-700 underline"
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden />
-              Abrir página completa
-            </Link>
-          </div>
-        </header>
-      ) : (
+    <div>
         <PageHeader
           title={lead.fullName}
           breadcrumbs={[{ label: 'Leads', to: '/comercial/leads' }, { label: lead.fullName }]}
           cta={actions}
         />
-      )}
 
-      <Tabs defaultValue="resumo" className={cn(isSheet && 'mt-md flex-1')}>
+      <Tabs defaultValue="resumo">
         <TabsList>
           <TabsTrigger value="resumo">Resumo</TabsTrigger>
           <TabsTrigger value="interacoes">
@@ -610,25 +556,6 @@ export function LeadDetailPanel({
         </TabsContent>
       </Tabs>
 
-      {isSheet && (
-        <footer
-          data-testid="lead-sheet-footer"
-          className="sticky bottom-0 -mx-lg -mb-lg mt-lg grid grid-cols-2 gap-sm border-t border-neutral-200 bg-white px-lg py-md"
-        >
-          <Button type="button" variant="outline" onClick={() => setInteractionType('call')}>
-            <Phone className="mr-xs h-4 w-4" aria-hidden />
-            Registrar Ligação
-          </Button>
-          <Button
-            type="button"
-            className="bg-success-600 text-white hover:bg-success-700"
-            onClick={openWhatsApp}
-          >
-            <MessageCircle className="mr-xs h-4 w-4" aria-hidden />
-            Registrar WhatsApp
-          </Button>
-        </footer>
-      )}
 
       {editOpen && (
         <LeadFormDialog open={editOpen} onOpenChange={setEditOpen} lead={lead} onSaved={reload} />

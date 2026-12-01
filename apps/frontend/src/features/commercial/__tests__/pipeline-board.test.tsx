@@ -13,6 +13,7 @@ import {
   CommercialStagesQuery,
 } from '../api/leads.api';
 import { CommercialRemindersQuery } from '../api/reminders.api';
+import { ContractPackagesQuery } from '@/features/bridal/api/contracts.api';
 import { PipelinePage } from '../pages/PipelinePage';
 import { setRole } from './commercial-fixtures';
 
@@ -172,14 +173,15 @@ describe('Pipeline', () => {
     setRole('MANAGER');
     renderPage();
     await screen.findByTestId('deal-d1');
-    expect(screen.getAllByRole('region').length).toBe(6);
+    expect(screen.getAllByTestId(/^stage-/).length).toBe(6);
+    expect(screen.getByTestId('pipeline-metrics')).toBeTruthy();
     const novo = screen.getByTestId('stage-st-novo');
     expect(novo.textContent).toContain('Novo (1)');
     expect(novo.textContent).toContain('R$ 1.000,00');
     expect(novo.textContent).toContain('Noiva Completo');
     const d2 = screen.getByTestId('deal-d2');
     expect(d2.getAttribute('data-overdue')).toBe('true');
-    expect(d2.textContent).toContain('Atrasado');
+    expect(within(d2).getByLabelText('Prazo da etapa estourado')).toBeTruthy();
     expect(d2.textContent).toContain('Debutante — Lia');
     expect(screen.getByTestId('deal-d1').getAttribute('data-overdue')).toBeNull();
   });
@@ -313,11 +315,29 @@ describe('Pipeline', () => {
     setRole('ATTENDANT');
     renderPage();
     await screen.findByTestId('deal-d1');
+    expect(screen.queryByTestId('pipeline-metrics')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Filtros' }));
     expect(screen.queryByLabelText('Responsável')).toBeNull();
     expect(screen.getByLabelText('Tipo')).toBeTruthy();
   });
 
-  it('clicar no card abre a ficha do lead no painel lateral, sem sair do Pipeline', async () => {
+  it('busca e status filtram os cards e mostram o contador', async () => {
+    setRole('MANAGER');
+    renderPage();
+    await screen.findByTestId('deal-d1');
+    await userEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+    await userEvent.type(screen.getByLabelText('Buscar cliente'), 'bia lima');
+    expect(screen.queryByTestId('deal-d1')).toBeNull();
+    expect(screen.getByTestId('deal-d2')).toBeTruthy();
+    expect(screen.getByTestId('pipeline-filters').textContent).toContain('1 de 2 negócios');
+    await userEvent.click(screen.getByRole('button', { name: /Limpar filtros/ }));
+    expect(screen.getByTestId('deal-d1')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Contratos fechados' }));
+    expect(screen.queryByTestId('deal-d1')).toBeNull();
+    expect(screen.queryByTestId('deal-d2')).toBeNull();
+  });
+
+  it('clicar no card abre o painel do negócio com abas, telefone e rodapé de contato', async () => {
     setRole('MANAGER');
     const lead = {
       __typename: 'CommercialLead',
@@ -334,7 +354,19 @@ describe('Pipeline', () => {
       openDeals: 1,
       lastInteractionAt: null,
       deals: [DEALS[0]],
-      interactions: [],
+      interactions: [
+        {
+          __typename: 'CommercialInteraction',
+          id: 'i1',
+          leadId: 'lead-ana',
+          dealId: 'd1',
+          type: 'call',
+          notes: 'Contato realizado: pediu orçamento',
+          occurredAt: '2026-11-20T15:00:00.000Z',
+          reminderId: null,
+          createdBy: { __typename: 'CommercialMember', id: 'm-1', displayName: 'Bia', roleName: 'ATTENDANT' },
+        },
+      ],
     };
     renderPage([
       {
@@ -353,28 +385,75 @@ describe('Pipeline', () => {
           },
         },
       },
+      {
+        request: { query: ContractPackagesQuery },
+        maxUsageCount: 10,
+        result: { data: { packages: [] } },
+      },
     ]);
     const card = await screen.findByTestId('deal-d1');
-    await userEvent.click(within(card).getByRole('button', { name: 'Ana Souza' }));
-    const sheet = await screen.findByTestId('lead-sheet');
-    expect(await within(sheet).findByRole('heading', { name: 'Ana Souza' })).toBeTruthy();
-    expect(within(sheet).getAllByText('(11) 99999-0000').length).toBeGreaterThan(0);
-    expect(within(sheet).getByRole('link', { name: /Abrir página completa/ }).getAttribute('href')).toBe(
+    await userEvent.click(within(card).getByRole('button', { name: 'Abrir Ana Souza' }));
+    const sheet = await screen.findByTestId('deal-sheet');
+    expect(sheet.getAttribute('data-mode')).toBe('drawer');
+    expect(within(sheet).getByRole('heading', { name: 'Ana Souza' })).toBeTruthy();
+    expect(await within(sheet).findByText('(11) 99999-0000')).toBeTruthy();
+    expect(within(sheet).getByRole('link', { name: /Ver ficha do lead/ }).getAttribute('href')).toBe(
       '/comercial/leads/lead-ana',
     );
     // O quadro continua montado por trás do painel.
     expect(screen.getByTestId('stage-st-novo')).toBeTruthy();
 
-    // Rodapé: WhatsApp abre a conversa e o registro já com o tipo WhatsApp.
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
-    const footer = within(sheet).getByTestId('lead-sheet-footer');
+    // Aba Registro com contador e a interação do negócio.
+    const recordTab = within(sheet).getByRole('tab', { name: /Registro/ });
+    expect(recordTab.textContent).toContain('1');
+    await userEvent.click(recordTab);
+    expect(within(sheet).getByText('Contato realizado: pediu orçamento')).toBeTruthy();
+
+    // Rodapé: WhatsApp abre a seção com link da conversa.
+    const footer = within(sheet).getByTestId('deal-sheet-footer');
     await userEvent.click(within(footer).getByRole('button', { name: /Registrar WhatsApp/ }));
-    expect(openSpy).toHaveBeenCalledWith(
+    const wa = within(sheet).getByTestId('whatsapp-log');
+    expect(within(wa).getByRole('link', { name: /Abrir conversa/ }).getAttribute('href')).toBe(
       'https://wa.me/5511999990000',
-      '_blank',
-      'noopener,noreferrer',
     );
-    const dialog = await screen.findByRole('dialog', { name: /interação/i });
-    expect((within(dialog).getByLabelText(/Tipo/) as HTMLSelectElement).value).toBe('whatsapp');
+    expect(within(wa).getByRole('button', { name: 'Salvar registro' })).toHaveProperty('disabled', true);
+
+    // Expandir mantém o painel e troca o modo.
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Expandir' }));
+    expect(screen.getByTestId('deal-sheet').getAttribute('data-mode')).toBe('expanded');
+  });
+
+  it('trocar a etapa para Ganho pelo painel abre o diálogo de ganho (não move direto)', async () => {
+    setRole('MANAGER');
+    renderPage(
+      [
+        {
+          request: { query: CommercialLeadQuery },
+          variableMatcher: () => true,
+          maxUsageCount: 10,
+          result: { data: { commercialLead: null } },
+        },
+        {
+          request: { query: CommercialRemindersQuery },
+          variableMatcher: () => true,
+          maxUsageCount: 10,
+          result: {
+            data: {
+              commercialReminders: { __typename: 'CommercialReminderPage', total: 0, items: [] },
+            },
+          },
+        },
+        {
+          request: { query: ContractPackagesQuery },
+          maxUsageCount: 10,
+          result: { data: { packages: [] } },
+        },
+      ],
+      '/comercial/pipeline?negocio=d1',
+    );
+    const sheet = await screen.findByTestId('deal-sheet');
+    await userEvent.selectOptions(within(sheet).getByLabelText('Etapa'), 'st-ganho');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Confirmar' }));
+    await screen.findByRole('dialog', { name: /Marcar como ganho|Negócio ganho/i });
   });
 });

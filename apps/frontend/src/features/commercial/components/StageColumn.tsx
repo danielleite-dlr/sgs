@@ -1,7 +1,8 @@
 import { useDroppable } from '@dnd-kit/core';
 import { cn } from '@/lib/utils';
 import type { CommercialDeal, CommercialStage } from '../api/deals.api';
-import { centsToDecimal, formatMoney, toCents } from '../lib/commercial-labels';
+import { centsToDecimal, formatMoney } from '../lib/commercial-labels';
+import { sumCents } from '../lib/pipeline';
 import { DealCard } from './DealCard';
 
 interface Props {
@@ -16,31 +17,44 @@ interface Props {
 
 export function StageColumn({ stage, deals, openStages, onMove, onWin, onLose, onOpen }: Props) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
-  const total = deals.reduce((acc, d) => acc + (toCents(d.finalAmount ?? '') ?? 0), 0);
+  const total = sumCents(deals);
 
   return (
     <section
-      ref={setNodeRef}
       aria-label={stage.name}
       data-testid={`stage-${stage.id}`}
-      className={cn(
-        'min-w-[280px] shrink-0 snap-start rounded-lg border border-neutral-200 bg-neutral-50 p-sm',
-        'lg:min-w-0 lg:shrink',
-        isOver && 'ring-2 ring-primary-400',
-      )}
+      className="flex w-[300px] shrink-0 snap-start flex-col"
     >
-      <header className="mb-sm border-t-4 pt-xs" style={{ borderTopColor: stage.color }}>
-        <h2 className="text-sm font-semibold text-neutral-900">
-          {stage.name} <span className="font-normal text-neutral-600">({deals.length})</span>
-        </h2>
-        {stage.kind === 'open' && (
-          <p className="text-xs text-neutral-700">{formatMoney(centsToDecimal(total))}</p>
-        )}
-        {stage.slaDays != null && (
-          <p className="text-xs text-neutral-600">Prazo: {stage.slaDays} dia(s)</p>
-        )}
+      <header className="mb-sm px-xs">
+        <div className="flex items-center justify-between gap-sm">
+          <h2 className="flex min-w-0 items-center gap-xs text-sm font-bold text-neutral-900">
+            <span
+              aria-hidden
+              className="h-3 w-3 shrink-0 rounded-full"
+              style={{ backgroundColor: stage.color }}
+            />
+            <span className="truncate">{stage.name}</span>
+            <span className="sr-only"> ({deals.length})</span>
+          </h2>
+          <span
+            aria-hidden
+            className="rounded-full bg-neutral-100 px-sm py-[1px] text-xs font-bold text-neutral-700"
+          >
+            {deals.length}
+          </span>
+        </div>
+        <p className="mt-[2px] flex justify-between text-xs text-neutral-600">
+          <span>{stage.kind === 'open' ? formatMoney(centsToDecimal(total)) : ' '}</span>
+          {stage.slaDays != null && <span>Prazo: {stage.slaDays} dia(s)</span>}
+        </p>
       </header>
-      <ul className="flex flex-col gap-sm">
+      <ul
+        ref={setNodeRef}
+        className={cn(
+          'flex min-h-[120px] flex-1 flex-col gap-sm rounded-lg p-xs transition-colors',
+          isOver && 'bg-primary-50 ring-2 ring-primary-300',
+        )}
+      >
         {deals.map((d) => (
           <DealCard
             key={d.id}
@@ -52,6 +66,11 @@ export function StageColumn({ stage, deals, openStages, onMove, onWin, onLose, o
             onOpen={onOpen}
           />
         ))}
+        {deals.length === 0 && (
+          <li className="flex min-h-[100px] items-center justify-center rounded-lg border-2 border-dashed border-neutral-200 text-xs text-neutral-500">
+            Arraste cards aqui
+          </li>
+        )}
       </ul>
     </section>
   );
