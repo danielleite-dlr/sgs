@@ -1,18 +1,24 @@
 import { useEffect, useState } from 'react';
-import { useQuery } from '@apollo/client';
+import { useApolloClient, useQuery } from '@apollo/client';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Label } from '@/components/ui/label';
+import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   CommercialDealQuery,
   CommercialDealsQuery,
   type CommercialDeal,
 } from '../api/deals.api';
-import { CommercialAssigneesQuery, CommercialStagesQuery } from '../api/leads.api';
+import {
+  CommercialAssigneesQuery,
+  CommercialLeadQuery,
+  CommercialStagesQuery,
+} from '../api/leads.api';
 import type { CommercialMember, CommercialStage } from '../api/leads.api';
 import { useCommercialAccess } from '../commercial-permissions';
+import { LeadDetailPanel } from '../components/LeadDetailPanel';
 import { LoseDealDialog } from '../components/LoseDealDialog';
 import { PipelineBoard } from '../components/PipelineBoard';
 import { WinDealDialog } from '../components/WinDealDialog';
@@ -23,6 +29,7 @@ const SELECT_CLASS =
 
 export function PipelinePage() {
   const { isManager, canWin } = useCommercialAccess();
+  const client = useApolloClient();
   const [params, setParams] = useSearchParams();
   const [kind, setKind] = useState('');
   const [assignee, setAssignee] = useState(''); // '' = todos, 'none' = sem responsável, id
@@ -62,8 +69,41 @@ export function PipelinePage() {
     } else if (acao === 'perder') {
       setDealToLose(linkedDeal);
     }
-    setParams({}, { replace: true });
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('negocio');
+        next.delete('acao');
+        return next;
+      },
+      { replace: true },
+    );
   }, [linkedDeal, acao, canWin, setParams]);
+
+  // Ficha do lead no painel lateral: /comercial/pipeline?lead=ID
+  const openLeadId = params.get('lead');
+  function openLead(deal: CommercialDeal) {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('lead', deal.leadId);
+      return next;
+    });
+  }
+  function closeLead() {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('lead');
+        return next;
+      },
+      { replace: true },
+    );
+  }
+  /** Recarrega o quadro e, se o painel estiver aberto, a ficha do lead. */
+  function reloadAll() {
+    void refetch();
+    if (openLeadId) void client.refetchQueries({ include: [CommercialLeadQuery] });
+  }
 
   const stages = stagesData?.commercialStages ?? [];
   const deals = data?.commercialDeals.items ?? [];
@@ -132,15 +172,46 @@ export function PipelinePage() {
           deals={deals}
           onWin={setDealToWin}
           onLose={setDealToLose}
+          onOpen={openLead}
         />
       )}
+      <Sheet
+        open={openLeadId !== null}
+        onOpenChange={(o) => {
+          if (!o) closeLead();
+        }}
+      >
+        <SheetContent
+          side="right"
+          className="w-full overflow-y-auto sm:max-w-xl"
+          data-testid="lead-sheet"
+        >
+          {openLeadId && (
+            <LeadDetailPanel
+              key={openLeadId}
+              leadId={openLeadId}
+              variant="sheet"
+              onWin={(d) => {
+                if (canWin) setDealToWin(d);
+                else toast.error('Você não tem permissão para marcar negócios como ganhos.');
+              }}
+              onLose={setDealToLose}
+              onChanged={() => void refetch()}
+              onDeleted={() => {
+                closeLead();
+                void refetch();
+              }}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
       <WinDealDialog
         deal={dealToWin}
         open={dealToWin !== null}
         onOpenChange={(o) => {
           if (!o) setDealToWin(null);
         }}
-        onDone={() => void refetch()}
+        onDone={reloadAll}
       />
       <LoseDealDialog
         deal={dealToLose}
@@ -148,7 +219,7 @@ export function PipelinePage() {
         onOpenChange={(o) => {
           if (!o) setDealToLose(null);
         }}
-        onDone={() => void refetch()}
+        onDone={reloadAll}
       />
     </div>
   );

@@ -23,9 +23,10 @@ interface Props {
   deals: CommercialDeal[];
   onWin: (deal: CommercialDeal) => void;
   onLose: (deal: CommercialDeal) => void;
+  onOpen: (deal: CommercialDeal) => void;
 }
 
-export function PipelineBoard({ stages, deals, onWin, onLose }: Props) {
+export function PipelineBoard({ stages, deals, onWin, onLose, onOpen }: Props) {
   const { canWin } = useCommercialAccess();
   const [moveDeal] = useMutation<{ moveCommercialDeal: CommercialDealPayload }>(
     MoveCommercialDealMutation,
@@ -100,6 +101,7 @@ export function PipelineBoard({ stages, deals, onWin, onLose }: Props) {
             onMove={(d, st) => void move(d, st)}
             onWin={handleWin}
             onLose={onLose}
+            onOpen={onOpen}
           />
         ))}
       </div>

@@ -7,7 +7,12 @@ import { toast } from 'sonner';
 import type * as permissions from '../commercial-permissions';
 import type * as dndCore from '@dnd-kit/core';
 import { CommercialDealQuery, CommercialDealsQuery, MoveCommercialDealMutation } from '../api/deals.api';
-import { CommercialAssigneesQuery, CommercialStagesQuery } from '../api/leads.api';
+import {
+  CommercialAssigneesQuery,
+  CommercialLeadQuery,
+  CommercialStagesQuery,
+} from '../api/leads.api';
+import { CommercialRemindersQuery } from '../api/reminders.api';
 import { PipelinePage } from '../pages/PipelinePage';
 import { setRole } from './commercial-fixtures';
 
@@ -310,5 +315,54 @@ describe('Pipeline', () => {
     await screen.findByTestId('deal-d1');
     expect(screen.queryByLabelText('Responsável')).toBeNull();
     expect(screen.getByLabelText('Tipo')).toBeTruthy();
+  });
+
+  it('clicar no card abre a ficha do lead no painel lateral, sem sair do Pipeline', async () => {
+    setRole('MANAGER');
+    const lead = {
+      __typename: 'CommercialLead',
+      id: 'lead-ana',
+      fullName: 'Ana Souza',
+      phone: '(11) 99999-0000',
+      email: null,
+      source: 'instagram',
+      notes: null,
+      client: null,
+      createdBy: null,
+      consentAt: null,
+      createdAt: '2026-11-10T12:00:00.000Z',
+      openDeals: 1,
+      lastInteractionAt: null,
+      deals: [DEALS[0]],
+      interactions: [],
+    };
+    renderPage([
+      {
+        request: { query: CommercialLeadQuery },
+        variableMatcher: () => true,
+        maxUsageCount: 10,
+        result: { data: { commercialLead: lead } },
+      },
+      {
+        request: { query: CommercialRemindersQuery },
+        variableMatcher: () => true,
+        maxUsageCount: 10,
+        result: {
+          data: {
+            commercialReminders: { __typename: 'CommercialReminderPage', total: 0, items: [] },
+          },
+        },
+      },
+    ]);
+    const card = await screen.findByTestId('deal-d1');
+    await userEvent.click(within(card).getByRole('button', { name: 'Ana Souza' }));
+    const sheet = await screen.findByTestId('lead-sheet');
+    expect(await within(sheet).findByRole('heading', { name: 'Ana Souza' })).toBeTruthy();
+    expect(within(sheet).getAllByText('(11) 99999-0000').length).toBeGreaterThan(0);
+    expect(within(sheet).getByRole('link', { name: /Abrir página completa/ }).getAttribute('href')).toBe(
+      '/comercial/leads/lead-ana',
+    );
+    // O quadro continua montado por trás do painel.
+    expect(screen.getByTestId('stage-st-novo')).toBeTruthy();
   });
 });

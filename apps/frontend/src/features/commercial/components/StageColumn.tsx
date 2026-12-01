@@ -11,9 +11,10 @@ interface Props {
   onMove: (deal: CommercialDeal, stage: CommercialStage) => void;
   onWin: (deal: CommercialDeal) => void;
   onLose: (deal: CommercialDeal) => void;
+  onOpen: (deal: CommercialDeal) => void;
 }
 
-export function StageColumn({ stage, deals, openStages, onMove, onWin, onLose }: Props) {
+export function StageColumn({ stage, deals, openStages, onMove, onWin, onLose, onOpen }: Props) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
   const total = deals.reduce((acc, d) => acc + (toCents(d.finalAmount ?? '') ?? 0), 0);
 
@@ -48,6 +49,7 @@ export function StageColumn({ stage, deals, openStages, onMove, onWin, onLose }:
             onMove={onMove}
             onWin={onWin}
             onLose={onLose}
+            onOpen={onOpen}
           />
         ))}
       </ul>

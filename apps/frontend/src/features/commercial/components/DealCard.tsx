@@ -1,5 +1,5 @@
+import { useEffect, useRef } from 'react';
 import { useDraggable } from '@dnd-kit/core';
-import { Link } from 'react-router-dom';
 import { MoreVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,9 +22,11 @@ interface Props {
   onMove: (deal: CommercialDeal, stage: CommercialStage) => void;
   onWin: (deal: CommercialDeal) => void;
   onLose: (deal: CommercialDeal) => void;
+  /** Abre a ficha do lead no painel lateral. */
+  onOpen: (deal: CommercialDeal) => void;
 }
 
-export function DealCard({ deal, openStages, onMove, onWin, onLose }: Props) {
+export function DealCard({ deal, openStages, onMove, onWin, onLose, onOpen }: Props) {
   // D-21: ponto único no front para "Marcar como ganho".
   const { canWin } = useCommercialAccess();
   const isOpen = deal.status === 'open';
@@ -35,6 +37,23 @@ export function DealCard({ deal, openStages, onMove, onWin, onLose }: Props) {
   const style = transform
     ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
     : undefined;
+  // Soltar um card após arrastar dispara um "click"; não abre o painel nesse caso.
+  const draggedRef = useRef(false);
+  useEffect(() => {
+    if (isDragging) {
+      draggedRef.current = true;
+      return;
+    }
+    if (!draggedRef.current) return;
+    const t = window.setTimeout(() => {
+      draggedRef.current = false;
+    }, 150);
+    return () => window.clearTimeout(t);
+  }, [isDragging]);
+  function handleOpen() {
+    if (draggedRef.current) return;
+    onOpen(deal);
+  }
   const title = KIND_LABEL[deal.kind] ?? deal.kind;
   const targets = openStages.filter((s) => s.id !== deal.stage.id);
 
@@ -52,17 +71,18 @@ export function DealCard({ deal, openStages, onMove, onWin, onLose }: Props) {
     >
       <div className="flex items-start gap-xs">
         <div
-          className={cn('min-w-0 flex-1', isOpen && 'cursor-grab touch-none')}
+          className={cn('min-w-0 flex-1 cursor-pointer', isOpen && 'touch-none')}
+          onClick={handleOpen}
           {...(isOpen ? listeners : {})}
           {...(isOpen ? attributes : {})}
         >
-          <Link
-            to={`/comercial/leads/${deal.leadId}`}
-            className="block break-words text-sm font-semibold text-neutral-900 hover:underline"
+          <button
+            type="button"
+            className="block w-full break-words text-left text-sm font-semibold text-neutral-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onPointerDown={(e) => e.stopPropagation()}
           >
             {deal.lead.fullName}
-          </Link>
+          </button>
           <p className="text-xs text-neutral-700">
             {title}
             {deal.kind === 'debutante' && deal.beneficiaryName ? ` — ${deal.beneficiaryName}` : ''}
