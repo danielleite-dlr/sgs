@@ -6,6 +6,14 @@ import { eligibleAssigneeIds } from './commercial-assignees';
 import { visibilityWhere, type CommercialViewer } from './commercial-access';
 import { isCommercialSource, isDealKind, isLostReason } from './commercial-constants';
 import { CommercialError, mapCommercialError, type CommercialUserError } from './commercial-errors';
+import { closeAutoFollowUps, scheduleFollowUp, transferAutoFollowUps } from './commercial-followup';
+import {
+  describeDealUpdate,
+  kindLabel,
+  logDealEvent,
+  lostReasonLabel,
+  type DealSnapshot,
+} from './commercial-history';
 import { isDealOverdue, overdueSince } from './commercial-sla';
 import { ensureDefaultStagesTx } from './commercial-stages.service';
 
@@ -57,6 +65,21 @@ const DEAL_INCLUDE = {
 type DealRow = Prisma.CommercialDealGetPayload<{ include: typeof DEAL_INCLUDE }>;
 
 const DAY_MS = 86_400_000;
+
+/** Campos comparados no histórico "Dados atualizados". */
+function snapshot(d: Prisma.CommercialDealGetPayload<object>): DealSnapshot {
+  return {
+    kind: d.kind,
+    beneficiaryName: d.beneficiaryName,
+    eventDate: d.eventDate,
+    packageName: d.packageName,
+    discountAmount: d.discountAmount,
+    finalAmount: d.finalAmount,
+    source: d.source,
+    location: d.location,
+    notes: d.notes,
+  };
+}
 
 const notFound = () => new CommercialError('NOT_FOUND', 'Negócio não encontrado.', 'id');
 
@@ -384,6 +407,13 @@ export class CommercialDealsService {
             createdBy: viewer.memberId,
           },
         });
+        await logDealEvent(tx, {
+          orgId,
+          leadId: lead.id,
+          dealId: row.id,
+          memberId: viewer.memberId,
+          notes: `Negócio criado (${kindLabel(kind)}) na etapa ${stage.name}.`,
+        });
         return { deal: await this.oneTx(tx, viewer, row.id), errors: [] as CommercialUserError[] };
       });
     } catch (e) {
@@ -439,7 +469,17 @@ export class CommercialDealsService {
         data.discountAmount = money(discount ?? 0);
         data.finalAmount = final === null ? null : money(final);
 
-        await tx.commercialDeal.update({ where: { id: cur.id }, data });
+        const after = await tx.commercialDeal.update({ where: { id: cur.id }, data });
+        const change = describeDealUpdate(snapshot(cur), snapshot(after));
+        if (change) {
+          await logDealEvent(tx, {
+            orgId,
+            leadId: cur.leadId,
+            dealId: cur.id,
+            memberId: viewer.memberId,
+            notes: change,
+          });
+        }
         return { deal: await this.oneTx(tx, viewer, cur.id), errors: [] as CommercialUserError[] };
       });
     } catch (e) {
@@ -456,10 +496,24 @@ export class CommercialDealsService {
         }
         const stage = await this.openStage(tx, orgId, stageId);
         if (stage.id !== cur.stageId) {
-          await tx.commercialDeal.update({
-            where: { id: cur.id },
-            data: { stageId: stage.id, stageEnteredAt: new Date() },
+          const from = await tx.commercialStage.findFirst({
+            where: { id: cur.stageId },
+            select: { name: true },
           });
+          const now = new Date();
+          const moved = await tx.commercialDeal.update({
+            where: { id: cur.id },
+            data: { stageId: stage.id, stageEnteredAt: now },
+          });
+          await logDealEvent(tx, {
+            orgId,
+            leadId: cur.leadId,
+            dealId: cur.id,
+            memberId: viewer.memberId,
+            notes: `Etapa: ${from?.name ?? '—'} → ${stage.name}.`,
+            at: now,
+          });
+          await scheduleFollowUp(tx, orgId, moved, viewer.memberId, now);
         }
         return { deal: await this.oneTx(tx, viewer, cur.id), errors: [] as CommercialUserError[] };
       });
@@ -476,10 +530,30 @@ export class CommercialDealsService {
       return await this.tenant.runWithTenant(orgId, async (tx) => {
         const cur = await this.requireDeal(tx, viewer, id);
         if (memberId) await this.assertAssignee(tx, orgId, memberId);
+        const next = memberId ?? null;
         await tx.commercialDeal.update({
           where: { id: cur.id },
-          data: { assigneeMemberId: memberId ?? null },
+          data: { assigneeMemberId: next },
         });
+        if (next !== cur.assigneeMemberId) {
+          const ids = [cur.assigneeMemberId, next].filter((x): x is string => !!x);
+          const members = await tx.member.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, displayName: true },
+          });
+          const name = (mid: string | null) =>
+            mid ? (members.find((m) => m.id === mid)?.displayName ?? '—') : 'sem responsável';
+          await logDealEvent(tx, {
+            orgId,
+            leadId: cur.leadId,
+            dealId: cur.id,
+            memberId: viewer.memberId,
+            notes: next
+              ? `Atendimento transferido para ${name(next)} (antes: ${name(cur.assigneeMemberId)}).`
+              : `Responsável removido (antes: ${name(cur.assigneeMemberId)}).`,
+          });
+          await transferAutoFollowUps(tx, cur.id, next);
+        }
         return { deal: await this.oneTx(tx, viewer, cur.id), errors: [] as CommercialUserError[] };
       });
     } catch (e) {
@@ -537,6 +611,15 @@ export class CommercialDealsService {
             lostReasonText: text,
           },
         });
+        await logDealEvent(tx, {
+          orgId,
+          leadId: cur.leadId,
+          dealId: cur.id,
+          memberId: viewer.memberId,
+          notes: `Negócio perdido. Motivo: ${lostReasonLabel(reasonCode)}${text ? ` — ${text}` : ''}.`,
+          at: now,
+        });
+        await closeAutoFollowUps(tx, cur.id, now);
         return { deal: await this.oneTx(tx, viewer, cur.id), errors: [] as CommercialUserError[] };
       });
     } catch (e) {
@@ -559,17 +642,27 @@ export class CommercialDealsService {
           throw new CommercialError('DEAL_NOT_LOST', 'O negócio não está perdido.', 'id');
         }
         const stage = await this.openStage(tx, orgId, stageId);
-        await tx.commercialDeal.update({
+        const now = new Date();
+        const reopened = await tx.commercialDeal.update({
           where: { id: cur.id },
           data: {
             status: 'open',
             stageId: stage.id,
-            stageEnteredAt: new Date(),
+            stageEnteredAt: now,
             closedAt: null,
             lostReasonCode: null,
             lostReasonText: null,
           },
         });
+        await logDealEvent(tx, {
+          orgId,
+          leadId: cur.leadId,
+          dealId: cur.id,
+          memberId: viewer.memberId,
+          notes: `Negócio reaberto na etapa ${stage.name}.`,
+          at: now,
+        });
+        await scheduleFollowUp(tx, orgId, reopened, viewer.memberId, now);
         return { deal: await this.oneTx(tx, viewer, cur.id), errors: [] as CommercialUserError[] };
       });
     } catch (e) {

@@ -5,6 +5,8 @@ type CommercialReminder {
   dueAt: DateTime!
   completedAt: DateTime
   notifiedAt: DateTime
+  # manual | auto (cadência de follow-up)
+  source: String!
   overdue: Boolean!
   lead: CommercialLeadRef
   dealId: UUID

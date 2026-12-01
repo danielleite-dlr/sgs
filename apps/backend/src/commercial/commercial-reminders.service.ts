@@ -5,6 +5,7 @@ import type { TenantPrismaClient } from '../database/types';
 import { PushEventsService } from '../push/push-events.service';
 import { visibilityWhere, type CommercialViewer } from './commercial-access';
 import { CommercialError, mapCommercialError, type CommercialUserError } from './commercial-errors';
+import { formatDateTimeTz, logDealEvent } from './commercial-history';
 
 export interface CreateCommercialReminderDto {
   title: string;
@@ -94,6 +95,7 @@ export class CommercialRemindersService {
       dueAt: r.dueAt,
       completedAt: r.completedAt,
       notifiedAt: r.notifiedAt,
+      source: r.source,
       overdue: r.completedAt === null && r.dueAt.getTime() < now.getTime(),
       lead: r.lead,
       dealId: r.dealId,
@@ -112,6 +114,32 @@ export class CommercialRemindersService {
       include: INCLUDE,
     });
     return row ? this.present(row, new Date()) : null;
+  }
+
+  private async orgTz(tx: TenantPrismaClient, orgId: string): Promise<string> {
+    const org = await tx.organization.findUnique({
+      where: { id: orgId },
+      select: { timezone: true },
+    });
+    return org?.timezone ?? 'America/Sao_Paulo';
+  }
+
+  /** Histórico do negócio/lead: só para lembretes ligados a um lead. */
+  private async logReminder(
+    tx: TenantPrismaClient,
+    orgId: string,
+    viewer: CommercialViewer,
+    r: { leadId: string | null; dealId: string | null },
+    notes: string,
+  ) {
+    if (!r.leadId) return;
+    await logDealEvent(tx, {
+      orgId,
+      leadId: r.leadId,
+      dealId: r.dealId,
+      memberId: viewer.memberId,
+      notes,
+    });
   }
 
   /** Fim do dia de hoje no fuso da organização (início do dia seguinte), como instante. */
@@ -236,6 +264,14 @@ export class CommercialRemindersService {
             createdBy: viewer.memberId,
           },
         });
+        const tz = await this.orgTz(tx, orgId);
+        await this.logReminder(
+          tx,
+          orgId,
+          viewer,
+          row,
+          `Lembrete agendado: "${title}" para ${formatDateTimeTz(dueAt, tz)}.`,
+        );
         return {
           reminder: await this.getOneTx(tx, viewer, row.id),
           errors: [] as CommercialUserError[],
@@ -264,7 +300,24 @@ export class CommercialRemindersService {
           // reagendar um lembrete já avisado faz avisar de novo na nova hora
           if (due.getTime() !== cur.dueAt.getTime()) data.notifiedAt = null;
         }
-        await tx.commercialReminder.update({ where: { id: cur.id }, data });
+        const after = await tx.commercialReminder.update({ where: { id: cur.id }, data });
+        const changes: string[] = [];
+        if (after.title !== cur.title) changes.push(`título "${cur.title}" → "${after.title}"`);
+        if (after.dueAt.getTime() !== cur.dueAt.getTime()) {
+          const tz = await this.orgTz(tx, orgId);
+          changes.push(
+            `data ${formatDateTimeTz(cur.dueAt, tz)} → ${formatDateTimeTz(after.dueAt, tz)}`,
+          );
+        }
+        if (changes.length) {
+          await this.logReminder(
+            tx,
+            orgId,
+            viewer,
+            cur,
+            `Lembrete editado: "${after.title}" (${changes.join('; ')}).`,
+          );
+        }
         return {
           reminder: await this.getOneTx(tx, viewer, cur.id),
           errors: [] as CommercialUserError[],
@@ -286,6 +339,15 @@ export class CommercialRemindersService {
           where: { id },
           data: { completedAt: completed ? new Date() : null },
         });
+        if (completed !== (cur.completedAt !== null)) {
+          await this.logReminder(
+            tx,
+            orgId,
+            viewer,
+            cur,
+            completed ? `Lembrete resolvido: "${cur.title}".` : `Lembrete reaberto: "${cur.title}".`,
+          );
+        }
         return {
           reminder: await this.getOneTx(tx, viewer, id),
           errors: [] as CommercialUserError[],

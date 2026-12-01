@@ -9,6 +9,8 @@ import { TenantContextService } from '../database/tenant-context.service';
 import type { TenantPrismaClient } from '../database/types';
 import { canWinAs, visibilityWhere, type CommercialViewer } from './commercial-access';
 import { CommercialError, mapCommercialError, type CommercialUserError } from './commercial-errors';
+import { closeAutoFollowUps } from './commercial-followup';
+import { SYSTEM_INTERACTION } from './commercial-history';
 import { findDuplicatesTx } from './commercial-leads.service';
 import { ensureDefaultStagesTx } from './commercial-stages.service';
 
@@ -226,12 +228,13 @@ export class CommercialWinService {
         organizationId: orgId,
         leadId: lead.id,
         dealId: deal.id,
-        type: 'other',
+        type: SYSTEM_INTERACTION,
         notes: 'Negócio ganho: contrato criado',
         occurredAt: now,
         createdBy: viewer.memberId,
       },
     });
+    await closeAutoFollowUps(tx, deal.id, now);
 
     return { contractId, clientId, errors: [] };
   }

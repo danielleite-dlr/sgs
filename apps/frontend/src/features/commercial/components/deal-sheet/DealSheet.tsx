@@ -146,6 +146,27 @@ function DealSheetBody({
     createCommercialInteraction: CommercialInteractionPayload;
   }>(CreateCommercialInteractionMutation);
 
+  // O histórico é gravado pelo servidor: quando o negócio muda (pelo painel ou pelo quadro),
+  // recarrega a ficha e os lembretes para mostrar as entradas novas.
+  const signature = [
+    deal.stage.id,
+    deal.status,
+    deal.assignee?.id ?? '',
+    deal.eventDate ?? '',
+    deal.finalAmount ?? '',
+    deal.discountAmount,
+    deal.location ?? '',
+  ].join('|');
+  const firstSignature = useRef(signature);
+  const refetchLead = refetch;
+  const reloadReminders = reminders.reload;
+  useEffect(() => {
+    if (signature === firstSignature.current) return;
+    firstSignature.current = signature;
+    void refetchLead();
+    reloadReminders();
+  }, [signature, refetchLead, reloadReminders]);
+
   const reloadAll = () => {
     void refetch();
     reminders.reload();

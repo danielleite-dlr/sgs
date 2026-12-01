@@ -21,6 +21,7 @@ function reminder(over: Record<string, unknown>) {
     dueAt: '2026-11-17T12:00:00.000Z',
     completedAt: null,
     notifiedAt: null,
+    source: 'manual',
     overdue: true,
     lead: {
       __typename: 'CommercialLeadRef',

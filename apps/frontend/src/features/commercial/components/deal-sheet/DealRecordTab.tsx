@@ -5,7 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { CommercialInteraction } from '../../api/deals.api';
-import { formatDateTime, interactionTypeLabel } from '../../lib/commercial-labels';
+import { cn } from '@/lib/utils';
+import {
+  SYSTEM_INTERACTION,
+  formatDateTime,
+  interactionTypeLabel,
+} from '../../lib/commercial-labels';
 import type { LogInteraction } from './ContactLogSections';
 
 export function DealRecordTab({
@@ -60,24 +65,37 @@ export function DealRecordTab({
         <p className="text-sm italic text-neutral-500">Nenhum registro ainda.</p>
       ) : (
         <ol className="space-y-md border-l-2 border-neutral-200 pl-md" aria-label="Histórico">
-          {entries.map((i) => (
-            <li key={i.id} className="relative">
-              <span
-                aria-hidden
-                className="absolute -left-[23px] top-[6px] h-3 w-3 rounded-full border-2 border-white bg-primary-500"
-              />
-              <div className="flex flex-wrap items-center gap-xs text-xs text-neutral-600">
-                <Badge variant="secondary">{interactionTypeLabel(i.type)}</Badge>
-                <span>{formatDateTime(i.occurredAt)}</span>
-                <span>— {i.createdBy?.displayName ?? 'Sistema'}</span>
-              </div>
-              {i.notes && (
-                <p className="mt-xs whitespace-pre-wrap break-words rounded-lg bg-neutral-50 p-sm text-sm text-neutral-800">
-                  {i.notes}
-                </p>
-              )}
-            </li>
-          ))}
+          {entries.map((i) => {
+            const system = i.type === SYSTEM_INTERACTION;
+            return (
+              <li key={i.id} className="relative" data-system={system ? 'true' : undefined}>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'absolute -left-[23px] top-[6px] h-3 w-3 rounded-full border-2 border-white',
+                    system ? 'bg-neutral-400' : 'bg-primary-500',
+                  )}
+                />
+                <div className="flex flex-wrap items-center gap-xs text-xs text-neutral-600">
+                  {!system && <Badge variant="secondary">{interactionTypeLabel(i.type)}</Badge>}
+                  <span>{formatDateTime(i.occurredAt)}</span>
+                  <span>— {i.createdBy?.displayName ?? 'Sistema'}</span>
+                </div>
+                {i.notes && (
+                  <p
+                    className={cn(
+                      'mt-xs whitespace-pre-wrap break-words text-sm',
+                      system
+                        ? 'text-neutral-600'
+                        : 'rounded-lg bg-neutral-50 p-sm text-neutral-800',
+                    )}
+                  >
+                    {i.notes}
+                  </p>
+                )}
+              </li>
+            );
+          })}
         </ol>
       )}
     </div>

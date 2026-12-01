@@ -7,6 +7,7 @@ import { visibilityWhere, type CommercialViewer } from './commercial-access';
 import { COMMERCIAL_SOURCES } from './commercial-constants';
 import { CommercialError, mapCommercialError, type CommercialUserError } from './commercial-errors';
 import { phoneDigits, phoneKey } from './commercial-phone';
+import { NOT_SYSTEM } from './commercial-history';
 
 export interface CreateCommercialLeadDto {
   fullName: string;
@@ -176,7 +177,7 @@ export class CommercialLeadsService {
     });
     const inter = await tx.commercialInteraction.groupBy({
       by: ['leadId'],
-      where: { leadId: { in: ids } },
+      where: { leadId: { in: ids }, ...NOT_SYSTEM },
       _max: { occurredAt: true },
     });
     const dealCount = new Map(deals.map((d) => [d.leadId, d._count._all]));

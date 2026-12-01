@@ -39,7 +39,10 @@ function labelOf(list: readonly { code: string; label: string }[], code: string)
 
 export const sourceLabel = (code: string) => labelOf(SOURCE_OPTIONS, code);
 export const lostReasonLabel = (code: string) => labelOf(LOST_REASON_OPTIONS, code);
-export const interactionTypeLabel = (code: string) => labelOf(INTERACTION_TYPE_OPTIONS, code);
+/** Entrada automática do histórico (etapa, responsável, dados, lembretes). */
+export const SYSTEM_INTERACTION = 'system';
+export const interactionTypeLabel = (code: string) =>
+  code === SYSTEM_INTERACTION ? 'Histórico' : labelOf(INTERACTION_TYPE_OPTIONS, code);
 
 /** Aceita '450', '450.5', '450,50', '1.450,00' e devolve centavos inteiros; null se inválido. */
 export function toCents(value: string): number | null {

@@ -113,6 +113,11 @@ function ReminderCard({ reminder, onChanged }: { reminder: CommercialReminder; o
             >
               {state === 'done' ? 'resolvido' : reminderBadge(reminder.dueAt)}
             </span>
+            {reminder.source === 'auto' && (
+              <span className="rounded-full bg-neutral-100 px-xs text-[11px] font-semibold text-neutral-600">
+                automático
+              </span>
+            )}
           </p>
           {reminder.createdBy && (
             <p className="text-[11px] text-neutral-500">Criado por {reminder.createdBy.displayName}</p>

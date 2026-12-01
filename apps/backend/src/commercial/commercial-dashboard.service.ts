@@ -5,6 +5,7 @@ import type { TenantPrismaClient } from '../database/types';
 import { visibilityWhere, type CommercialViewer } from './commercial-access';
 import { overdueSince } from './commercial-sla';
 import { ensureDefaultStagesTx } from './commercial-stages.service';
+import { NOT_SYSTEM } from './commercial-history';
 
 export const DEFAULT_TIMEZONE = 'America/Sao_Paulo';
 
@@ -83,7 +84,9 @@ export class CommercialDashboardService {
       ] = await Promise.all([
         tx.commercialLead.count({ where: { AND: [leadVis, { createdAt: today }] } }),
         tx.commercialDeal.count({ where: { AND: [dealVis, { createdAt: today }] } }),
-        tx.commercialInteraction.count({ where: { AND: [interVis, { occurredAt: today }] } }),
+        tx.commercialInteraction.count({
+          where: { AND: [interVis, NOT_SYSTEM, { occurredAt: today }] },
+        }),
         tx.commercialReminder.count({
           where: { AND: [remVis, { completedAt: null, dueAt: { lt: now } }] },
         }),
@@ -122,7 +125,7 @@ export class CommercialDashboardService {
           orderBy: [{ position: 'asc' }, { id: 'asc' }],
         }),
         tx.commercialInteraction.findMany({
-          where: interVis,
+          where: { AND: [interVis, NOT_SYSTEM] },
           orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
           take: LAST_INTERACTIONS_LIMIT,
           select: {

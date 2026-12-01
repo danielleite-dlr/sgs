@@ -9,6 +9,8 @@ export interface CommercialReminder {
   dueAt: string;
   completedAt: string | null;
   notifiedAt: string | null;
+  /** 'manual' | 'auto' (cadência de follow-up). */
+  source: string;
   overdue: boolean;
   lead: { id: string; fullName: string; phone: string | null; email: string | null } | null;
   dealId: string | null;
@@ -33,6 +35,7 @@ export const REMINDER_FIELDS = gql`
     dueAt
     completedAt
     notifiedAt
+    source
     overdue
     lead {
       id

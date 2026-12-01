@@ -5,6 +5,8 @@ import type { TenantPrismaClient } from '../database/types';
 import { visibilityWhere, type CommercialViewer } from './commercial-access';
 import { isInteractionType } from './commercial-constants';
 import { CommercialError, mapCommercialError, type CommercialUserError } from './commercial-errors';
+import { scheduleFollowUp } from './commercial-followup';
+import { SYSTEM_INTERACTION } from './commercial-history';
 
 export interface CreateCommercialInteractionDto {
   leadId: string;
@@ -110,21 +112,29 @@ export class CommercialInteractionsService {
         if (!lead) throw new CommercialError('NOT_FOUND', 'Lead não encontrado.', 'leadId');
 
         const dealVis = visibilityWhere(viewer).deal as Prisma.CommercialDealWhereInput;
-        let dealIds: string[];
+        const dealSelect = {
+          id: true,
+          leadId: true,
+          status: true,
+          stageEnteredAt: true,
+          assigneeMemberId: true,
+        } as const;
+        let deals: Prisma.CommercialDealGetPayload<{ select: typeof dealSelect }>[];
         if (input.dealId) {
           const deal = await tx.commercialDeal.findFirst({
             where: { id: input.dealId, leadId: lead.id, ...dealVis },
-            select: { id: true },
+            select: dealSelect,
           });
           if (!deal) throw new CommercialError('NOT_FOUND', 'Negócio não encontrado.', 'dealId');
-          dealIds = [deal.id];
+          deals = [deal];
         } else {
-          const open = await tx.commercialDeal.findMany({
+          deals = await tx.commercialDeal.findMany({
             where: { leadId: lead.id, status: 'open', ...dealVis },
-            select: { id: true },
+            select: dealSelect,
+            orderBy: [{ stageEnteredAt: 'desc' }, { id: 'desc' }],
           });
-          dealIds = open.map((d) => d.id);
         }
+        const dealIds = deals.map((d) => d.id);
 
         const row = await tx.commercialInteraction.create({
           data: {
@@ -158,6 +168,10 @@ export class CommercialInteractionsService {
             },
           });
         }
+
+        // Cadência de follow-up: sem lembrete pendente no lead, agenda o próximo automático.
+        const target = deals.find((d) => d.status === 'open');
+        if (target) await scheduleFollowUp(tx, orgId, target, viewer.memberId, now);
 
         const full = await tx.commercialInteraction.findUniqueOrThrow({
           where: { id: row.id },
@@ -209,10 +223,17 @@ export class CommercialInteractionsService {
             id,
             ...(visibilityWhere(viewer).interaction as Prisma.CommercialInteractionWhereInput),
           },
-          select: { id: true },
+          select: { id: true, type: true },
         });
         if (!cur) {
           throw new CommercialError('NOT_FOUND', 'Interação não encontrada.', 'id');
+        }
+        if (cur.type === SYSTEM_INTERACTION) {
+          throw new CommercialError(
+            'FORBIDDEN_ROLE',
+            'Entradas automáticas do histórico não podem ser apagadas.',
+            'id',
+          );
         }
         await tx.commercialInteraction.delete({ where: { id } });
         return { ok: true, errors: [] as CommercialUserError[] };
