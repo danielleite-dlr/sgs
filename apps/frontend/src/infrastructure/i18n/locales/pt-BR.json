@@ -904,6 +904,11 @@
     }
   },
   "team": {
+    "search": {
+      "label": "Buscar profissionais",
+      "placeholder": "Buscar por nome, telefone ou e-mail...",
+      "noResults": "Nenhum profissional corresponde a \"{{term}}\"."
+    },
     "table": {
       "name": "Nome",
       "email": "E-mail",

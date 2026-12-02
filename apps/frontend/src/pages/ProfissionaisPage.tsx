@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { useTranslation } from 'react-i18next';
-import { KeyRound, MoreHorizontal, Pencil, Power, Trash2, UserPlus } from 'lucide-react';
+import { KeyRound, MoreHorizontal, Pencil, Power, Search, Trash2, UserPlus } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { Input } from '@/components/ui/input';
+import { matchesNameOrPhone } from '@/lib/search-text';
 import { DataTable } from '@/components/ui/data-table';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { EntityAvatar } from '@/components/ui/entity-avatar';
@@ -67,7 +69,13 @@ export function ProfissionaisPage() {
 
   const { data, loading } = useQuery<AllMembersResult>(AllMembersQuery);
 
-  const members = data?.allMembers ?? [];
+  const allMembers = useMemo(() => data?.allMembers ?? [], [data]);
+  const [search, setSearch] = useState('');
+  const members = useMemo(
+    () =>
+      allMembers.filter((m) => matchesNameOrPhone([m.displayName, m.email], [m.phone], search)),
+    [allMembers, search],
+  );
 
   const [reactivateMember] = useMutation<ReactivateMemberResult>(
     ReactivateMemberMutation,
@@ -121,7 +129,8 @@ export function ProfissionaisPage() {
     closeDelete();
   }
 
-  const showEmpty = !loading && members.length === 0;
+  const showEmpty = !loading && allMembers.length === 0;
+  const showSearchEmpty = !loading && allMembers.length > 0 && members.length === 0;
 
   return (
     <>
@@ -137,7 +146,31 @@ export function ProfissionaisPage() {
         }
       />
 
-      {showEmpty ? (
+      {!showEmpty && (
+        <div className="mb-md flex items-center">
+          <div className="relative w-full md:w-80">
+            <Search
+              aria-hidden
+              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
+            />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('team.search.placeholder')}
+              aria-label={t('team.search.label')}
+              data-testid="member-search"
+              className="pl-9"
+            />
+          </div>
+        </div>
+      )}
+
+      {showSearchEmpty ? (
+        <p className="text-sm text-neutral-600" data-testid="member-search-empty">
+          {t('team.search.noResults', { term: search.trim() })}
+        </p>
+      ) : showEmpty ? (
         <div className="flex flex-col items-center justify-center py-2xl text-center space-y-md">
           <UserPlus className="h-12 w-12 text-neutral-500" />
           <h2 className="text-base font-semibold">{t('team.empty.heading')}</h2>

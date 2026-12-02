@@ -157,6 +157,26 @@ describe('ClientsService — CRUD', () => {
     expect(found).toBeDefined();
   });
 
+  it('7b. busca ignora acento, aceita palavras fora de ordem e telefone sem máscara', async () => {
+    const created = await service.create(orgAId, {
+      fullName: 'cli-test-Joséfa Prado Conceição',
+      phone: '(21) 97777-1234',
+    });
+    const id = created.client!.id;
+    await adminPrisma.client.update({ where: { id }, data: { phone2: '+5521966661111' } });
+
+    for (const term of ['josefa', 'conceicao prado', 'JOSÉFA', '977771234', '97777-1234', '21966661111', '6666 1111']) {
+      const r = await service.list(orgAId, { search: term });
+      expect({ term, found: r.rows.some((c) => c.id === id) }).toEqual({ term, found: true });
+      expect(r.totalCount).toBeGreaterThanOrEqual(1);
+    }
+    const none = await service.list(orgAId, { search: 'josefa zuleica' });
+    expect(none.rows.some((c) => c.id === id)).toBe(false);
+    // % e _ são literais, não curingas
+    const wild = await service.list(orgAId, { search: '%' });
+    expect(wild.rows.some((c) => c.id === id)).toBe(false);
+  });
+
   // -----------------------------------------------------------------------
   // Test 8: softDeleteClient removes client from list
   // -----------------------------------------------------------------------

@@ -155,6 +155,24 @@ describe('ProfissionaisPage', () => {
     });
   });
 
+  it('busca filtra por nome sem acento, telefone sem máscara e e-mail', async () => {
+    renderPage();
+    await screen.findByText('Ana Silva');
+    const input = screen.getByTestId('member-search');
+    fireEvent.change(input, { target: { value: 'bruno' } });
+    expect(screen.getByText('Bruno Souza')).toBeInTheDocument();
+    expect(screen.queryByText('Ana Silva')).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '98765-4321' } });
+    expect(screen.getByText('Ana Silva')).toBeInTheDocument();
+    expect(screen.queryByText('Bruno Souza')).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: 'ána' } });
+    expect(screen.getByText('Ana Silva')).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: 'Zuleica' } });
+    expect(screen.getByTestId('member-search-empty')).toHaveTextContent(
+      'Nenhum profissional corresponde a "Zuleica".',
+    );
+  });
+
   it('renders name, email, phone, role, category chips and status; no seniority column', async () => {
     renderPage();
 

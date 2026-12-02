@@ -40,6 +40,49 @@ const errPayload = (code: string, message: string, field?: string) => ({
  *
  * All DB ops are wrapped in runWithTenant (RLS enforced by PostgreSQL).
  */
+const ACCENTED = 'áàâãäåéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÅÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ';
+const PLAIN = 'aaaaaaeeeeiiiiooooouuuucnAAAAAAEEEEIIIIOOOOOUUUUCN';
+const NON_DIGIT = '[^0-9]';
+
+/** Minúsculas e sem acento (mesma regra do `unaccentSql`). */
+function unaccent(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+const unaccentSql = (col: string) =>
+  Prisma.sql`lower(translate(coalesce(${Prisma.raw(col)}, ''), ${ACCENTED}, ${PLAIN}))`;
+const digitsSql = (col: string) =>
+  Prisma.sql`regexp_replace(coalesce(${Prisma.raw(col)}, ''), ${NON_DIGIT}, '', 'g')`;
+
+/**
+ * Condição de busca de clientes: nome sem acento com todas as palavras; e-mail; telefone
+ * (phone/phone2/phone3) só pelos dígitos; CPF pelos dígitos.
+ */
+export function clientSearchCondition(search: string): Prisma.Sql {
+  const words = unaccent(search).split(/\s+/).filter(Boolean);
+  const conds: Prisma.Sql[] = [
+    Prisma.join(
+      words.map((w) => Prisma.sql`${unaccentSql('full_name')} LIKE ${`%${likeEscape(w)}%`}`),
+      ' AND ',
+    ),
+    Prisma.sql`lower(coalesce(email, '')) LIKE ${`%${likeEscape(search.toLowerCase())}%`}`,
+    Prisma.sql`coalesce(phone, '') LIKE ${`%${likeEscape(search)}%`}`,
+  ];
+  const digits = search.replace(/\D/g, '');
+  if (digits.length >= 3) {
+    const like = `%${digits}%`;
+    for (const col of ['phone', 'phone2', 'phone3']) {
+      conds.push(Prisma.sql`${digitsSql(col)} LIKE ${like}`);
+    }
+    conds.push(Prisma.sql`coalesce(cpf, '') LIKE ${like}`);
+  }
+  return Prisma.join(conds, ' OR ');
+}
+
 @Injectable()
 export class ClientsService {
   constructor(private readonly tenant: TenantContextService) {}
@@ -53,27 +96,36 @@ export class ClientsService {
     const search = opts.search?.trim();
 
     return this.tenant.runWithTenant(orgId, async (tx) => {
-      const where: Prisma.ClientWhereInput = { deletedAt: null };
-
-      if (search) {
-        where.OR = [
-          { fullName: { contains: search, mode: 'insensitive' } },
-          { phone: { contains: search } },
-          { email: { contains: search, mode: 'insensitive' } },
-          { cpf: { contains: normalizeCpf(search) } },
-        ];
+      if (!search) {
+        const where: Prisma.ClientWhereInput = { deletedAt: null };
+        const [rows, totalCount] = await Promise.all([
+          tx.client.findMany({ where, orderBy: { fullName: 'asc' }, take: limit, skip: offset }),
+          tx.client.count({ where }),
+        ]);
+        return { rows, totalCount };
       }
 
-      const [rows, totalCount] = await Promise.all([
-        tx.client.findMany({
-          where,
-          orderBy: { fullName: 'asc' },
-          take: limit,
-          skip: offset,
-        }),
-        tx.client.count({ where }),
-      ]);
-
+      // Busca em SQL: nome sem acento (todas as palavras, qualquer ordem) e telefones
+      // ignorando a máscara — os telefones estão gravados em formatos variados.
+      const cond = clientSearchCondition(search);
+      const hits = await tx.$queryRaw<{ id: string; total: bigint }[]>(Prisma.sql`
+        SELECT id, count(*) OVER () AS total
+        FROM clients
+        WHERE organization_id = ${orgId}::uuid AND deleted_at IS NULL AND (${cond})
+        ORDER BY full_name ASC, id ASC
+        LIMIT ${limit} OFFSET ${offset}
+      `);
+      let totalCount = hits.length > 0 ? Number(hits[0].total) : 0;
+      if (hits.length === 0 && offset > 0) {
+        const [{ total }] = await tx.$queryRaw<{ total: bigint }[]>(Prisma.sql`
+          SELECT count(*) AS total FROM clients
+          WHERE organization_id = ${orgId}::uuid AND deleted_at IS NULL AND (${cond})
+        `);
+        totalCount = Number(total);
+      }
+      const found = await tx.client.findMany({ where: { id: { in: hits.map((h) => h.id) } } });
+      const byId = new Map(found.map((c) => [c.id, c]));
+      const rows = hits.map((h) => byId.get(h.id)).filter((c): c is NonNullable<typeof c> => !!c);
       return { rows, totalCount };
     });
   }

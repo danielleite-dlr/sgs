@@ -3,6 +3,7 @@ import { useQuery } from '@apollo/client';
 import { Link, useNavigate } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { matchesNameOrPhone } from '@/lib/search-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,7 +19,6 @@ import {
   ROLE_LABEL,
   formatEventDate,
 } from '../lib/bridal-labels';
-import { matchesNameOrPhone } from '../lib/list-search';
 
 export function BridalGroupsPage() {
   const navigate = useNavigate();

@@ -48,7 +48,7 @@ Plan: 14 of 16
 Plan: 14 of 16
 Plan: 14 of 16
 Status: Ready to execute
-Last activity: 2026-12-01 - Completed quick task 261201-bg1: Busca nos Grupos de noivas
+Last activity: 2026-12-01 - Completed quick task 261201-cp1: Busca em Clientes e Profissionais
 
 Progress: [██████████] 100% (Phase 1 of 5)
 
@@ -387,6 +387,7 @@ Recent decisions affecting current work:
 | 261201-wx1 | Extensão do WhatsApp Web do SGS no modelo do Atimos (token por pessoa, API /public/whatsapp-ext, painel lateral, página Comercial › Extensão WhatsApp) | 2026-12-01 | 89d3388 | [261201-wx1-extensao-whatsapp-do-sgs](./quick/261201-wx1-extensao-whatsapp-do-sgs/) |
 | 261201-cs1 | Busca na tela de Contratos por nome da noiva/telefone, filtrando enquanto digita | 2026-12-01 | ce39db5 | [261201-cs1-busca-na-tela-de-contratos](./quick/261201-cs1-busca-na-tela-de-contratos/) |
 | 261201-bg1 | Busca na tela de Grupos de noivas por nome/telefone (filtro compartilhado com Contratos) | 2026-12-01 | 66480a1 | [261201-bg1-busca-nos-grupos-de-noivas](./quick/261201-bg1-busca-nos-grupos-de-noivas/) |
+| 261201-cp1 | Busca em Clientes (servidor: sem acento, telefone sem máscara) e Profissionais (local) | 2026-12-01 | — | [261201-cp1-busca-clientes-e-profissionais](./quick/261201-cp1-busca-clientes-e-profissionais/) |
 
 ## Session Continuity
 

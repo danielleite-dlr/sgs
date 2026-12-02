@@ -9,12 +9,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import { toDisplayName } from '@/lib/format-name';
+import { matchesNameOrPhone } from '@/lib/search-text';
 import { useBridalPermission } from '../bridal-permissions';
 import { ContractsQuery, type ContractsResult } from '../api/contracts.api';
 import { CONTRACT_STATUS_LABEL, derivedBadges, formatDateOnly } from '../lib/contract-labels';
 import { ContractFormDialog } from '../components/ContractFormDialog';
 import { ContractSettingsTab } from '../components/ContractSettingsTab';
-import { matchesNameOrPhone } from '../lib/list-search';
 
 const brl = (v: string) => `R$ ${formatCurrencyDisplay(v)}`;
 
