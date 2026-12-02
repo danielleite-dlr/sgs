@@ -81,9 +81,45 @@ model Organization {
   contractAlertRuns           ContractAlertRun[]
   fixedExpenses               FixedExpense[]
   comandaDiscountEvents       ComandaDiscountEvent[]
+  groupId                     String                       @default(dbgenerated("'01940000-0013-7000-8000-000000000001'::uuid")) @map("group_id") @db.Uuid
+  group                       CompanyGroup                 @relation(fields: [groupId], references: [id])
+  moduleOverrides             OrganizationModuleOverride[]
 
   @@unique([documentNumber], name: "uq_organizations_document")
+  @@index([groupId], map: "ix_organizations_group")
   @@map("organizations")
+}
+
+model CompanyGroup {
+  id            String               @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  name          String               @db.VarChar(80)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  modules       CompanyGroupModule[]
+  organizations Organization[]
+
+  @@map("company_groups")
+}
+
+model CompanyGroupModule {
+  groupId  String       @map("group_id") @db.Uuid
+  moduleId String       @map("module_id") @db.VarChar(30)
+  group    CompanyGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, moduleId])
+  @@map("company_group_modules")
+}
+
+model OrganizationModuleOverride {
+  organizationId  String       @map("organization_id") @db.Uuid
+  moduleId        String       @map("module_id") @db.VarChar(30)
+  enabled         Boolean
+  updatedByUserId String?      @map("updated_by_user_id") @db.Uuid
+  updatedAt       DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
+  organization    Organization @relation(fields: [organizationId], references: [id])
+
+  @@id([organizationId, moduleId])
+  @@map("organization_module_overrides")
 }
 
 model User {
