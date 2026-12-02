@@ -501,12 +501,25 @@ Plans:
 - Respeitar dependências entre módulos; desligar não apaga dados.
 - Recursos de clínica (anamnese, pacote de sessões com saldo) ficam para a fase seguinte, já como módulos.
 
-**Requirements**: TBD
+**Requirements**: MOD-01, MOD-02, MOD-03, MOD-04, MOD-05, MOD-06, MOD-07, MOD-08, MOD-09, MOD-10, MOD-11, MOD-12, MOD-13, MOD-14
 **Depends on:** Phase 10 (permissões por usuário)
-**Plans:** 0 plans
+**Plans:** 14 plans
 
 Plans:
-- [ ] TBD (run /gsd:plan-phase 13 to break down)
+- [ ] 13-01-PLAN.md — Catálogo puro de 8 módulos (ids estáveis, itens, permissões, dependências) e resolução pura (efetivos, cascata)
+- [ ] 13-02-PLAN.md — Migração: grupos, módulos do grupo, exceção por empresa (RLS), group_id, matriz D-09, backfill D-10, funções admin
+- [ ] 13-03-PLAN.md — Corte em resolveAccess (itens + permissões, inclusive ADMIN), MODULE_DISABLED e carga dos módulos por requisição
+- [ ] 13-04-PLAN.md — Inventário de operações, guard por módulo (integração), myAccess.enabledModules, Perfis de acesso e useModuleEnabled
+- [ ] 13-05-PLAN.md — Agenda no servidor: visita sem comanda/sinal/desconto/pacote/noiva, "Concluir atendimento", Appointment mascarado, push
+- [ ] 13-06-PLAN.md — Ficha e histórico da cliente por módulo; comanda recusa entradas de módulos desligados
+- [ ] 13-07-PLAN.md — Links públicos, jobs, sino e ganho de negócio sem Contratos (D-22)
+- [ ] 13-08-PLAN.md — Admin API: grupos (master), exceção e troca de grupo (admin), grupo obrigatório, pré-visualização, auditoria
+- [ ] 13-09-PLAN.md — Agenda no frontend: detalhe e cadastro de agendamento por módulo, botão "Concluir atendimento"
+- [ ] 13-10-PLAN.md — Ficha da cliente, histórico, Início e comanda no frontend por módulo
+- [ ] 13-11-PLAN.md — Comercial sem Contratos/Pacotes no frontend e rotas de módulo sob AccessRoute
+- [ ] 13-12-PLAN.md — /admin com abas Clientes | Grupos, módulos da empresa com "exceção", grupo no Novo cliente, sem segment
+- [ ] 13-13-PLAN.md — E2E de módulos por grupo, gate completo, VALIDATION e STATE
+- [ ] 13-14-PLAN.md — Staging (backup, deploy, CI) e verificação humana com a usuária (matriz e decisões provisórias)
 
 ---
 

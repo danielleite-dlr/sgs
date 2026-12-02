@@ -143,6 +143,23 @@
 - [x] **DESC-05**: A comanda mostra Subtotal, Desconto e Total, com quem concedeu (membro logado), data/hora no fuso do salão e motivo obrigatório; a profissional (papel PROFESSIONAL) não recebe o bloco de desconto _(12.1 D-05)_
 - [ ] **DESC-06**: O total líquido é coerente em todo recálculo (cancelar agendamento, adicionar/remover item, cobertura de contrato, vincular teste, fechar) e nos leitores existentes (a receber, pagamento, fechamento, Faturado, previsão, ficha da cliente) _(12.1 Claude's Discretion)_
 
+### Módulos por grupo de empresa (Fase 13)
+
+- [ ] **MOD-01**: Catálogo de módulos em código puro (8 módulos com ids estáveis `comanda`, `financeiro`, `comissoes`, `produtos`, `pacotes`, `eventos`, `contratos`, `comercial`; itens do catálogo de acesso, placeholders, permissões e dependências) com spec de paridade contra `ACCESS_ITEMS`, placeholders, permissões e menu; Núcleo sempre ligado _(13 D-02, D-05, D-06)_
+- [ ] **MOD-02**: Modelo de dados `company_groups`, `company_group_modules`, `organization_module_overrides` (RLS forçada) e `organizations.group_id`; a migração cria Studio de noivas, Salão de beleza e Clínica de estética com a matriz aprovada e coloca todas as empresas existentes no Studio de noivas sem exceções _(13 D-01, D-08, D-09, D-10)_
+- [ ] **MOD-03**: Módulos efetivos da empresa (grupo + exceções + dependências) lidos do banco a cada requisição, memoizados por requisição, sem cache entre requisições e com falha fechada _(13 D-01, D-19)_
+- [ ] **MOD-04**: `resolveAccess` desliga os itens e retira as permissões dos módulos desligados, inclusive para o ADMIN; gates compostos e permissões de itens ganhos não vazam _(13 D-02, D-04)_
+- [ ] **MOD-05**: A API recusa operação de módulo desligado com `ACCESS_DENIED` (sem deslogar); spec de inventário garante que toda operação e permissão pertence ao Núcleo ou a um módulo _(13 D-02, D-19)_
+- [ ] **MOD-06**: Telas do Núcleo cortam partes de módulos desligados no servidor: agenda sem comanda, sinal e desconto, com "Concluir atendimento"; ficha da cliente e histórico sem contratos, comandas, crédito e grupos de noiva; Comercial sem Contratos ganha negócio só com cadastro da cliente; entradas novas da comanda de outros módulos recusadas _(13 D-20, D-21, D-22)_
+- [ ] **MOD-07**: Links públicos (contrato por link, formulário de lead, extensão WhatsApp) respondem como link inválido com o módulo desligado; religar restaura _(13 D-03, critério do Claude)_
+- [ ] **MOD-08**: Jobs, push e notificações de módulo desligado não disparam e não aparecem no sino _(13 critério do Claude)_
+- [ ] **MOD-09**: Admin API: grupos (criar, renomear, módulos, excluir sem empresas) só para o master; exceção por empresa e troca de grupo para qualquer admin da plataforma; grupo obrigatório ao criar cliente (substitui `segment`); pré-visualização com "afeta N empresas" e "o que fica oculto" _(13 D-11, D-13, D-14, D-15, D-17, D-18)_
+- [ ] **MOD-10**: `/admin` com abas Clientes | Grupos; edição da empresa com seletor de grupo, liga/desliga por módulo e etiqueta "exceção"; confirmações com empresas afetadas e o que fica oculto _(13 D-12, D-13, D-17, D-18)_
+- [ ] **MOD-11**: Frontend: `myAccess` expõe os módulos ligados e omite itens de módulo desligado; menu, rotas e telas do Núcleo somem sem aviso; Perfis de acesso esconde itens de módulo desligado; atualização em até ~1 minuto _(13 D-16, D-19, D-20, D-21, D-22)_
+- [ ] **MOD-12**: Dependências (Contratos depende de Eventos e noivas; Comissões depende de Comanda e caixa) aplicadas na leitura e na escrita: desligar o base desliga o dependente com aviso; dependente só liga com o base ligado _(13 D-07)_
+- [ ] **MOD-13**: Mudanças de grupo, de módulos do grupo e de exceção ficam no `audit_log` de cada empresa afetada (autor = usuário da plataforma) e em log estruturado _(13 critério do Claude)_
+- [ ] **MOD-14**: Testes: unit (catálogo, resolução, inventário), integração (guard, RLS, migração, núcleo, públicos, jobs, admin), frontend e E2E de ligar/desligar módulo ponta a ponta _(13 validação)_
+
 ### Qualidade / Observabilidade
 
 - [ ] **QA-01**: Cobertura de testes unitários ≥80% do código de domínio no backend (regras de negócio, entidades, value objects)
@@ -289,16 +306,30 @@
 | DESC-04 | Phase 12.1 | Complete |
 | DESC-05 | Phase 12.1 | Complete |
 | DESC-06 | Phase 12.1 | Pending |
+| MOD-01 | Phase 13 | Pending |
+| MOD-02 | Phase 13 | Pending |
+| MOD-03 | Phase 13 | Pending |
+| MOD-04 | Phase 13 | Pending |
+| MOD-05 | Phase 13 | Pending |
+| MOD-06 | Phase 13 | Pending |
+| MOD-07 | Phase 13 | Pending |
+| MOD-08 | Phase 13 | Pending |
+| MOD-09 | Phase 13 | Pending |
+| MOD-10 | Phase 13 | Pending |
+| MOD-11 | Phase 13 | Pending |
+| MOD-12 | Phase 13 | Pending |
+| MOD-13 | Phase 13 | Pending |
+| MOD-14 | Phase 13 | Pending |
 | QA-01 | Backlog | Deferred |
 | QA-02 | Backlog | Deferred |
 | QA-03 | Backlog | Deferred |
 | QA-04 | Backlog | Deferred |
 
 **Coverage:**
-- v1 requirements: 94 total
-- Mapped to phases: 94/94 ✓
+- v1 requirements: 108 total
+- Mapped to phases: 108/108 ✓
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-05-02*
-*Last updated: 2026-11-29 — DESC-01..DESC-06 (fase 12.1, Desconto no agendamento levado à comanda) acrescentados no plan-phase*
+*Last updated: 2026-12-02 — MOD-01..MOD-14 (fase 13, Módulos por grupo de empresa) acrescentados no plan-phase*
