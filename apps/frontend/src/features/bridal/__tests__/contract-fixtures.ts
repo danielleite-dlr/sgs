@@ -10,6 +10,8 @@ export function makeContract(over: Partial<ContractData> = {}): ContractData {
     eventDate: '2030-06-15',
     brideClientId: 'c1',
     brideName: 'Ana Souza',
+    bridePhone: '(21) 99876-5432',
+    contractorPhone: '(21) 99876-5432',
     eventKind: 'noiva',
     contractorClientId: 'c1',
     contractorName: 'Ana Souza',

@@ -48,7 +48,7 @@ Plan: 14 of 16
 Plan: 14 of 16
 Plan: 14 of 16
 Status: Ready to execute
-Last activity: 2026-12-01 - Completed quick task 261201-wx1: Extensão WhatsApp do SGS
+Last activity: 2026-12-01 - Completed quick task 261201-cs1: Busca na tela de Contratos
 
 Progress: [██████████] 100% (Phase 1 of 5)
 
@@ -385,6 +385,7 @@ Recent decisions affecting current work:
 | 261201-f0p | Histórico automático do negócio e cadência de follow-up (backend + front) | 2026-12-01 | 29a3be9 | [261201-f0p-historico-automatico-e-follow-up-no-back](./quick/261201-f0p-historico-automatico-e-follow-up-no-back/) |
 | 261201-gf4 | Menu Comercial no modelo do Atimos (Painel, Leads e ficha, Lembretes, Relatórios, Etapas) | 2026-12-01 | ddf40fc | [261201-gf4-menu-comercial-estilo-atimos](./quick/261201-gf4-menu-comercial-estilo-atimos/) |
 | 261201-wx1 | Extensão do WhatsApp Web do SGS no modelo do Atimos (token por pessoa, API /public/whatsapp-ext, painel lateral, página Comercial › Extensão WhatsApp) | 2026-12-01 | 89d3388 | [261201-wx1-extensao-whatsapp-do-sgs](./quick/261201-wx1-extensao-whatsapp-do-sgs/) |
+| 261201-cs1 | Busca na tela de Contratos por nome da noiva/telefone, filtrando enquanto digita | 2026-12-01 | — | [261201-cs1-busca-na-tela-de-contratos](./quick/261201-cs1-busca-na-tela-de-contratos/) |
 
 ## Session Continuity
 

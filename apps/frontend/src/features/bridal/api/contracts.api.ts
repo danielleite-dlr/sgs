@@ -11,9 +11,11 @@ export const CONTRACT_FIELDS = gql`
     eventDate
     brideClientId
     brideName
+    bridePhone
     eventKind
     contractorClientId
     contractorName
+    contractorPhone
     paymentMode
     discountDescription
     packageName
@@ -491,6 +493,8 @@ export interface ContractData {
   eventDate: string;
   brideClientId: string;
   brideName: string;
+  bridePhone: string | null;
+  contractorPhone: string | null;
   eventKind: string;
   contractorClientId: string;
   contractorName: string;

@@ -132,8 +132,11 @@ type Contract {
   eventKind: String!
   brideClientId: UUID!
   brideName: String!
+  "Telefone principal da noiva (para busca na lista)."
+  bridePhone: String
   contractorClientId: UUID!
   contractorName: String!
+  contractorPhone: String
   paymentMode: String!
   discountDescription: String
   installments: [ContractInstallment!]!

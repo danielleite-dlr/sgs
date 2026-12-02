@@ -12,7 +12,7 @@ import {
 } from './helpers/phase4-fixtures';
 import { deletePhase4Rows } from './helpers/phase4-cleanup';
 
-const CONTRACT_FIELDS = `id code status groupId brideName eventDate packageId itemsTotal discountAmount
+const CONTRACT_FIELDS = `id code status groupId brideName bridePhone contractorPhone eventDate packageId itemsTotal discountAmount
   totalAmount depositAmount balanceDueDaysBefore balanceDueDate paid balance depositPaid depositPending
   settled daysToBalanceDue balanceDueSoon balanceOverdue depositOverdue cancellationPolicy
   currentVersion acceptedVersion needsAcceptance currentText currentTextSha256
@@ -741,6 +741,8 @@ describe('Fase 4 - núcleo do contrato da noiva', () => {
       expect(c.totalAmount).toBe('500.00');
       expect(c.items).toHaveLength(2);
       expect(c.items.every((i: { personName: string }) => i.personName === nome)).toBe(true);
+      expect(String(c.bridePhone).replace(/\D/g, '')).toBe('11988887777');
+      expect(c.contractorPhone).toBe(c.bridePhone);
       const group = await adminPrisma.bridalGroup.findFirstOrThrow({
         where: { id: c.groupId },
         include: { members: { include: { services: true } } },

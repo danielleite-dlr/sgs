@@ -8,8 +8,8 @@ import { maskCpf } from './domain/contract-template';
 
 export const CONTRACT_INCLUDE = {
   group: { select: { name: true, eventDate: true, eventKind: true } },
-  bride: { select: { fullName: true } },
-  contractor: { select: { fullName: true } },
+  bride: { select: { fullName: true, phone: true } },
+  contractor: { select: { fullName: true, phone: true } },
   package: { select: { name: true } },
   installments: { orderBy: { seq: 'asc' } },
   items: {
@@ -77,6 +77,8 @@ function serialize(c: ContractRow, timezone: string, today: string, depositUnpai
     eventKind: c.group.eventKind,
     contractorClientId: c.contractorClientId ?? c.brideClientId,
     contractorName: c.contractor?.fullName ?? c.bride.fullName,
+    bridePhone: c.bride.phone ?? null,
+    contractorPhone: c.contractor ? (c.contractor.phone ?? null) : (c.bride.phone ?? null),
     paymentMode: c.paymentMode,
     discountDescription: c.discountDescription,
     packageName: c.package?.name ?? null,
