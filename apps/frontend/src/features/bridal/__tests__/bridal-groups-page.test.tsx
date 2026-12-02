@@ -15,9 +15,29 @@ const g1 = group({
   contractId: 'k1',
   contractCode: 'CT-001',
   contractStatus: 'active',
-  members: [member({ id: 'm1', role: 'bride', clientName: 'Ana Lima' }), member({ id: 'm2' })],
+  members: [
+    member({
+      id: 'm1',
+      role: 'bride',
+      clientName: 'Ana Lima',
+      clientPhone: '(21) 98888-1234',
+    }),
+    member({ id: 'm2' }),
+  ],
 });
-const g2 = group({ id: 'g2', name: 'Casamento Bia', eventDate: '2026-12-12' });
+const g2 = group({
+  id: 'g2',
+  name: 'Casamento Bia',
+  eventDate: '2026-12-12',
+  members: [
+    member({
+      id: 'm3',
+      role: 'bride',
+      clientName: 'Béatriz Souza',
+      clientPhone: null,
+    }),
+  ],
+});
 
 const listMock: MockedResponse = {
   request: { query: BridalGroupsQuery },
@@ -87,6 +107,22 @@ describe('BridalGroupsPage', () => {
     expect(screen.getByText('05/12/2026')).toBeInTheDocument();
   });
 
+  it('busca filtra por nome da noiva (sem acento) e por telefone com máscara', async () => {
+    renderPage();
+    await screen.findByText('Casamento Bia');
+    const input = screen.getByTestId('group-search');
+    fireEvent.change(input, { target: { value: 'beatriz' } });
+    expect(screen.getByText('Casamento Bia')).toBeInTheDocument();
+    expect(screen.queryByText('Casamento Ana')).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: '98888-1234' } });
+    expect(screen.getByText('Casamento Ana')).toBeInTheDocument();
+    expect(screen.queryByText('Casamento Bia')).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: 'Zuleica' } });
+    expect(screen.getByTestId('groups-empty')).toHaveTextContent(
+      'Nenhum grupo corresponde a "Zuleica".',
+    );
+  });
+
   it('ATTENDANT vê "Novo grupo"; PROFESSIONAL não', async () => {
     useAuthStore.setState({ roleName: 'ATTENDANT' });
     const { unmount } = renderPage();
@@ -101,8 +137,12 @@ describe('BridalGroupsPage', () => {
 
   it('cria grupo com noiva e 4 acompanhantes novas fora do contrato', async () => {
     useAuthStore.setState({ roleName: 'MANAGER' });
-    let sent: { input: { companions: { coveredByContract: boolean }[]; bride: { coveredByContract: boolean } } } | null =
-      null;
+    let sent: {
+      input: {
+        companions: { coveredByContract: boolean }[];
+        bride: { coveredByContract: boolean };
+      };
+    } | null = null;
     renderPage([
       {
         request: { query: CreateBridalGroupMutation },
@@ -111,15 +151,27 @@ describe('BridalGroupsPage', () => {
           return true;
         },
         result: {
-          data: { createBridalGroup: { __typename: 'BridalGroupPayload', group: g1, errors: [] } },
+          data: {
+            createBridalGroup: {
+              __typename: 'BridalGroupPayload',
+              group: g1,
+              errors: [],
+            },
+          },
         },
       },
     ]);
     await screen.findByText('Casamento Ana');
     fireEvent.click(screen.getByTestId('new-group'));
-    fireEvent.change(await screen.findByTestId('bg-name'), { target: { value: 'Casamento Carol' } });
-    fireEvent.change(screen.getByTestId('bg-date'), { target: { value: '2026-12-20' } });
-    fireEvent.change(screen.getByTestId('bride-name'), { target: { value: 'Carol Souza' } });
+    fireEvent.change(await screen.findByTestId('bg-name'), {
+      target: { value: 'Casamento Carol' },
+    });
+    fireEvent.change(screen.getByTestId('bg-date'), {
+      target: { value: '2026-12-20' },
+    });
+    fireEvent.change(screen.getByTestId('bride-name'), {
+      target: { value: 'Carol Souza' },
+    });
     for (let i = 0; i < 4; i += 1) {
       fireEvent.click(screen.getByTestId('bg-add-companion'));
       fireEvent.change(await screen.findByTestId(`companion-${i}-name`), {
@@ -140,8 +192,12 @@ describe('BridalGroupsPage', () => {
     renderPage();
     await screen.findByText('Casamento Ana');
     fireEvent.click(screen.getByTestId('new-group'));
-    fireEvent.change(await screen.findByTestId('bg-name'), { target: { value: 'Grupo' } });
-    fireEvent.change(screen.getByTestId('bg-date'), { target: { value: '2026-12-20' } });
+    fireEvent.change(await screen.findByTestId('bg-name'), {
+      target: { value: 'Grupo' },
+    });
+    fireEvent.change(screen.getByTestId('bg-date'), {
+      target: { value: '2026-12-20' },
+    });
     fireEvent.click(screen.getByTestId('bg-submit'));
     await waitFor(() =>
       expect(screen.getByTestId('bg-errors')).toHaveTextContent('Noiva: informe o nome.'),
@@ -159,7 +215,13 @@ describe('BridalGroupsPage', () => {
           return true;
         },
         result: {
-          data: { createBridalGroup: { __typename: 'BridalGroupPayload', group: g1, errors: [] } },
+          data: {
+            createBridalGroup: {
+              __typename: 'BridalGroupPayload',
+              group: g1,
+              errors: [],
+            },
+          },
         },
       },
     ]);
@@ -167,13 +229,21 @@ describe('BridalGroupsPage', () => {
     fireEvent.click(screen.getByTestId('new-group'));
     const select = await screen.findByLabelText('Pacote contratado');
     await screen.findByRole('option', { name: 'Pacote Ouro — R$ 2.500,00' });
-    expect(
-      Array.from((select as HTMLSelectElement).options).map((o) => o.textContent),
-    ).toEqual(['Sem pacote', 'Pacote Ouro — R$ 2.500,00', 'Pacote Prata — R$ 1.800,00']);
+    expect(Array.from((select as HTMLSelectElement).options).map((o) => o.textContent)).toEqual([
+      'Sem pacote',
+      'Pacote Ouro — R$ 2.500,00',
+      'Pacote Prata — R$ 1.800,00',
+    ]);
     fireEvent.change(select, { target: { value: 'p1' } });
-    fireEvent.change(screen.getByTestId('bg-name'), { target: { value: 'Casamento Carol' } });
-    fireEvent.change(screen.getByTestId('bg-date'), { target: { value: '2026-12-20' } });
-    fireEvent.change(screen.getByTestId('bride-name'), { target: { value: 'Carol Souza' } });
+    fireEvent.change(screen.getByTestId('bg-name'), {
+      target: { value: 'Casamento Carol' },
+    });
+    fireEvent.change(screen.getByTestId('bg-date'), {
+      target: { value: '2026-12-20' },
+    });
+    fireEvent.change(screen.getByTestId('bride-name'), {
+      target: { value: 'Carol Souza' },
+    });
     fireEvent.click(screen.getByTestId('bg-submit'));
     expect(await screen.findByTestId('detail-route')).toBeInTheDocument();
     expect(sent!.input.group).toEqual({

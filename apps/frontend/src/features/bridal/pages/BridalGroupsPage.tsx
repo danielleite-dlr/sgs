@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import {
   ROLE_LABEL,
   formatEventDate,
 } from '../lib/bridal-labels';
+import { matchesNameOrPhone } from '../lib/list-search';
 
 export function BridalGroupsPage() {
   const navigate = useNavigate();
@@ -27,13 +28,21 @@ export function BridalGroupsPage() {
   const [to, setTo] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [onlyPendingAssistant, setOnlyPendingAssistant] = useState(false);
+  const [search, setSearch] = useState('');
 
   const { data, loading, error } = useQuery<BridalGroupsResult>(BridalGroupsQuery, {
     variables: { status: status || null, from: from || null, to: to || null },
     fetchPolicy: 'cache-and-network',
   });
   const allGroups = data?.bridalGroups ?? [];
-  const groups = allGroups.filter((g) => !onlyPendingAssistant || g.assistantPending);
+  const byAssistant = allGroups.filter((g) => !onlyPendingAssistant || g.assistantPending);
+  const groups = byAssistant.filter((g) =>
+    matchesNameOrPhone(
+      [g.name, g.responsibleName, g.contractCode, ...g.members.map((m) => m.clientName)],
+      g.members.map((m) => m.clientPhone),
+      search,
+    ),
+  );
 
   return (
     <div>
@@ -48,6 +57,22 @@ export function BridalGroupsPage() {
           ) : undefined
         }
       />
+
+      <div className="relative mb-md max-w-md">
+        <Search
+          aria-hidden
+          className="absolute left-sm top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+        />
+        <input
+          type="search"
+          aria-label="Buscar grupos"
+          placeholder="Buscar por nome da noiva ou telefone..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          data-testid="group-search"
+          className="min-h-[40px] w-full rounded-md border border-neutral-200 pl-xl pr-sm text-sm"
+        />
+      </div>
 
       <div className="mb-md flex flex-wrap items-end gap-md">
         <div>
@@ -114,9 +139,11 @@ export function BridalGroupsPage() {
       {loading && !data && <Skeleton className="h-40 w-full" />}
       {data && groups.length === 0 && (
         <p className="text-sm text-neutral-600" data-testid="groups-empty">
-          {onlyPendingAssistant && allGroups.length > 0
-            ? 'Nenhuma noiva sem assistente.'
-            : 'Nenhum grupo de noivas ainda.'}
+          {search.trim() && byAssistant.length > 0
+            ? `Nenhum grupo corresponde a "${search.trim()}".`
+            : onlyPendingAssistant && allGroups.length > 0
+              ? 'Nenhuma noiva sem assistente.'
+              : 'Nenhum grupo de noivas ainda.'}
         </p>
       )}
 
