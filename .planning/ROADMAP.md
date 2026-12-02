@@ -489,6 +489,25 @@ Plans:
 - [x] 12-03-PLAN.md — pacote na linha de serviço no modal: Serviço | Pacote, sequência, um por agendamento, Remover pacote (D-01..D-07, D-10)
 - [x] 12-04-PLAN.md — calendário no modal, prefill em sequência (D-11), gate + E2E + prints temporários
 
+### Phase 13: Módulos por grupo de empresa
+
+**Goal:** O admin da plataforma cadastra grupos de empresa (Studio de noivas, Clínica de estética, Salão, Autônoma...) e define quais módulos cada grupo tem ligados. A empresa herda os módulos do seu grupo, e o admin pode abrir exceção para uma empresa (ligar ou desligar um módulo só para ela). Módulo desligado esconde o menu e bloqueia a API para todos da empresa, inclusive a administradora do salão.
+
+**Decisões já tomadas (2026-12-02):**
+- Modelo: grupo com módulos padrão + exceção por empresa.
+- Módulo = conjunto de itens do catálogo de acesso (`apps/backend/src/authz/access/access-catalog.ts`); o corte entra em `resolveAccess`, assim menu e `PermissionGuard` seguem juntos.
+- Núcleo sempre ligado: Início, Agenda, Clientes, Profissionais, Serviços, Categorias.
+- Módulos iniciais: Comanda e caixa, Financeiro, Comissões, Produtos e estoque, Pacotes, Eventos e noivas, Contratos (depende de Eventos), Comercial.
+- Respeitar dependências entre módulos; desligar não apaga dados.
+- Recursos de clínica (anamnese, pacote de sessões com saldo) ficam para a fase seguinte, já como módulos.
+
+**Requirements**: TBD
+**Depends on:** Phase 10 (permissões por usuário)
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd:plan-phase 13 to break down)
+
 ---
 
 ## Backlog
