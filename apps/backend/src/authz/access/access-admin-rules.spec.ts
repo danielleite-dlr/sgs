@@ -1,3 +1,4 @@
+import { ALL_MODULES } from '../modules/module-catalog';
 import { ACCESS_ITEMS } from './access-catalog';
 import { itemAdjustability, targetLock } from './access-admin-rules';
 import { resolveAccess } from './access-resolve';
@@ -69,12 +70,14 @@ describe('itemAdjustability', () => {
     roleName: 'ADMIN',
     rolePermissions: [],
     overrides: [],
+    enabledModules: ALL_MODULES,
   });
   const manager = (overrides: { itemId: string; enabled: boolean }[]) =>
     resolveAccess({
       roleName: 'MANAGER',
       rolePermissions: ACCESS_ITEMS.flatMap((i) => [...i.requires]),
       overrides,
+      enabledModules: ALL_MODULES,
     });
 
   it('Perfis de acesso não liga para Atendente', () => {

@@ -1,4 +1,8 @@
-import { AccessService, membersWithItemTx } from './access.service';
+import {
+  AccessService,
+  loadAccessManyTx,
+  membersWithItemTx,
+} from './access.service';
 
 const ORG = '11111111-1111-4111-8111-111111111111';
 
@@ -18,6 +22,11 @@ function row(
   };
 }
 
+const MODULE_ROWS = [
+  'comanda','financeiro','comissoes','produtos','pacotes','eventos','contratos','comercial',
+].map((module_id) => ({ module_id, source: 'group', enabled: true }));
+const q = () => jest.fn().mockResolvedValue(MODULE_ROWS);
+
 function fakeTenant(tx: unknown) {
   const runWithTenant = jest.fn(
     async (_org: string, fn: (t: unknown) => Promise<unknown>) => fn(tx),
@@ -28,6 +37,7 @@ function fakeTenant(tx: unknown) {
 describe('AccessService', () => {
   it('memoiza por requisição: 3 chamadas, 1 leitura', async () => {
     const tx = {
+      $queryRaw: q(),
       member: {
         findFirst: jest
           .fn()
@@ -51,7 +61,10 @@ describe('AccessService', () => {
   });
 
   it('devolve null para membro inexistente, inativo ou excluído', async () => {
-    const tx = { member: { findFirst: jest.fn().mockResolvedValue(null) } };
+    const tx = {
+      $queryRaw: q(),
+      member: { findFirst: jest.fn().mockResolvedValue(null) },
+    };
     const svc = new AccessService(fakeTenant(tx) as never);
     expect(await svc.load(ORG, 'm1')).toBeNull();
     const where = tx.member.findFirst.mock.calls[0][0].where;
@@ -60,6 +73,7 @@ describe('AccessService', () => {
 
   it('membersWithItem devolve só quem tem o item ligado', async () => {
     const tx = {
+      $queryRaw: q(),
       member: {
         findMany: jest.fn().mockResolvedValue([
           row('a', 'ATTENDANT', ['commercial.read']),
@@ -78,5 +92,21 @@ describe('AccessService', () => {
     );
     expect([...got].sort()).toEqual(['a', 'c']);
     expect((await membersWithItemTx(tx as never, [], 'agenda')).size).toBe(0);
+  });
+
+  it('loadAccessManyTx carrega os módulos uma vez para 3 membros', async () => {
+    const tx = {
+      $queryRaw: q(),
+      member: {
+        findMany: jest.fn().mockResolvedValue([
+          row('a', 'MANAGER', []),
+          row('b', 'MANAGER', []),
+          row('c', 'MANAGER', []),
+        ]),
+      },
+    };
+    const got = await loadAccessManyTx(tx as never, ['a', 'b', 'c']);
+    expect(got.size).toBe(3);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
   });
 });

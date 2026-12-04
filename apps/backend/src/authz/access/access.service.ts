@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { TenantContextService } from '../../database/tenant-context.service';
 import type { TenantPrismaClient } from '../../database/types';
 import type { TenantContext } from '../decorators/current-tenant.decorator';
+import { loadEnabledModulesTx } from '../modules/module-load';
+import type { ModuleId } from '../modules/module-catalog';
 import { resolveAccess, type ResolvedAccess } from './access-resolve';
 
 export interface LoadedAccess extends ResolvedAccess {
@@ -29,11 +31,15 @@ interface MemberRow {
   accessOverrides: { itemId: string; enabled: boolean }[];
 }
 
-function toResolved(row: MemberRow): ResolvedAccess {
+function toResolved(
+  row: MemberRow,
+  enabledModules: ReadonlySet<ModuleId>,
+): ResolvedAccess {
   return resolveAccess({
     roleName: row.role.name,
     rolePermissions: row.role.permissions.map((p) => p.permission),
     overrides: row.accessOverrides,
+    enabledModules,
   });
 }
 
@@ -52,7 +58,9 @@ export async function loadAccessManyTx(
     },
     select: ACCESS_SELECT,
   })) as MemberRow[];
-  for (const row of rows) out.set(row.id, toResolved(row));
+  // Uma leitura extra por chamada, sem cache entre requisições: D-19 pede efeito na próxima ação.
+  const modules = await loadEnabledModulesTx(tx);
+  for (const row of rows) out.set(row.id, toResolved(row, modules));
   return out;
 }
 
@@ -97,7 +105,9 @@ export class AccessService {
       select: ACCESS_SELECT,
     })) as MemberRow | null;
     if (!row) return null;
-    return { ...toResolved(row), memberId, organizationId: orgId };
+    // Uma leitura extra por requisição (memoizada em gqlCtx.accessPromise). Sem cache entre requisições: D-19 pede efeito na próxima ação.
+    const modules = await loadEnabledModulesTx(tx);
+    return { ...toResolved(row, modules), memberId, organizationId: orgId };
   }
 
   /** Memoiza por requisição HTTP em gqlCtx.accessPromise. Exige gqlCtx.tenant. */

@@ -1,3 +1,4 @@
+import { ALL_MODULES } from '../authz/modules/module-catalog';
 import { resolveAccess } from '../authz/access/access-resolve';
 import {
   WIN_DEAL_ROLES,
@@ -82,6 +83,7 @@ describe('scopeAll (fase 10)', () => {
       roleName,
       rolePermissions: perms,
       overrides: granted.map((itemId) => ({ itemId, enabled: true })),
+      enabledModules: ALL_MODULES,
     });
 
   it('PROFESSIONAL/ATTENDANT com scopeAll veem como o Gerente', () => {

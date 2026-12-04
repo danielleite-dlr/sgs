@@ -1,3 +1,5 @@
+import { loadEnabledModulesTx } from '../modules/module-load';
+import type { ModuleId } from '../modules/module-catalog';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { TenantContextService } from '../../database/tenant-context.service';
 import type { TenantPrismaClient } from '../../database/types';
@@ -97,11 +99,15 @@ async function loadTarget(
   })) as TargetRow | null;
 }
 
-function resolveTarget(t: TargetRow): ResolvedAccess {
+function resolveTarget(
+  t: TargetRow,
+  enabledModules: ReadonlySet<ModuleId>,
+): ResolvedAccess {
   return resolveAccess({
     roleName: t.role.name,
     rolePermissions: t.role.permissions.map((p) => p.permission),
     overrides: t.accessOverrides,
+    enabledModules,
   });
 }
 
@@ -160,7 +166,8 @@ export class AccessAdminService {
     return this.tenant.runWithTenant(orgId, async (tx) => {
       const target = await loadTarget(tx, orgId, memberId);
       if (!target) throw new NotFoundException('Pessoa não encontrada.');
-      return buildView(actor, target, resolveTarget(target));
+      const modules = await loadEnabledModulesTx(tx);
+      return buildView(actor, target, resolveTarget(target, modules));
     });
   }
 
@@ -196,7 +203,8 @@ export class AccessAdminService {
       });
       if (lock) return err(lock.code, lock.message, 'memberId');
 
-      const resolved = resolveTarget(target);
+      const modules = await loadEnabledModulesTx(tx);
+      const resolved = resolveTarget(target, modules);
       const rolePerms = new Set(target.role.permissions.map((p) => p.permission));
       const locked = (LOCKED_ROLES as readonly string[]).includes(
         target.role.name,
@@ -274,7 +282,7 @@ export class AccessAdminService {
 
       const fresh = await loadTarget(tx, orgId, target.id);
       return {
-        access: buildView(actor, fresh!, resolveTarget(fresh!)),
+        access: buildView(actor, fresh!, resolveTarget(fresh!, modules)),
         errors: [],
       };
     });
@@ -320,9 +328,10 @@ export class AccessAdminService {
         });
       }
 
+      const modules = await loadEnabledModulesTx(tx);
       const fresh = await loadTarget(tx, orgId, target.id);
       return {
-        access: buildView(actor, fresh!, resolveTarget(fresh!)),
+        access: buildView(actor, fresh!, resolveTarget(fresh!, modules)),
         errors: [],
       };
     });

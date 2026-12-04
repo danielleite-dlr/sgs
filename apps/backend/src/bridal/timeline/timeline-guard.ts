@@ -1,6 +1,7 @@
 import { recordAudit } from '../../common/audit-log';
 import { BLOCKING_STATUSES } from '../../appointments/appointment-status';
 import { SchedulingError } from '../../appointments/scheduling-guard';
+import { loadEnabledModulesTx } from '../../authz/modules/module-load';
 import { resolveAccess } from '../../authz/access/access-resolve';
 import { PERMISSIONS } from '../../authz/permissions.catalog';
 import type { TenantPrismaClient } from '../../database/types';
@@ -195,11 +196,13 @@ export async function assertTimelineRulesTx(
         accessOverrides: { select: { itemId: true, enabled: true } },
       },
     });
+    const enabledModules = await loadEnabledModulesTx(tx);
     const effective = actor?.role
       ? resolveAccess({
           roleName: actor.role.name,
           rolePermissions: actor.role.permissions.map((p) => p.permission),
           overrides: actor.accessOverrides,
+          enabledModules,
         }).permissions
       : new Set<string>();
     if (!canOverrideTimeline(effective)) {
