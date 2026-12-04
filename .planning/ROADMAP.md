@@ -503,12 +503,12 @@ Plans:
 
 **Requirements**: MOD-01, MOD-02, MOD-03, MOD-04, MOD-05, MOD-06, MOD-07, MOD-08, MOD-09, MOD-10, MOD-11, MOD-12, MOD-13, MOD-14
 **Depends on:** Phase 10 (permissões por usuário)
-**Plans:** 14 plans
+**Plans:** 3/14 plans executed
 
 Plans:
-- [ ] 13-01-PLAN.md — Catálogo puro de 8 módulos (ids estáveis, itens, permissões, dependências) e resolução pura (efetivos, cascata)
-- [ ] 13-02-PLAN.md — Migração: grupos, módulos do grupo, exceção por empresa (RLS), group_id, matriz D-09, backfill D-10, funções admin
-- [ ] 13-03-PLAN.md — Corte em resolveAccess (itens + permissões, inclusive ADMIN), MODULE_DISABLED e carga dos módulos por requisição
+- [x] 13-01-PLAN.md — Catálogo puro de 8 módulos (ids estáveis, itens, permissões, dependências) e resolução pura (efetivos, cascata)
+- [x] 13-02-PLAN.md — Migração: grupos, módulos do grupo, exceção por empresa (RLS), group_id, matriz D-09, backfill D-10, funções admin
+- [x] 13-03-PLAN.md — Corte em resolveAccess (itens + permissões, inclusive ADMIN), MODULE_DISABLED e carga dos módulos por requisição
 - [ ] 13-04-PLAN.md — Inventário de operações, guard por módulo (integração), myAccess.enabledModules, Perfis de acesso e useModuleEnabled
 - [ ] 13-05-PLAN.md — Agenda no servidor: visita sem comanda/sinal/desconto/pacote/noiva, "Concluir atendimento", Appointment mascarado, push
 - [ ] 13-06-PLAN.md — Ficha e histórico da cliente por módulo; comanda recusa entradas de módulos desligados

@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 13 context gathered
-last_updated: "2026-12-02T04:25:53.796Z"
-last_activity: 2026-12-02 -- Phase 13 execution started
+stopped_at: Completed 13-03-PLAN.md
+last_updated: "2026-12-04T01:33:24.531Z"
+last_activity: 2026-12-04
 progress:
   total_phases: 18
   completed_phases: 14
   total_plans: 220
-  completed_plans: 204
+  completed_plans: 207
   percent: 100
 ---
 
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 ## Current Position
 
 Phase: 13 (modulos-por-grupo-de-empresa) — EXECUTING
-Plan: 1 of 14
+Plan: 2 of 14
 Plan: 14 of 16
 Plan: 14 of 16
 Plan: 14 of 16
@@ -47,8 +47,8 @@ Plan: 14 of 16
 Plan: 14 of 16
 Plan: 14 of 16
 Plan: 14 of 16
-Status: Executing Phase 13
-Last activity: 2026-12-02 -- Phase 13 execution started
+Status: Ready to execute
+Last activity: 2026-12-04
 
 Progress: [██████████] 100% (Phase 1 of 5)
 
@@ -169,6 +169,7 @@ Progress: [██████████] 100% (Phase 1 of 5)
 | Phase 12.1 P05 | 12min | 2 tasks | 10 files |
 | Phase 12.1 P06 | 18min | 2 tasks | 8 files |
 | Phase 12.1 P07 | 52min | 2 tasks | 3 files |
+| Phase 13 P03 | retomada | 2 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -293,6 +294,7 @@ Recent decisions affecting current work:
 - [Phase 12.1]: 12.1-06: desconto e histórico visíveis sem permissão e com comanda fechada; só os botões Alterar/Remover/Dar desconto dependem de aberta + comanda.write + conceder-desconto
 - [Phase 12.1]: 12.1-06: 'Dar desconto' só com serviço de agendamento/pacote fora de contrato; ator ausente vira 'Pessoa removida'
 - [Phase 12.1]: 12.1-07: E2E de contrato (noivas-contrato, pacote-teste-incluso) estoura 30 s só por carga externa da VPS; passa com timeout maior; registrado em deferred-items
+- [Phase 13]: Módulos efetivos lidos por requisição na mesma transação, sem cache; erro de leitura propaga (fail-closed)
 
 ### Pending Todos
 
@@ -392,9 +394,9 @@ Recent decisions affecting current work:
 
 ## Session Continuity
 
-Last session: 2026-12-02T03:44:41.556Z
-Stopped at: Phase 13 context gathered
-Resume file: .planning/phases/13-modulos-por-grupo-de-empresa/13-CONTEXT.md
+Last session: 2026-12-04T01:33:24.521Z
+Stopped at: Completed 13-03-PLAN.md
+Resume file: None
 | 2026-11-12 | fast | Montar manualmente (noivas) sem duplicar serviços do teste | ✅ |
 | 2026-11-13 | fast | Comanda: crédito do cliente em destaque no pagamento e no card da cliente | ✅ |
 | 2026-11-19 | fast | Comercial como último grupo do menu | ✅ |

@@ -147,8 +147,8 @@
 
 - [ ] **MOD-01**: Catálogo de módulos em código puro (8 módulos com ids estáveis `comanda`, `financeiro`, `comissoes`, `produtos`, `pacotes`, `eventos`, `contratos`, `comercial`; itens do catálogo de acesso, placeholders, permissões e dependências) com spec de paridade contra `ACCESS_ITEMS`, placeholders, permissões e menu; Núcleo sempre ligado _(13 D-02, D-05, D-06)_
 - [ ] **MOD-02**: Modelo de dados `company_groups`, `company_group_modules`, `organization_module_overrides` (RLS forçada) e `organizations.group_id`; a migração cria Studio de noivas, Salão de beleza e Clínica de estética com a matriz aprovada e coloca todas as empresas existentes no Studio de noivas sem exceções _(13 D-01, D-08, D-09, D-10)_
-- [ ] **MOD-03**: Módulos efetivos da empresa (grupo + exceções + dependências) lidos do banco a cada requisição, memoizados por requisição, sem cache entre requisições e com falha fechada _(13 D-01, D-19)_
-- [ ] **MOD-04**: `resolveAccess` desliga os itens e retira as permissões dos módulos desligados, inclusive para o ADMIN; gates compostos e permissões de itens ganhos não vazam _(13 D-02, D-04)_
+- [x] **MOD-03**: Módulos efetivos da empresa (grupo + exceções + dependências) lidos do banco a cada requisição, memoizados por requisição, sem cache entre requisições e com falha fechada _(13 D-01, D-19)_
+- [x] **MOD-04**: `resolveAccess` desliga os itens e retira as permissões dos módulos desligados, inclusive para o ADMIN; gates compostos e permissões de itens ganhos não vazam _(13 D-02, D-04)_
 - [ ] **MOD-05**: A API recusa operação de módulo desligado com `ACCESS_DENIED` (sem deslogar); spec de inventário garante que toda operação e permissão pertence ao Núcleo ou a um módulo _(13 D-02, D-19)_
 - [ ] **MOD-06**: Telas do Núcleo cortam partes de módulos desligados no servidor: agenda sem comanda, sinal e desconto, com "Concluir atendimento"; ficha da cliente e histórico sem contratos, comandas, crédito e grupos de noiva; Comercial sem Contratos ganha negócio só com cadastro da cliente; entradas novas da comanda de outros módulos recusadas _(13 D-20, D-21, D-22)_
 - [ ] **MOD-07**: Links públicos (contrato por link, formulário de lead, extensão WhatsApp) respondem como link inválido com o módulo desligado; religar restaura _(13 D-03, critério do Claude)_
@@ -308,8 +308,8 @@
 | DESC-06 | Phase 12.1 | Pending |
 | MOD-01 | Phase 13 | Pending |
 | MOD-02 | Phase 13 | Pending |
-| MOD-03 | Phase 13 | Pending |
-| MOD-04 | Phase 13 | Pending |
+| MOD-03 | Phase 13 | Complete |
+| MOD-04 | Phase 13 | Complete |
 | MOD-05 | Phase 13 | Pending |
 | MOD-06 | Phase 13 | Pending |
 | MOD-07 | Phase 13 | Pending |
