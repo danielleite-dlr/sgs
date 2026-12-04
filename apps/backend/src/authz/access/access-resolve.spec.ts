@@ -1,3 +1,4 @@
+import { ALL_MODULES } from '../modules/module-catalog';
 import { ROLE_PERMISSIONS } from '../permissions.catalog';
 import { ACCESS_ITEMS } from './access-catalog';
 import {
@@ -77,6 +78,7 @@ function access(role: Role, overrides: Override[] = []) {
     roleName: role,
     rolePermissions: ROLE_PERMISSIONS[role],
     overrides,
+    enabledModules: ALL_MODULES,
   });
 }
 
@@ -277,5 +279,75 @@ describe('10 — resolveAccess', () => {
     expect(out).toContain('clientes-todos');
     expect(out).toContain('agenda');
     expect(out).not.toContain('NAO_EXISTE');
+  });
+});
+
+describe('13 — módulos', () => {
+  const without = (...off: string[]) =>
+    new Set([...ALL_MODULES].filter((m) => !off.includes(m)));
+  const acc = (
+    role: Role,
+    mods: ReadonlySet<(typeof ALL_MODULES extends Set<infer T> ? T : never)>,
+    overrides: Override[] = [],
+  ) =>
+    resolveAccess({
+      roleName: role,
+      rolePermissions: ROLE_PERMISSIONS[role],
+      overrides,
+      enabledModules: mods,
+    });
+
+  it('ADMIN com comercial desligado perde itens e permissões', () => {
+    const a = acc('ADMIN', without('comercial') as never);
+    for (const id of ALL_IDS.filter((i) => i.startsWith('comercial-'))) {
+      expect(a.items.get(id)).toMatchObject({
+        enabled: false,
+        moduleDisabled: true,
+        defaultEnabled: false,
+      });
+      expect(a.items.get(id)!.permissions.size).toBe(0);
+    }
+    expect(a.rolePermissions.has('commercial.read')).toBe(false);
+    expect(a.permissions.has('commercial.read')).toBe(false);
+  });
+
+  it('MANAGER sem produtos: product.read recusado, service.read ok', () => {
+    const a = acc('MANAGER', without('produtos') as never);
+    const r = checkAccess(a, ['CATALOGO_REF'], ['product.read']);
+    expect(r.ok).toBe(false);
+    expect(checkAccess(a, ['CATALOGO_REF'], ['service.read']).ok).toBe(true);
+  });
+
+  it('ATTENDANT com noivas ganho e contratos desligado', () => {
+    const a = acc('ATTENDANT', without('contratos') as never, [
+      { itemId: 'noivas', enabled: true },
+    ]);
+    expect(a.permissions.has('contract.read')).toBe(false);
+    expect(a.items.get('noivas')!.permissions.has('contract.read')).toBe(false);
+    expect(a.permissions.has('bridal.read')).toBe(true);
+  });
+
+  it('MODULE_DISABLED sem gates e com gates; ITEM_DISABLED por override', () => {
+    const a = acc('MANAGER', without('comissoes', 'comanda') as never);
+    expect(checkAccess(a, [], ['commission.read'])).toMatchObject({
+      ok: false,
+      reason: 'MODULE_DISABLED',
+    });
+    expect(checkAccess(a, ['fin-comandas'], ['comanda.read'])).toMatchObject({
+      reason: 'MODULE_DISABLED',
+    });
+    const b = acc('ATTENDANT', ALL_MODULES as never, [
+      { itemId: 'fin-comandas', enabled: false },
+    ]);
+    expect(checkAccess(b, ['fin-comandas'], ['comanda.read'])).toMatchObject({
+      reason: 'ITEM_DISABLED',
+    });
+  });
+
+  it('custo continua visível para ADMIN e enabledModules é repassado', () => {
+    const mods = without('financeiro', 'pacotes');
+    const a = acc('ADMIN', mods as never);
+    expect(hasCostVisibility(a)).toBe(true);
+    expect(a.enabledModules).toBe(mods);
   });
 });

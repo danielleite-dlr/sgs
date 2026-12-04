@@ -122,6 +122,13 @@ export class PermissionGuard implements CanActivate {
     if (required.length > 0 || gates.length > 0) {
       const r = checkAccess(access, gates, required);
       if (!r.ok) {
+        if (r.reason === 'MODULE_DISABLED') {
+          throw new AccessDeniedError('FORBIDDEN: módulo desligado para a empresa', {
+            reason: r.reason,
+            items: expandGates(gates),
+            missing: r.missing,
+          });
+        }
         if (r.reason === 'ITEM_DISABLED') {
           throw new AccessDeniedError(
             'FORBIDDEN: área desativada para este usuário',

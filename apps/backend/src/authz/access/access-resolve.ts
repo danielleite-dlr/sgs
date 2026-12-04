@@ -8,6 +8,8 @@ import {
   type AccessGateName,
   type AccessItemDef,
 } from './access-catalog';
+import { moduleOfPermission, type ModuleId } from '../modules/module-catalog';
+import { blockedByModules } from '../modules/module-resolve';
 
 export type AccessSource = 'DEFAULT' | 'GRANTED' | 'DENIED';
 
@@ -17,6 +19,8 @@ export interface ResolvedItem {
   defaultEnabled: boolean;
   source: AccessSource;
   permissions: ReadonlySet<string>;
+  /** Fase 13: item cortado porque o módulo da empresa está desligado (vale para ADMIN). */
+  moduleDisabled: boolean;
 }
 
 export interface ResolvedAccess {
@@ -25,6 +29,8 @@ export interface ResolvedAccess {
   items: ReadonlyMap<string, ResolvedItem>;
   /** rolePermissions ∪ managerPermissions dos itens GANHOS (gates de UI e máscaras). */
   permissions: ReadonlySet<string>;
+  /** Módulos efetivos da empresa usados no cálculo. */
+  enabledModules: ReadonlySet<ModuleId>;
 }
 
 /** Papéis que não recebem item com `grantable: false`. */
@@ -41,6 +47,7 @@ export function resolveAccess(input: {
   roleName: string;
   rolePermissions: Iterable<string>;
   overrides: ReadonlyArray<{ itemId: string; enabled: boolean }>;
+  enabledModules: ReadonlySet<ModuleId>;
 }): ResolvedAccess {
   const rolePermissions = new Set<string>(input.rolePermissions);
   const isAdmin = input.roleName === 'ADMIN';
@@ -60,6 +67,7 @@ export function resolveAccess(input: {
         defaultEnabled: true,
         source: 'DEFAULT',
         permissions: rolePermissions,
+        moduleDisabled: false,
       });
       continue;
     }
@@ -76,6 +84,7 @@ export function resolveAccess(input: {
         defaultEnabled,
         source: 'DEFAULT',
         permissions: defaultEnabled ? rolePermissions : new Set<string>(),
+        moduleDisabled: false,
       });
     } else if (override) {
       const granted = new Set<string>([
@@ -89,6 +98,7 @@ export function resolveAccess(input: {
         defaultEnabled,
         source: 'GRANTED',
         permissions: granted,
+        moduleDisabled: false,
       });
     } else {
       items.set(def.id, {
@@ -97,11 +107,36 @@ export function resolveAccess(input: {
         defaultEnabled,
         source: 'DENIED',
         permissions: new Set<string>(),
+        moduleDisabled: false,
       });
     }
   }
 
-  return { roleName: input.roleName, rolePermissions, items, permissions };
+  // Fase 13: poda por módulo depois do loop, também para o ADMIN (D-04).
+  const blocked = blockedByModules(input.enabledModules);
+  const strip = (s: Iterable<string>): Set<string> =>
+    new Set([...s].filter((p) => !blocked.permissions.has(p)));
+  for (const [id, it] of items) {
+    items.set(
+      id,
+      blocked.items.has(id)
+        ? {
+            ...it,
+            enabled: false,
+            defaultEnabled: false,
+            permissions: new Set<string>(),
+            moduleDisabled: true,
+          }
+        : { ...it, permissions: strip(it.permissions) },
+    );
+  }
+  return {
+    roleName: input.roleName,
+    rolePermissions: strip(rolePermissions),
+    items,
+    permissions: strip(permissions),
+    enabledModules: input.enabledModules,
+  };
 }
 
 /** Une, sem repetição, ids de itens e nomes de porteiros; nomes desconhecidos somem. */
@@ -122,9 +157,23 @@ export type AccessCheck =
   | { ok: true }
   | {
       ok: false;
-      reason: 'ITEM_DISABLED' | 'MISSING_PERMISSIONS';
+      reason: 'ITEM_DISABLED' | 'MISSING_PERMISSIONS' | 'MODULE_DISABLED';
       missing: string[];
     };
+
+/** Toda permissão faltante pertence a módulo desligado. */
+function allFromDisabledModules(
+  access: ResolvedAccess,
+  missing: readonly string[],
+): boolean {
+  return (
+    missing.length > 0 &&
+    missing.every((p) => {
+      const m = moduleOfPermission(p);
+      return m !== null && !access.enabledModules.has(m);
+    })
+  );
+}
 
 export function checkAccess(
   access: ResolvedAccess,
@@ -133,17 +182,29 @@ export function checkAccess(
 ): AccessCheck {
   if (gates.length === 0) {
     const missing = required.filter((p) => !access.rolePermissions.has(p));
-    return missing.length === 0
-      ? { ok: true }
-      : { ok: false, reason: 'MISSING_PERMISSIONS', missing };
+    if (missing.length === 0) return { ok: true };
+    return {
+      ok: false,
+      reason: allFromDisabledModules(access, missing)
+        ? 'MODULE_DISABLED'
+        : 'MISSING_PERMISSIONS',
+      missing,
+    };
   }
 
-  const enabled = expandGates(gates)
+  const existing = expandGates(gates)
     .map((id) => access.items.get(id))
-    .filter((i): i is ResolvedItem => !!i && i.enabled);
+    .filter((i): i is ResolvedItem => !!i);
+  const enabled = existing.filter((i) => i.enabled);
 
   if (enabled.length === 0) {
-    return { ok: false, reason: 'ITEM_DISABLED', missing: [...required] };
+    const byModule =
+      existing.length > 0 && existing.every((i) => i.moduleDisabled);
+    return {
+      ok: false,
+      reason: byModule ? 'MODULE_DISABLED' : 'ITEM_DISABLED',
+      missing: [...required],
+    };
   }
 
   let firstMissing: string[] | null = null;
@@ -152,10 +213,13 @@ export function checkAccess(
     if (missing.length === 0) return { ok: true };
     firstMissing ??= missing;
   }
+  const fm = firstMissing ?? [];
   return {
     ok: false,
-    reason: 'MISSING_PERMISSIONS',
-    missing: firstMissing ?? [],
+    reason: allFromDisabledModules(access, fm)
+      ? 'MODULE_DISABLED'
+      : 'MISSING_PERMISSIONS',
+    missing: fm,
   };
 }
 
