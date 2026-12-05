@@ -3,6 +3,7 @@ import { fromCents, toCents } from '../common/money';
 import type { TenantPrismaClient } from '../database/types';
 import { loadContractViews } from '../contracts/contract-serialize';
 import { getCreditBalanceCents } from '../financial/client-credit';
+import { loadEnabledModulesTx } from '../authz/modules/module-load';
 
 const UPCOMING_LIMIT = 10;
 const HISTORY_LIMIT = 200;
@@ -55,13 +56,20 @@ export async function loadClientOverview(tx: TenantPrismaClient, orgId: string, 
   });
   if (!client) return null;
 
-  const groups = await tx.bridalGroup.findMany({
-    where: {
-      OR: [{ members: { some: { clientId } } }, { responsibleClientId: clientId }],
-    },
-    include: { members: { where: { clientId }, select: { role: true } } },
-    orderBy: { eventDate: 'desc' },
-  });
+  // Fase 13 (D-21): seção de módulo desligado nem é consultada; os dados ficam no banco.
+  const modules = await loadEnabledModulesTx(tx);
+  const eventsOn = modules.has('eventos');
+  const comandaOn = modules.has('comanda');
+
+  const groups = eventsOn
+    ? await tx.bridalGroup.findMany({
+        where: {
+          OR: [{ members: { some: { clientId } } }, { responsibleClientId: clientId }],
+        },
+        include: { members: { where: { clientId }, select: { role: true } } },
+        orderBy: { eventDate: 'desc' },
+      })
+    : [];
   const groupIds = groups.map((g) => g.id);
 
   const trials = groupIds.length
@@ -83,13 +91,15 @@ export async function loadClientOverview(tx: TenantPrismaClient, orgId: string, 
   const contractGroupIds = groups
     .filter((g) => g.members[0]?.role === 'bride' || g.responsibleClientId === clientId)
     .map((g) => g.id);
-  const contractViews = await loadContractViews(tx, orgId, {
-    OR: [
-      { brideClientId: clientId },
-      { contractorClientId: clientId },
-      ...(contractGroupIds.length ? [{ bridalGroupId: { in: contractGroupIds } }] : []),
-    ],
-  });
+  const contractViews = modules.has('contratos')
+    ? await loadContractViews(tx, orgId, {
+        OR: [
+          { brideClientId: clientId },
+          { contractorClientId: clientId },
+          ...(contractGroupIds.length ? [{ bridalGroupId: { in: contractGroupIds } }] : []),
+        ],
+      })
+    : [];
 
   const now = new Date();
   const upcoming = await tx.appointment.findMany({
@@ -109,30 +119,35 @@ export async function loadClientOverview(tx: TenantPrismaClient, orgId: string, 
       orderBy: { startsAt: 'desc' },
       select: { startsAt: true },
     }),
-    tx.comanda.aggregate({
-      where: { clientId, status: 'closed' },
-      _sum: { total: true },
-    }),
-    getCreditBalanceCents(tx, clientId),
-    tx.comanda.findMany({
-      where: { clientId, status: 'open' },
-      include: {
-        items: {
-          select: {
-            nameSnapshot: true,
-            professional: { select: { displayName: true } },
+    comandaOn
+      ? tx.comanda.aggregate({
+          where: { clientId, status: 'closed' },
+          _sum: { total: true },
+        })
+      : null,
+    modules.has('financeiro') ? getCreditBalanceCents(tx, clientId) : 0,
+    !comandaOn
+      ? []
+      : tx.comanda.findMany({
+          where: { clientId, status: 'open' },
+          include: {
+            items: {
+              select: {
+                nameSnapshot: true,
+                professional: { select: { displayName: true } },
+              },
+              orderBy: { createdAt: 'asc' },
+            },
+            appointments: {
+              select: { startsAt: true },
+              orderBy: { startsAt: 'asc' },
+              take: 1,
+            },
           },
-          orderBy: { createdAt: 'asc' },
-        },
-        appointments: {
-          select: { startsAt: true },
-          orderBy: { startsAt: 'asc' },
-          take: 1,
-        },
-      },
-      orderBy: { openedAt: 'desc' },
-    }),
+          orderBy: { openedAt: 'desc' },
+        }),
   ]);
+  // Decisão provisória 2: atendimento concluído sem comanda conta em completedCount.
 
   return {
     bridalGroups: groups.map((g) => ({
@@ -171,9 +186,15 @@ export async function loadClientOverview(tx: TenantPrismaClient, orgId: string, 
       status: a.status,
       serviceName: a.service.name,
       professionalName: a.professional.displayName,
-      kind: a.purpose === 'trial' ? 'trial' : a.bridalGroupId ? 'event' : 'normal',
-      comandaId: a.comandaId,
-      bridalGroupId: a.bridalGroupId,
+      kind: !eventsOn
+        ? 'normal'
+        : a.purpose === 'trial'
+          ? 'trial'
+          : a.bridalGroupId
+            ? 'event'
+            : 'normal',
+      comandaId: comandaOn ? a.comandaId : null,
+      bridalGroupId: eventsOn ? a.bridalGroupId : null,
     })),
     openComandas: openComandas.map((c) => ({
       id: c.id,
@@ -186,7 +207,7 @@ export async function loadClientOverview(tx: TenantPrismaClient, orgId: string, 
     stats: {
       completedCount: completed,
       lastVisitAt: lastVisit?.startsAt ?? null,
-      totalSpent: fromCents(toCents(spent._sum.total ?? 0)),
+      totalSpent: fromCents(toCents(spent?._sum.total ?? 0)),
       creditBalance: fromCents(credit),
     },
   };
@@ -217,6 +238,8 @@ export async function loadClientHistory(
   });
   if (!client) return [];
 
+  // Fase 13 (D-21): linhas de módulo desligado somem (e nem são consultadas).
+  const modules = await loadEnabledModulesTx(tx);
   const kind = filters.kind ?? 'all';
   const range = () =>
     filters.fromDate || filters.toDate
@@ -246,7 +269,13 @@ export async function loadClientHistory(
       take: HISTORY_LIMIT,
     });
     for (const a of appts) {
-      const prefix = a.purpose === 'trial' ? 'Teste: ' : a.bridalGroupId ? 'Dia do evento: ' : '';
+      const prefix = !modules.has('eventos')
+        ? ''
+        : a.purpose === 'trial'
+          ? 'Teste: '
+          : a.bridalGroupId
+            ? 'Dia do evento: '
+            : '';
       rows.push({
         id: a.id,
         occurredAt: a.startsAt,
@@ -260,7 +289,7 @@ export async function loadClientHistory(
     }
   }
 
-  if (kind === 'all' || kind === 'comanda') {
+  if ((kind === 'all' || kind === 'comanda') && modules.has('comanda')) {
     const where: Prisma.ComandaWhereInput = {
       clientId,
       OR: [
@@ -306,7 +335,7 @@ export async function loadClientHistory(
     }
   }
 
-  if (kind === 'product') {
+  if (kind === 'product' && modules.has('comanda') && modules.has('produtos')) {
     const items = await tx.comandaItem.findMany({
       where: {
         kind: 'product',
@@ -338,7 +367,7 @@ export async function loadClientHistory(
     }
   }
 
-  if (kind === 'all' && !filters.professionalId) {
+  if (kind === 'all' && !filters.professionalId && modules.has('contratos')) {
     const payments = await tx.contractPayment.findMany({
       where: {
         contract: {
