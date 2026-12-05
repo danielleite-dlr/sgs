@@ -55,6 +55,7 @@ import {
   formatCurrencyDisplay,
 } from '../utils/currency-mask';
 import { CommissionRuleForm } from './CommissionRuleForm';
+import { InlineCategoryCreate } from './InlineCategoryCreate';
 
 // ---- Zod schema ----
 
@@ -351,6 +352,11 @@ export function ServicoForm({
                   </SelectContent>
                 </Select>
                 <FormMessage />
+                <InlineCategoryCreate
+                  onCreated={(id) =>
+                    form.setValue('categoryId', id, { shouldValidate: true, shouldDirty: true })
+                  }
+                />
               </FormItem>
             )}
           />
