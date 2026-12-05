@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 13-11-PLAN.md
+stopped_at: Completed 13-13-PLAN.md
 last_updated: "2026-12-05T12:00:00.000Z"
 last_activity: 2026-12-05
 progress:
   total_phases: 18
   completed_phases: 14
   total_plans: 220
-  completed_plans: 216
+  completed_plans: 217
   percent: 100
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-05-02)
 ## Current Position
 
 Phase: 13 (modulos-por-grupo-de-empresa) — EXECUTING
-Plan: concluídos 13-01 a 13-12; próximo 13-13 (onda 5)
+Plan: concluídos 13-01 a 13-13; próximo 13-14 (staging + verificação com a usuária — depende dela)
 Status: Ready to execute
-Last activity: 2026-12-05 — 13-11 concluído
+Last activity: 2026-12-05 — 13-13 concluído (gate local verde)
 
-Progress: fase 13 — 12 de 14 planos
+Progress: fase 13 — 13 de 14 planos
 
 ## Performance Metrics
 
@@ -275,6 +275,16 @@ Recent decisions affecting current work:
 - [Phase 12.1]: 12.1-06: 'Dar desconto' só com serviço de agendamento/pacote fora de contrato; ator ausente vira 'Pessoa removida'
 - [Phase 12.1]: 12.1-07: E2E de contrato (noivas-contrato, pacote-teste-incluso) estoura 30 s só por carga externa da VPS; passa com timeout maior; registrado em deferred-items
 - [Phase 13]: Módulos efetivos lidos por requisição na mesma transação, sem cache; erro de leitura propaga (fail-closed)
+- [Phase 13]: Módulos por grupo de empresa: catálogo em `apps/backend/src/authz/modules/`; corte em `resolveAccess` para todos os papéis, inclusive ADMIN (D-04); `myAccess` omite itens de módulo desligado e o frontend usa `useModuleEnabled`
+- [Phase 13]: `organizations.segment` mantido no banco sem leitores (saiu do SDL e do frontend no 13-12); remover numa migração futura. `organizations.group_id` tem DEFAULT do Studio de noivas só por compatibilidade de fixtures; remover o DEFAULT no futuro
+- [Phase 13]: Ajustes de Perfis de acesso de itens de módulo desligado ficam guardados e voltam ao religar (D-03); links públicos de módulo desligado respondem como link inválido; jobs pulam a empresa sem marcar nada
+- [Phase 13]: **Decisões provisórias — conferir com a usuária no checkpoint do 13-14:**
+  1. Pacotes sem dependência nova no D-07: com Pacotes desligado, `createVisit` recusa `packageId`; no Comercial o negócio fica sem seletor e sem desconto de pacote (o pacote já gravado não muda); no ganho com Contratos ligado o fluxo segue o atual e, com Contratos desligado, o pacote é ignorado
+  2. "Concluir atendimento" sem Comanda e caixa só muda o status para concluído, sem dinheiro; conta em `completedCount` e `totalSpent` fica 0
+  3. Gate `NOIVAS_CONTRATOS` mantido nos resolvers de contrato, confiando na poda de permissão por módulo
+  4. Auditoria = 1 linha de `audit_log` em cada empresa afetada (`actorMemberId` null, `actorUserId` no metadata) + log estruturado; sem tabela nova
+  5. Visual: grupo da empresa no /admin como select nativo (padrão dos outros formulários)
+  6. Desconto no agendamento com Comanda desligada sai como `DISCOUNT_FORBIDDEN` (o item Conceder desconto é do próprio módulo), com `MODULE_DISABLED` como segunda barreira
 
 ### Pending Todos
 

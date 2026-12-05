@@ -1,9 +1,9 @@
 ---
 phase: 13
 slug: modulos-por-grupo-de-empresa
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-12-02
 ---
 
@@ -41,33 +41,36 @@ Preenchido pelo planner/executor por tarefa. Mapa requisito → teste:
 
 | Requirement | Test Type | Automated Command | File Exists | Status |
 |-------------|-----------|-------------------|-------------|--------|
-| MOD-01 | unit | `jest src/authz/modules/module-catalog.spec.ts` | ❌ W0 | ⬜ pending |
-| MOD-02 | integration | `jest-integration modules-schema-smoke` | ❌ W0 | ⬜ pending |
-| MOD-03 / MOD-12 | unit | `jest src/authz/modules/module-resolve.spec.ts` | ❌ W0 | ⬜ pending |
-| MOD-04 | unit | `jest src/authz/access/access-resolve.spec.ts` | ✅ estender | ⬜ pending |
-| MOD-05 | unit + integration | `jest src/authz/modules/module-inventory.spec.ts`; `jest-integration phase13-module-guard` | ❌ W0 | ⬜ pending |
-| MOD-06 | integration | `jest-integration phase13-core-leaks` | ❌ W0 | ⬜ pending |
-| MOD-07 | integration | `jest-integration phase13-public-endpoints` | ❌ W0 | ⬜ pending |
-| MOD-08 | integration | `jest-integration phase13-side-effects` | ❌ W0 | ⬜ pending |
-| MOD-09 / MOD-13 | integration | `jest-integration phase13-admin-groups` | ❌ W0 | ⬜ pending |
-| MOD-02 / MOD-09 (RLS) | integration | `jest-integration phase13-rls-modules` | ❌ W0 | ⬜ pending |
-| MOD-10 | frontend | `vitest run src/features/admin` | ❌ W0 | ⬜ pending |
-| MOD-11 | frontend | `vitest run src/features/access src/features/operations src/features/clients src/features/commercial` | parcial | ⬜ pending |
-| MOD-14 | e2e | `playwright test modulos-por-grupo.spec.ts` | ❌ W0 | ⬜ pending |
+| MOD-01 | unit | `jest src/authz/modules/module-catalog.spec.ts` | ✅ | ✅ green |
+| MOD-02 | integration | `jest-integration phase13-modules-schema` | ✅ | ✅ green |
+| MOD-03 / MOD-12 | unit | `jest src/authz/modules/module-resolve.spec.ts module-load.spec.ts` | ✅ | ✅ green |
+| MOD-04 | unit | `jest src/authz/access/access-resolve.spec.ts` | ✅ estendido | ✅ green |
+| MOD-05 | unit + integration | `jest src/authz/modules/module-inventory.spec.ts`; `jest-integration phase13-module-guard` | ✅ | ✅ green |
+| MOD-06 (agenda) | integration | `jest-integration phase13-core-leaks-agenda` | ✅ | ✅ green |
+| MOD-06 (ficha/comanda) | integration | `jest-integration phase13-core-leaks-ficha` | ✅ | ✅ green |
+| MOD-07 | integration | `jest-integration phase13-public-endpoints` | ✅ | ✅ green |
+| MOD-08 | integration | `jest-integration phase13-side-effects` | ✅ | ✅ green |
+| MOD-09 / MOD-13 | unit + integration | `jest src/admin`; `jest-integration phase13-admin-groups` | ✅ | ✅ green |
+| MOD-02 / MOD-09 (RLS) | integration | `jest-integration phase13-rls-modules` | ✅ | ✅ green |
+| MOD-10 | frontend | `vitest run src/features/admin` | ✅ | ✅ green |
+| MOD-11 | frontend | `vitest run src/features/access src/features/operations src/features/clients src/features/commercial src/__tests__` | ✅ | ✅ green |
+| MOD-14 | e2e | `playwright test modulos-por-grupo.spec.ts` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+
+Integração inteira (122 suítes, 1158 testes) verde em 2026-12-05.
 
 ---
 
 ## Wave 0 Requirements
 
-- [ ] `apps/backend/src/authz/modules/module-catalog.spec.ts`, `module-resolve.spec.ts`, `module-inventory.spec.ts`
-- [ ] `apps/backend/test/integration/helpers/phase13-fixtures.ts` — 2 orgs, grupos, overrides, admin master e não-master; `setGroupModules` / `setOrgOverride`
-- [ ] Integração: `phase13-module-guard`, `phase13-core-leaks`, `phase13-public-endpoints`, `phase13-side-effects`, `phase13-admin-groups`, `phase13-rls-modules`
-- [ ] Fixtures que criam orgs (`phase3/4/9/10-fixtures.ts`, `rls-isolation.spec.ts`, `apps/e2e/support`) compatíveis com `group_id`
-- [ ] `apps/frontend/src/features/access/__tests__/access-fixture.ts` com `enabledModules`
-- [ ] `apps/frontend/src/features/admin/__tests__/`
-- [ ] `apps/e2e/tests/modulos-por-grupo.spec.ts`
+- [x] `apps/backend/src/authz/modules/module-catalog.spec.ts`, `module-resolve.spec.ts`, `module-inventory.spec.ts`
+- [x] `apps/backend/test/integration/helpers/phase13-fixtures.ts` — 2 orgs, grupos, overrides, admin master e não-master; `setGroupModules` / `setOrgOverride`
+- [x] Integração: `phase13-module-guard`, `phase13-core-leaks-agenda`, `phase13-core-leaks-ficha`, `phase13-public-endpoints`, `phase13-side-effects`, `phase13-admin-groups`, `phase13-rls-modules`
+- [x] Fixtures que criam orgs (`phase3/4/9/10-fixtures.ts`, `rls-isolation.spec.ts`, `apps/e2e/support`) compatíveis com `group_id`
+- [x] `apps/frontend/src/features/access/__tests__/access-fixture.ts` com `enabledModules`
+- [x] `apps/frontend/src/features/admin/__tests__/`
+- [x] `apps/e2e/tests/modulos-por-grupo.spec.ts`
 
 ---
 
@@ -82,11 +85,11 @@ Preenchido pelo planner/executor por tarefa. Mapa requisito → teste:
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 60s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 60s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** aprovado no gate local em 2026-12-05 (verificações manuais acima ficam para o 13-14, no staging)
