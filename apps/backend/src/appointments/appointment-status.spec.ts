@@ -2,6 +2,7 @@ import {
   BLOCKING_STATUSES,
   CANCELLABLE_STATUSES,
   MOVABLE_STATUSES,
+  canCompleteWithoutComanda,
   canTransition,
 } from "./appointment-status";
 
@@ -17,8 +18,33 @@ describe("appointment-status", () => {
     expect(canTransition("cancelled", "confirmed")).toBe(false);
   });
   it("listas de status", () => {
-    expect([...BLOCKING_STATUSES]).toEqual(["scheduled", "confirmed", "in_progress", "completed"]);
-    expect([...MOVABLE_STATUSES]).toEqual(["scheduled", "confirmed", "in_progress"]);
-    expect([...CANCELLABLE_STATUSES]).toEqual(["scheduled", "confirmed", "in_progress"]);
+    expect([...BLOCKING_STATUSES]).toEqual([
+      "scheduled",
+      "confirmed",
+      "in_progress",
+      "completed",
+    ]);
+    expect([...MOVABLE_STATUSES]).toEqual([
+      "scheduled",
+      "confirmed",
+      "in_progress",
+    ]);
+    expect([...CANCELLABLE_STATUSES]).toEqual([
+      "scheduled",
+      "confirmed",
+      "in_progress",
+    ]);
+  });
+  it("concluir sem comanda (fase 13) só a partir de status em aberto", () => {
+    for (const s of ["scheduled", "confirmed", "in_progress"]) {
+      expect(canCompleteWithoutComanda(s)).toBe(true);
+    }
+    for (const s of ["completed", "cancelled", "no_show"]) {
+      expect(canCompleteWithoutComanda(s)).toBe(false);
+    }
+  });
+  it("canTransition continua sem completed", () => {
+    expect(canTransition("in_progress", "completed")).toBe(false);
+    expect(canTransition("scheduled", "completed")).toBe(false);
   });
 });
