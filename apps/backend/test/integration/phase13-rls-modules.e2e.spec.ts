@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { appPrisma } from "./setup";
 import {
   createPhase10World,
@@ -20,7 +21,7 @@ describe("13 — RLS de organization_module_overrides", () => {
 
   const inTenant = <T>(
     orgId: string,
-    fn: (tx: any) => Promise<T>,
+    fn: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> =>
     appPrisma.$transaction(async (tx) => {
       await tx.$executeRawUnsafe(

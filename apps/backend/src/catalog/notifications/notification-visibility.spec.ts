@@ -1,4 +1,5 @@
 import type { ResolvedAccess } from '../../authz/access/access-resolve';
+import { ALL_MODULES } from '../../authz/modules/module-catalog';
 import { ALERT_KINDS } from '../../contracts/alerts/alert-candidates';
 import { hiddenNotificationKinds } from './notification-visibility';
 
@@ -12,6 +13,7 @@ function accessWith(enabled: Record<string, boolean>): ResolvedAccess {
         defaultEnabled: on,
         source: 'DEFAULT' as const,
         permissions: new Set<string>(),
+        moduleDisabled: false,
       },
     ]),
   );
@@ -20,6 +22,7 @@ function accessWith(enabled: Record<string, boolean>): ResolvedAccess {
     rolePermissions: new Set<string>(),
     items,
     permissions: new Set<string>(),
+    enabledModules: ALL_MODULES,
   };
 }
 
