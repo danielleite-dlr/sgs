@@ -7,6 +7,7 @@ export const MyAccessQuery = gql`
       roleName
       permissions
       canManageAccess
+      enabledModules
       items {
         id
         label
@@ -43,6 +44,8 @@ export interface MyAccessData {
   roleName: string;
   permissions: string[];
   canManageAccess: boolean;
+  /** Fase 13: módulos ligados para a empresa. Ausente em acesso antigo persistido. */
+  enabledModules?: string[];
   items: AccessItemData[];
 }
 

@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/infrastructure/stores/auth.store';
 import type { MyAccessData } from './access.api';
+import type { ModuleId } from './modules';
 
 /**
  * Sem acesso carregado não esconde nada (a API protege); 'home' é sempre liberado;
@@ -38,4 +39,18 @@ export function useHasAccess(itemId: string): boolean {
 export function useItemPermission(itemId: string, permission: string): boolean {
   const access = useAuthStore((s) => s.access);
   return itemPermissionIn(access, itemId, permission);
+}
+
+/**
+ * Fase 13: o módulo está ligado para a empresa? Sem acesso carregado, ou acesso
+ * antigo sem enabledModules, trata como ligado (a API protege).
+ */
+export function moduleEnabledIn(access: MyAccessData | null, id: ModuleId): boolean {
+  if (!access || !access.enabledModules) return true;
+  return access.enabledModules.includes(id);
+}
+
+export function useModuleEnabled(id: ModuleId): boolean {
+  const access = useAuthStore((s) => s.access);
+  return moduleEnabledIn(access, id);
 }

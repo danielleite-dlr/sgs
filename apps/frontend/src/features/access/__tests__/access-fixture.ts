@@ -1,7 +1,15 @@
 import type { AccessItemData, MyAccessData } from '../access.api';
+import { MODULE_IDS } from '../modules';
 
-/** Acesso de teste: itens listados em `off` ficam desligados, o resto ligado. */
-export function accessWithout(off: readonly string[], all: readonly string[]): MyAccessData {
+/**
+ * Acesso de teste: itens listados em `off` ficam desligados, o resto ligado.
+ * `modules` são os módulos ligados da empresa (padrão: todos).
+ */
+export function accessWithout(
+  off: readonly string[],
+  all: readonly string[],
+  modules: readonly string[] = MODULE_IDS,
+): MyAccessData {
   const items: AccessItemData[] = all.map((id) => ({
     id,
     label: id,
@@ -14,7 +22,14 @@ export function accessWithout(off: readonly string[], all: readonly string[]): M
     lockReason: null,
     permissions: [],
   }));
-  return { memberId: 'm1', roleName: 'MANAGER', permissions: [], canManageAccess: false, items };
+  return {
+    memberId: 'm1',
+    roleName: 'MANAGER',
+    permissions: [],
+    canManageAccess: false,
+    enabledModules: [...modules],
+    items,
+  };
 }
 
 export const PAINEL_ITEMS = ['agenda', 'fin-comandas', 'fin-controle', 'fin-previsao', 'contratos'];

@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useAuthStore } from '@/infrastructure/stores/auth.store';
 import { useHasPermission } from '@/features/operations/operations-permissions';
-import { hasAccessIn, useItemPermission } from '../access-hooks';
+import {
+  hasAccessIn,
+  moduleEnabledIn,
+  useItemPermission,
+  useModuleEnabled,
+} from '../access-hooks';
+import { accessWithout } from './access-fixture';
 import type { AccessItemData, MyAccessData } from '../access.api';
 
 function item(id: string, enabled: boolean, permissions: string[] = []): AccessItemData {
@@ -108,5 +114,37 @@ describe('store', () => {
     const saved = JSON.parse(localStorage.getItem('sgs-auth') ?? '{}').state;
     expect(saved.access).toBeTruthy();
     expect(saved.accessFresh).toBeUndefined();
+  });
+});
+
+describe('módulos (fase 13)', () => {
+  it('sem acesso carregado trata o módulo como ligado', () => {
+    expect(moduleEnabledIn(null, 'comanda')).toBe(true);
+  });
+
+  it('acesso antigo persistido, sem enabledModules, trata como ligado', () => {
+    expect(moduleEnabledIn(access(), 'contratos')).toBe(true);
+  });
+
+  it('com enabledModules, só os listados estão ligados', () => {
+    const a = access({ enabledModules: ['comanda'] });
+    expect(moduleEnabledIn(a, 'contratos')).toBe(false);
+    expect(moduleEnabledIn(a, 'comanda')).toBe(true);
+  });
+
+  it('useModuleEnabled lê o acesso do store', () => {
+    useAuthStore.getState().setAccess(access({ enabledModules: ['financeiro'] }));
+    expect(renderHook(() => useModuleEnabled('financeiro')).result.current).toBe(true);
+    expect(renderHook(() => useModuleEnabled('comercial')).result.current).toBe(false);
+  });
+
+  it('accessWithout liga os 8 módulos por padrão e aceita a lista', () => {
+    expect(accessWithout([], ['agenda']).enabledModules).toHaveLength(8);
+    expect(accessWithout([], ['agenda'], ['comanda']).enabledModules).toEqual(['comanda']);
+  });
+
+  it('hasAccessIn continua tratando item ausente como desligado', () => {
+    const a = access({ enabledModules: ['comanda'], items: [item('agenda', true)] });
+    expect(hasAccessIn(a, 'contratos')).toBe(false);
   });
 });
