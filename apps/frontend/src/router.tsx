@@ -10,7 +10,7 @@ import { PlatformAdminRoute } from '@/components/PlatformAdminRoute';
 import { RequirePasswordChange } from '@/components/RequirePasswordChange';
 import { ImpersonationBanner } from '@/components/ImpersonationBanner';
 import { ChangePasswordPage } from '@/features/auth/pages/ChangePasswordPage';
-import { AdminClientsPage } from '@/features/admin/pages/AdminClientsPage';
+import { AdminPage } from '@/features/admin/pages/AdminPage';
 import { AppShell } from '@/components/layout/AppShell';
 import { AccessRoute } from '@/features/access/AccessRoute';
 import { FEATURES, HOME_PATH, isPathEnabled } from '@/config/features';
@@ -201,7 +201,7 @@ export const router = createBrowserRouter([
     element: (
       <PlatformAdminRoute>
         <RequirePasswordChange>
-          <AdminClientsPage />
+          <AdminPage />
         </RequirePasswordChange>
       </PlatformAdminRoute>
     ),

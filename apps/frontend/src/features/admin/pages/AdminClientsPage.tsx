@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,12 +10,10 @@ import {
   KeyRound,
   Loader2,
   LogIn,
-  LogOut,
   MoreHorizontal,
   Pencil,
   Play,
   Plus,
-  ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -54,7 +52,6 @@ import {
   useAdminSwitchToClientMutation,
 } from '../api/admin.api';
 import type { AdminClient } from '../api/admin.api';
-import { PlatformAccessDialog } from '../components/PlatformAccessDialog';
 
 const createSchema = z.object({
   salonName: z.string().min(2, 'Informe o nome do salão.'),
@@ -85,10 +82,8 @@ function formatDate(value: string | null): string {
 }
 
 /**
- * AdminClientsPage — painel de plataforma.
- *
- * Fica fora do AppShell de propósito: o platform admin não pertence a
- * organização nenhuma, então a navegação do salão não faz sentido aqui.
+ * AdminClientsPage — aba Clientes do painel de plataforma (o cabeçalho e as
+ * abas ficam no AdminPage).
  */
 export function AdminClientsPage() {
   const navigate = useNavigate();
@@ -98,14 +93,12 @@ export function AdminClientsPage() {
   const [setStatus] = useAdminSetClientStatusMutation();
   const [resetPassword] = useAdminResetClientPasswordMutation();
   const [switchToClient] = useAdminSwitchToClientMutation();
-  const { logout, enterClient } = useAuth();
+  const { enterClient } = useAuth();
 
-  const isMaster = useAuthStore((s) => s.isPlatformMaster);
   const canAccessClientOrgs = useAuthStore((s) => s.canAccessClientOrgs);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<AdminClient | null>(null);
-  const [accessOpen, setAccessOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [credentials, setCredentials] = useState<{
     salon: string;
@@ -121,10 +114,6 @@ export function AdminClientsPage() {
     resolver: zodResolver(editSchema),
     mode: 'onBlur',
   });
-
-  useEffect(() => {
-    document.title = 'Clientes — Admin SGS';
-  }, []);
 
   function openCreate() {
     setFormError(null);
@@ -252,162 +241,137 @@ export function AdminClientsPage() {
   const clients = data?.adminClients ?? [];
 
   return (
-    <div className="min-h-screen bg-neutral-50">
-      <header className="border-b border-neutral-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <div>
-            <h1 className="text-lg font-semibold text-primary-700">SGS — Admin</h1>
-            <p className="text-sm text-neutral-500">
-              Cadastro e acompanhamento dos clientes
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {isMaster && (
-              <Button variant="ghost" onClick={() => setAccessOpen(true)}>
-                <ShieldCheck size={16} className="mr-2" aria-hidden="true" />
-                Acessos
-              </Button>
-            )}
-            <Button variant="ghost" onClick={() => void logout()}>
-              <LogOut size={16} className="mr-2" aria-hidden="true" />
-              Sair
-            </Button>
-          </div>
-        </div>
-      </header>
+    <>
+      <div className="mb-6 flex items-center justify-between">
+        <h2 className="text-base font-semibold text-neutral-800">
+          Clientes {clients.length > 0 && `(${clients.length})`}
+        </h2>
+        <Button onClick={openCreate}>
+          <Plus size={16} className="mr-2" aria-hidden="true" />
+          Novo cliente
+        </Button>
+      </div>
 
-      <main className="mx-auto max-w-6xl px-6 py-8">
-        <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-neutral-800">
-            Clientes {clients.length > 0 && `(${clients.length})`}
-          </h2>
+      {error && (
+        <Alert variant="destructive" className="mb-6">
+          <AlertDescription>
+            Não foi possível carregar os clientes: {error.message}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {loading ? (
+        <div className="flex items-center justify-center py-16 text-neutral-500">
+          <Loader2 size={20} className="mr-2 animate-spin" aria-hidden="true" />
+          Carregando…
+        </div>
+      ) : clients.length === 0 ? (
+        <div className="flex flex-col items-center justify-center space-y-4 rounded-lg border border-dashed border-neutral-300 bg-white py-16 text-center">
+          <Building2 size={32} className="text-neutral-400" aria-hidden="true" />
+          <h3 className="text-base font-semibold text-neutral-800">
+            Nenhum cliente cadastrado
+          </h3>
+          <p className="max-w-md text-sm text-neutral-500">
+            Cadastre o primeiro salão. O sistema gera a senha e você repassa ao
+            responsável.
+          </p>
           <Button onClick={openCreate}>
             <Plus size={16} className="mr-2" aria-hidden="true" />
             Novo cliente
           </Button>
         </div>
-
-        {error && (
-          <Alert variant="destructive" className="mb-6">
-            <AlertDescription>
-              Não foi possível carregar os clientes: {error.message}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {loading ? (
-          <div className="flex items-center justify-center py-16 text-neutral-500">
-            <Loader2 size={20} className="mr-2 animate-spin" aria-hidden="true" />
-            Carregando…
-          </div>
-        ) : clients.length === 0 ? (
-          <div className="flex flex-col items-center justify-center space-y-4 rounded-lg border border-dashed border-neutral-300 bg-white py-16 text-center">
-            <Building2 size={32} className="text-neutral-400" aria-hidden="true" />
-            <h3 className="text-base font-semibold text-neutral-800">
-              Nenhum cliente cadastrado
-            </h3>
-            <p className="max-w-md text-sm text-neutral-500">
-              Cadastre o primeiro salão. O sistema gera a senha e você repassa ao
-              responsável.
-            </p>
-            <Button onClick={openCreate}>
-              <Plus size={16} className="mr-2" aria-hidden="true" />
-              Novo cliente
-            </Button>
-          </div>
-        ) : (
-          <div className="rounded-lg border border-neutral-200 bg-white">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Salão</TableHead>
-                  <TableHead>Responsável</TableHead>
-                  <TableHead>Situação</TableHead>
-                  <TableHead>Equipe</TableHead>
-                  <TableHead>Último acesso</TableHead>
-                  <TableHead className="w-12" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {clients.map((c) => (
-                  <TableRow key={c.organizationId}>
-                    <TableCell>
-                      <span className="font-medium text-neutral-800">
-                        {c.tradeName}
-                      </span>
-                      <span className="block text-xs text-neutral-500">
-                        {c.email}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="text-neutral-800">{c.ownerName ?? '—'}</span>
-                      <span className="block text-xs text-neutral-500">
-                        {c.ownerEmail ?? '—'}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col items-start gap-1">
-                        {c.status === 'active' ? (
-                          <Badge variant="secondary">Ativo</Badge>
-                        ) : (
-                          <Badge variant="destructive">Suspenso</Badge>
-                        )}
-                        {c.ownerMustChangePassword && (
-                          <span className="text-xs text-neutral-500">
-                            senha temporária
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>{c.memberCount}</TableCell>
-                    <TableCell>{formatDate(c.ownerLastLoginAt)}</TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" aria-label="Ações">
-                            <MoreHorizontal size={16} aria-hidden="true" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => openEdit(c)}>
-                            <Pencil size={14} className="mr-2" aria-hidden="true" />
-                            Editar
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => void onResetPassword(c)}
-                          >
-                            <KeyRound size={14} className="mr-2" aria-hidden="true" />
-                            Resetar senha
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => void onToggleStatus(c)}>
-                            {c.status === 'active' ? (
-                              <>
-                                <Ban size={14} className="mr-2" aria-hidden="true" />
-                                Suspender
-                              </>
-                            ) : (
-                              <>
-                                <Play size={14} className="mr-2" aria-hidden="true" />
-                                Reativar
-                              </>
-                            )}
-                          </DropdownMenuItem>
-                          {canAccessClientOrgs && (
-                            <DropdownMenuItem onClick={() => void onEnterSalon(c)}>
-                              <LogIn size={14} className="mr-2" aria-hidden="true" />
-                              Entrar no salão
-                            </DropdownMenuItem>
+      ) : (
+        <div className="rounded-lg border border-neutral-200 bg-white">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Salão</TableHead>
+                <TableHead>Responsável</TableHead>
+                <TableHead>Situação</TableHead>
+                <TableHead>Equipe</TableHead>
+                <TableHead>Último acesso</TableHead>
+                <TableHead className="w-12" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {clients.map((c) => (
+                <TableRow key={c.organizationId}>
+                  <TableCell>
+                    <span className="font-medium text-neutral-800">
+                      {c.tradeName}
+                    </span>
+                    <span className="block text-xs text-neutral-500">
+                      {c.email}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-neutral-800">{c.ownerName ?? '—'}</span>
+                    <span className="block text-xs text-neutral-500">
+                      {c.ownerEmail ?? '—'}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-col items-start gap-1">
+                      {c.status === 'active' ? (
+                        <Badge variant="secondary">Ativo</Badge>
+                      ) : (
+                        <Badge variant="destructive">Suspenso</Badge>
+                      )}
+                      {c.ownerMustChangePassword && (
+                        <span className="text-xs text-neutral-500">
+                          senha temporária
+                        </span>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell>{c.memberCount}</TableCell>
+                  <TableCell>{formatDate(c.ownerLastLoginAt)}</TableCell>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" aria-label="Ações">
+                          <MoreHorizontal size={16} aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => openEdit(c)}>
+                          <Pencil size={14} className="mr-2" aria-hidden="true" />
+                          Editar
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => void onResetPassword(c)}
+                        >
+                          <KeyRound size={14} className="mr-2" aria-hidden="true" />
+                          Resetar senha
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => void onToggleStatus(c)}>
+                          {c.status === 'active' ? (
+                            <>
+                              <Ban size={14} className="mr-2" aria-hidden="true" />
+                              Suspender
+                            </>
+                          ) : (
+                            <>
+                              <Play size={14} className="mr-2" aria-hidden="true" />
+                              Reativar
+                            </>
                           )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </main>
+                        </DropdownMenuItem>
+                        {canAccessClientOrgs && (
+                          <DropdownMenuItem onClick={() => void onEnterSalon(c)}>
+                            <LogIn size={14} className="mr-2" aria-hidden="true" />
+                            Entrar no salão
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       {/* Cadastro */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
@@ -590,9 +554,6 @@ export function AdminClientsPage() {
         </DialogContent>
       </Dialog>
 
-      {isMaster && (
-        <PlatformAccessDialog open={accessOpen} onOpenChange={setAccessOpen} />
-      )}
-    </div>
+    </>
   );
 }
