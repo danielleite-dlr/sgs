@@ -115,7 +115,7 @@ const schema = z
 
 type FormValues = z.infer<typeof schema>;
 
-function defaultValues(): FormValues {
+function defaultValues(roleName?: string): FormValues {
   return {
     displayName: '',
     email: '',
@@ -123,7 +123,7 @@ function defaultValues(): FormValues {
     pixKeyType: null,
     pixKey: '',
     birthDate: '',
-    roleName: undefined as unknown as string,
+    roleName: (roleName ?? undefined) as unknown as string,
     alsoProfessional: false,
     isBridalAssistant: false,
     isFixed: false,
@@ -156,25 +156,31 @@ export interface CreateMemberDialogProps {
   open: boolean;
   onClose: () => void;
   callerRoleName: string | null;
+  /** Papel já escolhido ao abrir (ex.: 'PROFESSIONAL' no cadastro rápido da comissão). */
+  defaultRoleName?: string;
+  /** Avisado com o membro criado, para quem abriu já selecioná-lo. */
+  onCreated?: (member: { id: string; displayName: string; isProfessional: boolean }) => void;
 }
 
 export function CreateMemberDialog({
   open,
   onClose,
   callerRoleName: _callerRoleName,
+  defaultRoleName,
+  onCreated,
 }: CreateMemberDialogProps) {
   const { t } = useTranslation();
   const [created, setCreated] = useState<CreatedState | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: defaultValues(),
+    defaultValues: defaultValues(defaultRoleName),
   });
 
   // Cada abertura começa limpa, com uma senha nova já gerada.
   useEffect(() => {
     if (open) {
-      form.reset(defaultValues());
+      form.reset(defaultValues(defaultRoleName));
       setCreated(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -201,7 +207,7 @@ export function CreateMemberDialog({
   function handleClose() {
     // A senha não fica guardada em lugar nenhum depois de fechar.
     setCreated(null);
-    form.reset(defaultValues());
+    form.reset(defaultValues(defaultRoleName));
     onClose();
   }
 
@@ -245,6 +251,13 @@ export function CreateMemberDialog({
         toast.error(first.message);
       }
       return;
+    }
+    if (payload?.member) {
+      onCreated?.({
+        id: payload.member.id,
+        displayName: payload.member.displayName,
+        isProfessional: payload.member.isProfessional,
+      });
     }
     if (isAssistant) {
       setCreated({

@@ -39,6 +39,10 @@ import { ServicesQuery } from '../api/servicos.api';
 import { CategoriesQuery } from '../api/categorias.api';
 import { ProductsQuery } from '../api/produtos.api';
 import { EntityCombobox } from './EntityCombobox';
+import { Plus } from 'lucide-react';
+import { useAuthStore } from '@/infrastructure/stores/auth.store';
+import { canInviteMembers } from '@/features/identity/team-permissions';
+import { CreateMemberDialog } from '@/features/identity/components/CreateMemberDialog';
 import {
   maskCurrency,
   unmaskCurrency,
@@ -157,6 +161,10 @@ export function CommissionRuleForm({
 
   // ---- Lazy-load each picker source (Apollo dedupes if already cached) ----
   const { data: membersData, loading: membersLoading } = useQuery(MembersQuery);
+  // Cadastro rápido de profissional sem sair da comissão (empresa nova, lista vazia).
+  const callerRoleName = useAuthStore((s) => s.roleName);
+  const canCreateProfessional = canInviteMembers(callerRoleName);
+  const [createProOpen, setCreateProOpen] = useState(false);
   const { data: servicesData, loading: servicesLoading } =
     useQuery(ServicesQuery);
   const { data: categoriesData, loading: categoriesLoading } =
@@ -351,6 +359,7 @@ export function CommissionRuleForm({
 
   // ---- Render ----
   return (
+    <>
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         {/* === Scope radio group === */}
@@ -425,6 +434,18 @@ export function CommissionRuleForm({
                     <p className="text-sm text-error-500">
                       {fieldState.error.message}
                     </p>
+                  )}
+                  {canCreateProfessional && !initialRule && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="mt-1 px-0 text-primary-700 hover:bg-transparent"
+                      onClick={() => setCreateProOpen(true)}
+                    >
+                      <Plus size={14} className="mr-1" aria-hidden="true" />
+                      Cadastrar profissional
+                    </Button>
                   )}
                 </FormItem>
               )}
@@ -664,5 +685,18 @@ export function CommissionRuleForm({
         </DialogFooter>
       </form>
     </Form>
+    {/* Fora do <form> da comissão: o envio do cadastro não pode subir para ele. */}
+    {canCreateProfessional && (
+      <CreateMemberDialog
+        open={createProOpen}
+        onClose={() => setCreateProOpen(false)}
+        callerRoleName={callerRoleName}
+        defaultRoleName="PROFESSIONAL"
+        onCreated={(m) => {
+          if (m.isProfessional) form.setValue('memberId', m.id, { shouldValidate: true });
+        }}
+      />
+    )}
+    </>
   );
 }
