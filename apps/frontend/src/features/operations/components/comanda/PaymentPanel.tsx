@@ -15,6 +15,7 @@ import {
   unmaskCurrency,
 } from '@/features/catalog/utils/currency-mask';
 import { FIELD_LABEL_CLASS, NATIVE_SELECT_CLASS } from '@/lib/field-classes';
+import { useModuleEnabled } from '@/features/access/access-hooks';
 import { centsToDecimal, computePaymentSummary, decimalToCents } from '../../lib/money';
 import {
   ALL_PAYMENT_METHODS,
@@ -65,6 +66,7 @@ export function PaymentPanel({
   onClose,
 }: PaymentPanelProps) {
   const isOpen = comanda.status === 'open';
+  const creditoOn = useModuleEnabled('financeiro');
   const [method, setMethod] = useState<string>('cash');
   const [typed, setTyped] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -86,7 +88,8 @@ export function PaymentPanel({
     summary.error === 'INVALID_CHANGE' || comanda.closeError === 'INVALID_CHANGE';
 
   const hasCreditLine = comanda.payments.some((p) => p.method === CLIENT_CREDIT_METHOD.value);
-  const creditCents = decimalToCents(comanda.clientCreditBalance);
+  // Fase 13: sem Financeiro não há crédito novo; linha de crédito já lançada segue listada.
+  const creditCents = creditoOn ? decimalToCents(comanda.clientCreditBalance) : 0;
   // O saldo só é baixado no fechamento: o que já foi lançado nesta comanda ainda conta nele.
   const creditAppliedCents = comanda.payments
     .filter((p) => p.method === CLIENT_CREDIT_METHOD.value)
@@ -94,11 +97,12 @@ export function PaymentPanel({
   const remainingCents = decimalToCents(base.remaining);
   const creditSuggestion = Math.min(creditCents, remainingCents);
   const remainingAfterCredit = centsToDecimal(remainingCents - creditSuggestion);
-  const showCreditCallout = isOpen && (creditCents > 0 || hasCreditLine);
+  const showCreditCallout = isOpen && creditoOn && (creditCents > 0 || hasCreditLine);
   const showCreditShortcut =
-    isOpen && canWrite && creditCents > 0 && remainingCents > 0 && !hasCreditLine;
+    isOpen && canWrite && creditoOn && creditCents > 0 && remainingCents > 0 && !hasCreditLine;
 
-  const methods = creditCents > 0 || hasCreditLine ? ALL_PAYMENT_METHODS : PAYMENT_METHODS;
+  const methods =
+    creditoOn && (creditCents > 0 || hasCreditLine) ? ALL_PAYMENT_METHODS : PAYMENT_METHODS;
 
   const coveredCents = decimalToCents(comanda.covered);
   const owedCents = decimalToCents(comanda.owed);

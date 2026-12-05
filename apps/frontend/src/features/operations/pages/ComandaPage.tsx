@@ -25,7 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useHasPermission } from '../operations-permissions';
-import { useItemPermission } from '@/features/access/access-hooks';
+import { useItemPermission, useModuleEnabled } from '@/features/access/access-hooks';
 import { agendaHrefFromComanda } from '../lib/agenda-link';
 import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import {
@@ -78,6 +78,10 @@ export function ComandaPage() {
   const canReopen = useHasPermission('comanda.reopen');
   const canReviewRules = useHasPermission('commission.write');
   const canDiscount = useItemPermission('conceder-desconto', 'comanda.discount');
+  // Fase 13: entradas de outros módulos só com o módulo ligado.
+  const produtosOn = useModuleEnabled('produtos');
+  const pacotesOn = useModuleEnabled('pacotes');
+  const contratosOn = useModuleEnabled('contratos');
 
   const { data, loading } = useQuery<ComandaQueryResult>(ComandaQuery, {
     variables: { id },
@@ -384,7 +388,7 @@ export function ComandaPage() {
                             Teste incluso no pacote — pago no evento
                           </Badge>
                         )}
-                        {isOpen && canWrite && item.linkableContractId && (
+                        {isOpen && canWrite && contratosOn && item.linkableContractId && (
                           <div className="mt-xs">
                             <Button
                               type="button"
@@ -474,24 +478,28 @@ export function ComandaPage() {
                   <Scissors className="h-4 w-4 text-neutral-500" aria-hidden="true" />
                   {t('operations.pos.addService', 'Adicionar serviço')}
                 </Button>
-                <Button
-                  variant="outline"
-                  className="min-h-[44px] justify-start gap-sm"
-                  data-testid="comanda-add-product"
-                  onClick={() => setAddMode('product')}
-                >
-                  <ShoppingBag className="h-4 w-4 text-neutral-500" aria-hidden="true" />
-                  {t('operations.pos.addProduct', 'Adicionar produto')}
-                </Button>
-                <Button
-                  variant="outline"
-                  className="min-h-[44px] justify-start gap-sm"
-                  data-testid="comanda-add-package"
-                  onClick={() => setAddMode('package')}
-                >
-                  <Package className="h-4 w-4 text-neutral-500" aria-hidden="true" />
-                  {t('operations.pos.addPackage', 'Adicionar pacote')}
-                </Button>
+                {produtosOn && (
+                  <Button
+                    variant="outline"
+                    className="min-h-[44px] justify-start gap-sm"
+                    data-testid="comanda-add-product"
+                    onClick={() => setAddMode('product')}
+                  >
+                    <ShoppingBag className="h-4 w-4 text-neutral-500" aria-hidden="true" />
+                    {t('operations.pos.addProduct', 'Adicionar produto')}
+                  </Button>
+                )}
+                {pacotesOn && (
+                  <Button
+                    variant="outline"
+                    className="min-h-[44px] justify-start gap-sm"
+                    data-testid="comanda-add-package"
+                    onClick={() => setAddMode('package')}
+                  >
+                    <Package className="h-4 w-4 text-neutral-500" aria-hidden="true" />
+                    {t('operations.pos.addPackage', 'Adicionar pacote')}
+                  </Button>
+                )}
               </CardContent>
             </Card>
           </div>
