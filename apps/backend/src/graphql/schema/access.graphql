@@ -30,6 +30,8 @@ type MyAccess {
   permissions: [String!]!
   "Admin/Gerente podem abrir Perfis de acesso."
   canManageAccess: Boolean!
+  "Módulos ligados para a empresa (fase 13). Itens de módulo desligado não vêm em items."
+  enabledModules: [String!]!
 }
 
 "Acessos de uma pessoa, vistos por quem administra."
