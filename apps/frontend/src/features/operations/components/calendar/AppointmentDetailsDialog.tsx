@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { isPathEnabled } from '@/config/features';
+import { useModuleEnabled } from '@/features/access/access-hooks';
 import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import {
   UpdateAppointmentStatusMutation,
@@ -15,6 +16,12 @@ import { APPOINTMENT_STATUS_LABELS, COMANDA_STATUS_LABELS } from '../../lib/oper
 import { CancelAppointmentDialog } from './CancelAppointmentDialog';
 import { comandaHrefFromAgenda, type AgendaView } from '../../lib/agenda-link';
 import { formatHM } from './types';
+
+const SUCCESS_MESSAGES = {
+  confirmed: 'Agendamento confirmado.',
+  in_progress: 'Atendimento iniciado.',
+  completed: 'Atendimento concluído.',
+} as const;
 
 interface Props {
   appointment: AppointmentData | null;
@@ -38,19 +45,26 @@ export function AppointmentDetailsDialog({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [updateStatus, { loading }] =
     useMutation<UpdateAppointmentStatusResult>(UpdateAppointmentStatusMutation);
+  // Fase 13 (D-16, D-20): partes de módulo desligado somem sem aviso.
+  const comandaOn = useModuleEnabled('comanda');
+  const eventosOn = useModuleEnabled('eventos');
 
   if (!appointment) return null;
   const start = new Date(appointment.startsAt);
   const end = new Date(appointment.endsAt);
   const status = appointment.status;
-  const hasDeposit = Number(appointment.depositAmount) > 0;
+  const hasDeposit = comandaOn && Number(appointment.depositAmount) > 0;
   const canConfirm = status === 'scheduled';
   const canStart = status === 'scheduled' || status === 'confirmed';
   const canCancel = status !== 'cancelled' && status !== 'completed' && status !== 'no_show';
   const inProgress = status === 'in_progress';
-  const comandaLinkEnabled = Boolean(appointment.comandaId) && isPathEnabled('/comanda');
+  const comandaLinkEnabled =
+    comandaOn && Boolean(appointment.comandaId) && isPathEnabled('/comanda');
+  // Sem Comanda e caixa, a agenda conclui o atendimento direto (só o status).
+  const canComplete =
+    !comandaOn && canWrite && ['scheduled', 'confirmed', 'in_progress'].includes(status);
 
-  async function change(next: 'confirmed' | 'in_progress') {
+  async function change(next: 'confirmed' | 'in_progress' | 'completed') {
     if (!appointment) return;
     try {
       const res = await updateStatus({
@@ -61,7 +75,7 @@ export function AppointmentDetailsDialog({
         toast.error(errors[0].message);
         return;
       }
-      toast.success(next === 'confirmed' ? 'Agendamento confirmado.' : 'Atendimento iniciado.');
+      toast.success(SUCCESS_MESSAGES[next]);
       onChanged();
       onOpenChange(false);
     } catch {
@@ -101,7 +115,7 @@ export function AppointmentDetailsDialog({
                 <dd className="font-medium text-neutral-900">{v}</dd>
               </div>
             ))}
-            {appointment.comandaCode && (
+            {comandaOn && appointment.comandaCode && (
               <div className="contents">
                 <dt className="text-neutral-600">Comanda</dt>
                 <dd className="font-medium text-neutral-900">
@@ -135,7 +149,7 @@ export function AppointmentDetailsDialog({
                 Ver ficha da cliente
               </Link>
             </Button>
-            {appointment.bridalGroupId && isPathEnabled('/noivas') && (
+            {eventosOn && appointment.bridalGroupId && isPathEnabled('/noivas') && (
               <Button asChild variant="outline" size="sm" className="shrink-0">
                 <Link
                   to={`/noivas/${appointment.bridalGroupId}`}
@@ -180,6 +194,16 @@ export function AppointmentDetailsDialog({
                 onClick={() => void change('in_progress')}
               >
                 Iniciar atendimento
+              </Button>
+            )}
+            {canComplete && (
+              <Button
+                size="sm"
+                data-testid="appointment-complete"
+                disabled={loading}
+                onClick={() => void change('completed')}
+              >
+                Concluir atendimento
               </Button>
             )}
             {canWrite && canCancel && (
