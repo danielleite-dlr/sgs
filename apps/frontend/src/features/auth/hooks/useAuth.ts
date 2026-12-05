@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { unregisterCurrentDeviceToken } from '@/infrastructure/native/device-token.api';
 import { unsubscribeWebPush } from '@/infrastructure/webpush/web-push-client';
+import { clearClientCache } from '@/infrastructure/apollo/client';
 import { useAuthStore } from '@/infrastructure/stores/auth.store';
 import type { AuthSession as StoredSession } from '@/infrastructure/stores/auth.store';
 import { useLogoutMutation, useRefreshMutation } from '../api/auth.api';
@@ -55,9 +56,11 @@ export function useAuth() {
 
   /** Entra no salão do cliente guardando a sessão de plataforma para a volta. */
   const enterClient = useCallback(
-    (payload: AuthPayload): boolean => {
+    async (payload: AuthPayload): Promise<boolean> => {
       const session = toStoredSession(payload);
       if (!session) return false;
+      // O cache ainda guarda a empresa anterior (módulos, listas): esvazia antes de entrar.
+      await clearClientCache();
       enterImpersonation(session);
       return true;
     },
@@ -74,6 +77,7 @@ export function useAuth() {
    */
   const exitClient = useCallback(async () => {
     const stash = takePlatformStash();
+    await clearClientCache();
     if (!stash?.refreshToken) {
       clearSession();
       navigate('/login', { replace: true });
@@ -131,6 +135,7 @@ export function useAuth() {
       }),
     ]);
     clearTimeout(timer);
+    await clearClientCache();
     clearSession();
     navigate('/login', { replace: true });
   }, [impersonating, exitClient, refreshToken, logoutMutation, clearSession, navigate]);

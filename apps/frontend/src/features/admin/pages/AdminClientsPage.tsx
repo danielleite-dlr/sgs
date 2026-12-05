@@ -230,7 +230,7 @@ export function AdminClientsPage() {
       toast.error(payload?.errors[0]?.message ?? 'Não foi possível entrar.');
       return;
     }
-    enterClient(payload);
+    await enterClient(payload);
     navigate('/dashboard', { replace: true });
   }
 

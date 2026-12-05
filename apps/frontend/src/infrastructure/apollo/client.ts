@@ -36,3 +36,12 @@ export const apolloClient = new ApolloClient({
   },
   connectToDevTools: import.meta.env.DEV,
 });
+
+/**
+ * Esvazia o cache ao trocar de empresa (entrar/sair de um salão, sair da conta).
+ * Sem isso, a primeira leitura com cache-and-network devolve dados da empresa
+ * anterior — inclusive o `myAccess`, e com ele os módulos ligados.
+ */
+export async function clearClientCache(): Promise<void> {
+  await apolloClient.clearStore().catch(() => {});
+}
