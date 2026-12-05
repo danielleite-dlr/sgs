@@ -93,3 +93,17 @@ Integração inteira (122 suítes, 1158 testes) verde em 2026-12-05.
 - [x] `nyquist_compliant: true` set in frontmatter
 
 **Approval:** aprovado no gate local em 2026-12-05 (verificações manuais acima ficam para o 13-14, no staging)
+
+## Deploy staging
+
+- **Data:** 2026-12-05. Backup antes do deploy: `/root/sgs-backups/stg-pre-modulos-20261205-1227.sql.gz` (556 KB).
+- **Deploys:** `./scripts/deploy-staging.sh` no commit `2985023` e de novo no `0eb7bb9` (telas do Comercial na paleta). Os dois terminaram com "✓ Deploy concluído". O commit final `e7dbc66` muda só um spec de E2E.
+- **Conferências (somente leitura):**
+  - migração `20261203000000_phase13_modules` aplicada: 1 linha
+  - grupos: Clínica de estética|5, Salão de beleza|5, Studio de noivas|8
+  - empresas fora do Studio de noivas: 0 (3 empresas no total)
+  - `organization_module_overrides`: 0 linhas; RLS `t|t` (ligada e forçada)
+  - Studio JS antes × depois: contratos 63/63, comandas 124/124, grupos de noivas 64/64, leads 321/321
+  - `/login` responde 200; backend sem erro de schema nos logs
+- **CI:** run `47538112057` do commit `e7dbc66` com `success` (lint, typecheck, boot-time, frontend-unit, frontend-codegen, integration, e2e).
+  - Para ficar verde foram corrigidas falhas anteriores à fase: testes de estilo das telas do Comercial (`8db1731`) e os E2E `comercial-funil` e `comercial-formulario`, desatualizados pelo redesenho do Comercial (`0eb7bb9`, `e7dbc66`).
