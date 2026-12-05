@@ -39,12 +39,12 @@ async function roleOptionNames(): Promise<string[]> {
 describe('Cadastro de profissional por módulo (fase 13)', () => {
   afterEach(() => useAuthStore.getState().clearSession());
 
-  it('sem Eventos e noivas: sem campos de noiva e sem o papel Assistente', async () => {
+  it('sem Eventos e noivas: sem campos de noiva, sem Fixa e sem o papel Assistente', async () => {
     setModules(MODULE_IDS.filter((m) => m !== 'eventos' && m !== 'contratos'));
     renderCreate();
     expect(screen.queryByTestId('member-bridal-assistant')).toBeNull();
     expect(screen.queryByTestId('member-serves-bridal')).toBeNull();
-    expect(screen.getByTestId('member-fixed')).toBeInTheDocument();
+    expect(screen.queryByTestId('member-fixed')).toBeNull();
     expect(await roleOptionNames()).not.toContain('Assistente');
   });
 
@@ -53,6 +53,7 @@ describe('Cadastro de profissional por módulo (fase 13)', () => {
     renderCreate();
     expect(screen.getByTestId('member-bridal-assistant')).toBeInTheDocument();
     expect(screen.getByTestId('member-serves-bridal')).toBeInTheDocument();
+    expect(screen.getByTestId('member-fixed')).toBeInTheDocument();
     expect(await roleOptionNames()).toContain('Assistente');
   });
 });

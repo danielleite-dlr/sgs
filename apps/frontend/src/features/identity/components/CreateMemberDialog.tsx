@@ -193,7 +193,7 @@ export function CreateMemberDialog({
   const isProfessional = !assistant && (roleName === 'PROFESSIONAL' || alsoProfessional);
   // Quick 261118-gpm: Gerente gerencia a equipe como o Admin, todos os papéis disponíveis.
   // Fase 13: sem Eventos e noivas, nada de noiva no cadastro (papel Assistente,
-  // Assistente da Noiva e Atende noiva/debutante).
+  // Assistente da Noiva, Atende noiva/debutante e Fixa da equipe do studio).
   const eventosOn = useModuleEnabled('eventos');
   const roleOptions = eventosOn ? ROLE_OPTIONS : ROLE_OPTIONS.filter((r) => !isAssistantRole(r));
 
@@ -242,7 +242,7 @@ export function CreateMemberDialog({
             : professional && eventosOn
               ? values.isBridalAssistant
               : false,
-          isFixed: !isAssistant && professional ? values.isFixed : false,
+          isFixed: !isAssistant && professional && eventosOn ? values.isFixed : false,
           servesBridal: !isAssistant && professional && eventosOn ? values.servesBridal : false,
           categoryIds: !isAssistant && professional ? values.categoryIds : [],
           temporaryPassword: isAssistant ? null : values.temporaryPassword,
@@ -515,7 +515,7 @@ export function CreateMemberDialog({
                   />
                 )}
 
-                {isProfessional && (
+                {isProfessional && eventosOn && (
                   <FormField
                     control={form.control}
                     name="isFixed"

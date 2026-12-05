@@ -53,7 +53,7 @@ function roleLabel(t: (key: string) => string, roleName: string): string {
 
 export function ProfissionaisPage() {
   const { t } = useTranslation();
-  // Fase 13: sem Eventos e noivas, os selos de noiva somem da lista.
+  // Fase 13: sem Eventos e noivas, os selos de noiva e de fixa somem da lista.
   const eventosOn = useModuleEnabled('eventos');
   const roleName = useAuthStore((s) => s.roleName);
   const currentMemberId = useAuthStore((s) => s.memberId);
@@ -210,7 +210,7 @@ export function ProfissionaisPage() {
                         {t('team.table.bridalAssistantBadge')}
                       </Badge>
                     )}
-                    {r.isFixed && (
+                    {eventosOn && r.isFixed && (
                       <Badge variant="outline" data-testid={`member-fixed-badge-${r.id}`}>
                         {t('team.table.fixedBadge')}
                       </Badge>

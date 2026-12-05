@@ -393,7 +393,7 @@ export function MemberEditDialog({ member, open, onClose }: MemberEditDialogProp
               />
             )}
 
-            {isProfessional && (
+            {isProfessional && eventosOn && (
               <FormField
                 control={form.control}
                 name="isFixed"
