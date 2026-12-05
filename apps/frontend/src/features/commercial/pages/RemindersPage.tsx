@@ -76,7 +76,7 @@ function ReminderRow({ reminder: r, now, highlight, showOwner, onComplete, onEdi
         className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-neutral-100"
       >
         {done ? (
-          <CheckCircle2 className="h-5 w-5 text-success-600" />
+          <CheckCircle2 className="h-5 w-5 text-success-700" />
         ) : (
           <Circle className="h-5 w-5 text-neutral-400" />
         )}

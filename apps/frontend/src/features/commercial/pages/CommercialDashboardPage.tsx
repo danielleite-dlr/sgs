@@ -85,7 +85,7 @@ function StatCard({
       </div>
     </>
   );
-  const cls = cn(CARD, 'flex items-start gap-sm', to && 'transition-shadow hover:shadow-md');
+  const cls = cn(CARD, 'flex items-start gap-sm', to && 'transition-colors hover:border-primary-300');
   return to ? (
     <Link to={to} className={cls}>
       {body}

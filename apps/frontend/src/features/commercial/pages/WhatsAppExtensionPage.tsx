@@ -140,7 +140,7 @@ export function WhatsAppExtensionPage() {
             ) : status?.active ? (
               <dl className="grid grid-cols-[auto,1fr] gap-x-md gap-y-xs" data-testid="token-status">
                 <dt className="text-muted-foreground">Situação</dt>
-                <dd className="font-medium text-emerald-700">Ativo (sgsx_…{status.prefix}…)</dd>
+                <dd className="font-medium text-success-700">Ativo (sgsx_…{status.prefix}…)</dd>
                 <dt className="text-muted-foreground">Gerado em</dt>
                 <dd>{formatDateTime(status.createdAt)}</dd>
                 <dt className="text-muted-foreground">Último uso</dt>
@@ -151,7 +151,7 @@ export function WhatsAppExtensionPage() {
             )}
 
             {newToken && (
-              <div className="space-y-xs rounded-md border border-amber-300 bg-amber-50 p-sm">
+              <div className="space-y-xs rounded-md border border-warning-300 bg-warning-50 p-sm">
                 <Label htmlFor="new-token">Copie agora: este token não aparece de novo</Label>
                 <div className="flex gap-sm">
                   <Input

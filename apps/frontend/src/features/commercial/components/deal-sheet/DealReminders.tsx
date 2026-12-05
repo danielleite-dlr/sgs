@@ -89,7 +89,7 @@ function ReminderCard({ reminder, onChanged }: { reminder: CommercialReminder; o
             'mt-[2px] h-4 w-4 shrink-0',
             state === 'overdue' && 'text-error-500',
             state === 'upcoming' && 'text-primary-500',
-            state === 'done' && 'text-success-600',
+            state === 'done' && 'text-success-700',
           )}
         />
         <div className="min-w-0 flex-1">

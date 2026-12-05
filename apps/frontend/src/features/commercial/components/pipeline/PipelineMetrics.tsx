@@ -52,7 +52,7 @@ export function PipelineMetrics({ deals }: { deals: CommercialDeal[] }) {
             label="Conversas iniciadas"
           />
           <Metric
-            icon={<CheckCircle2 className="h-4 w-4 text-success-600" aria-hidden />}
+            icon={<CheckCircle2 className="h-4 w-4 text-success-700" aria-hidden />}
             value={m.won}
             extra={m.wonCents > 0 ? formatMoney(centsToDecimal(m.wonCents)) : undefined}
             label="Contratos fechados"

@@ -129,7 +129,7 @@ export function PipelineBoard({ stages, deals, onWin, onLose, onOpen, scrollRef 
       </div>
       <DragOverlay>
         {active ? (
-          <div className="w-[300px] rotate-2 cursor-grabbing rounded-lg border border-neutral-200 bg-white p-md shadow-xl">
+          <div className="w-[300px] rotate-2 cursor-grabbing rounded-lg border border-neutral-200 bg-white p-md shadow-sm ring-2 ring-primary-200">
             <DealCardBody deal={active} />
           </div>
         ) : null}

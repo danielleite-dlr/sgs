@@ -86,9 +86,9 @@ export function DealSheet({
             if ((e.target as HTMLElement | null)?.dataset?.escLocal) e.preventDefault();
           }}
           className={cn(
-            'fixed z-50 flex flex-col bg-white shadow-xl focus:outline-none',
+            'fixed z-50 flex flex-col bg-white shadow-sm focus:outline-none',
             expanded
-              ? 'left-1/2 top-1/2 h-[88vh] w-[92vw] max-w-[1000px] -translate-x-1/2 -translate-y-1/2 rounded-xl data-[state=open]:animate-in data-[state=open]:zoom-in-95'
+              ? 'left-1/2 top-1/2 h-[88vh] w-[92vw] max-w-[1000px] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-neutral-200 data-[state=open]:animate-in data-[state=open]:zoom-in-95'
               : 'inset-y-0 right-0 h-full w-full border-l border-neutral-200 sm:max-w-[480px] data-[state=open]:animate-in data-[state=open]:slide-in-from-right',
           )}
         >

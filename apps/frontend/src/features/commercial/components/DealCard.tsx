@@ -136,7 +136,7 @@ export function DealCard({ deal, openStages, onMove, onWin, onLose, onOpen }: Pr
       data-testid={`deal-${deal.id}`}
       data-overdue={deal.overdue ? 'true' : undefined}
       className={cn(
-        'group relative rounded-lg border bg-white p-md shadow-sm transition-shadow hover:shadow-md',
+        'group relative rounded-lg border bg-white p-md shadow-sm transition-colors hover:border-primary-300',
         isOpen && deal.overdue ? 'border-error-500 border-l-4' : 'border-neutral-200',
         isDragging && 'opacity-30',
       )}
