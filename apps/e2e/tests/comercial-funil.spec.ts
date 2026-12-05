@@ -62,6 +62,9 @@ test.describe('Fase 9: funil comercial até o contrato', () => {
     await page.locator('#lead-name').fill(leadName);
     await page.locator('#lead-phone').fill(randomPhone());
     await page.getByRole('button', { name: 'Salvar' }).click();
+    // Como no Atimos: o lead novo abre "Novo negócio" na hora; fechar sem criar leva à ficha.
+    await expect(page.getByRole('heading', { name: 'Novo negócio' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancelar' }).click();
     await page.waitForURL(/\/comercial\/leads\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { name: leadName }).first()).toBeVisible();
 
@@ -78,7 +81,6 @@ test.describe('Fase 9: funil comercial até o contrato', () => {
     await expect(page.getByRole('heading', { name: 'Novo negócio' })).toHaveCount(0);
 
     // ---- interação com próximo contato (lembrete) ----
-    await page.getByRole('tab', { name: 'Interações' }).click();
     await page.getByRole('button', { name: 'Registrar interação' }).click();
     await page.locator('#int-type').selectOption({ label: 'WhatsApp' });
     await page.locator('#int-next').fill(`${todayPlusDays(1)}T10:00`);
@@ -86,8 +88,7 @@ test.describe('Fase 9: funil comercial até o contrato', () => {
     await expect(page.getByRole('heading', { name: 'Registrar interação' })).toHaveCount(0);
 
     await navigateViaMenu(page, 'Comercial', 'Lembretes');
-    await page.getByRole('tab', { name: 'Próximos' }).click();
-    await expect(page.getByText(`Retomar contato com ${leadName}`)).toBeVisible();
+    await expect(page.getByText(`Retomar contato com ${leadName}`).first()).toBeVisible();
 
     // ---- pipeline: arrastar Novo -> Contato ----
     await navigateViaMenu(page, 'Comercial', 'Pipeline');
