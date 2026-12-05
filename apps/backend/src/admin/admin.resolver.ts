@@ -1,6 +1,7 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { ForbiddenException, UseGuards } from '@nestjs/common';
 import { AdminService } from './admin.service';
+import { AdminGroupsService } from './admin-groups.service';
 import { PlatformAdminGuard } from '../authz/guards/platform-admin.guard';
 import { PlatformAdmin } from '../authz/decorators/platform-admin.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -21,6 +22,7 @@ import type { JwtAccessPayload } from '../auth/types';
 export class AdminResolver {
   constructor(
     private readonly admin: AdminService,
+    private readonly groups: AdminGroupsService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -37,6 +39,7 @@ export class AdminResolver {
       salonName: string;
       ownerName: string;
       ownerEmail: string;
+      groupId: string;
       segment?: string;
     },
   ) {
@@ -111,6 +114,105 @@ export class AdminResolver {
   ) {
     await this.requireMaster(user.sub);
     return this.admin.setPlatformAccess(user.sub, input);
+  }
+
+  @Query('adminModules')
+  adminModules() {
+    return this.groups.listModules();
+  }
+
+  @Query('adminGroups')
+  adminGroups(@CurrentUser() user: JwtAccessPayload) {
+    return this.groups.listGroups(user.sub);
+  }
+
+  @Query('adminModuleChangePreview')
+  adminModuleChangePreview(
+    @CurrentUser() user: JwtAccessPayload,
+    @Args('input')
+    input: {
+      scope: 'GROUP' | 'ORGANIZATION';
+      groupId?: string | null;
+      organizationId?: string | null;
+      enabledModules: string[];
+    },
+  ) {
+    return this.groups.previewModuleChange(user.sub, input);
+  }
+
+  @Mutation('adminCreateGroup')
+  async adminCreateGroup(
+    @CurrentUser() user: JwtAccessPayload,
+    @Args('input') input: { name: string; enabledModules: string[] },
+  ) {
+    await this.requireMaster(user.sub);
+    return this.groups.createGroup(user.sub, input);
+  }
+
+  @Mutation('adminUpdateGroup')
+  async adminUpdateGroup(
+    @CurrentUser() user: JwtAccessPayload,
+    @Args('input')
+    input: {
+      groupId: string;
+      name?: string | null;
+      enabledModules?: string[] | null;
+    },
+  ) {
+    await this.requireMaster(user.sub);
+    return this.groups.updateGroup(user.sub, input);
+  }
+
+  @Mutation('adminDeleteGroup')
+  async adminDeleteGroup(
+    @CurrentUser() user: JwtAccessPayload,
+    @Args('groupId') groupId: string,
+  ) {
+    await this.requireMaster(user.sub);
+    return this.groups.deleteGroup(user.sub, groupId);
+  }
+
+  @Mutation('adminSetOrganizationGroup')
+  async adminSetOrganizationGroup(
+    @CurrentUser() user: JwtAccessPayload,
+    @Args('input') input: { organizationId: string; groupId: string },
+  ) {
+    const r = await this.groups.setOrganizationGroup(user.sub, input);
+    return this.withClient(user.sub, r);
+  }
+
+  @Mutation('adminSetOrganizationModule')
+  async adminSetOrganizationModule(
+    @CurrentUser() user: JwtAccessPayload,
+    @Args('input')
+    input: {
+      organizationId: string;
+      moduleId: string;
+      enabled?: boolean | null;
+    },
+  ) {
+    const r = await this.groups.setOrganizationModule(user.sub, {
+      ...input,
+      enabled: input.enabled ?? null,
+    });
+    return this.withClient(user.sub, r);
+  }
+
+  private async withClient(
+    adminUserId: string,
+    r: {
+      organizationId: string | null;
+      cascaded: unknown[];
+      errors: unknown[];
+    },
+  ) {
+    return {
+      client: r.organizationId
+        ? await this.admin.getClient(adminUserId, r.organizationId)
+        : null,
+      cascaded: r.cascaded,
+      errors: r.errors,
+    };
   }
 
   private async requireMaster(userId: string): Promise<void> {

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AdminService } from './admin.service';
+import { AdminGroupsService } from './admin-groups.service';
 import { AdminResolver } from './admin.resolver';
 import { PlatformAdminGuard } from '../authz/guards/platform-admin.guard';
 import { AuthModule } from '../auth/auth.module';
@@ -12,7 +13,12 @@ import { AuthModule } from '../auth/auth.module';
  */
 @Module({
   imports: [AuthModule],
-  providers: [AdminService, AdminResolver, PlatformAdminGuard],
+  providers: [
+    AdminService,
+    AdminGroupsService,
+    AdminResolver,
+    PlatformAdminGuard,
+  ],
   exports: [AdminService],
 })
 export class AdminModule {}

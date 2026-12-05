@@ -135,7 +135,10 @@ describe('AdminGroupsService', () => {
   });
 
   it('nome repetido recusa com GROUP_NAME_TAKEN', async () => {
-    const { service } = build({ groupModules: [], overrides: [] }, { clash: true });
+    const { service } = build(
+      { groupModules: [], overrides: [] },
+      { clash: true },
+    );
     const r = await service.createGroup(ADMIN, {
       name: 'Studio de noivas',
       enabledModules: [],

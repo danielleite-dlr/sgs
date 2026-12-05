@@ -1,11 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { generatePassword } from '../auth/temporary-password';
 import { PrismaService } from '../database/prisma.service';
-import { TenantContextService, isUuid } from '../database/tenant-context.service';
+import {
+  TenantContextService,
+  isUuid,
+} from '../database/tenant-context.service';
 import type { TenantPrismaClient } from '../database/types';
 import { PasswordService } from '../auth/password.service';
 import { TokenService } from '../auth/token.service';
 import type { AuthPayloadDto, UserError } from '../auth/dto/auth.payload';
+import { MODULE_IDS, isModuleId } from '../authz/modules/module-catalog';
+import { effectiveModules } from '../authz/modules/module-resolve';
 
 export interface AdminClientDto {
   organizationId: string;
@@ -23,6 +28,12 @@ export interface AdminClientDto {
   ownerLastLoginAt: Date | null;
   ownerMustChangePassword: boolean;
   memberCount: number;
+  groupId: string;
+  groupName: string;
+  /** Módulos realmente ligados (grupo + exceções, com dependências). */
+  effectiveModules: string[];
+  /** Exceções que de fato diferem do grupo (calculado na leitura). */
+  moduleExceptions: { moduleId: string; enabled: boolean }[];
 }
 
 export interface AdminClientResult {
@@ -83,26 +94,59 @@ export class AdminService {
         owner_last_login: Date | null;
         owner_must_change_pwd: boolean | null;
         member_count: bigint;
+        group_id: string;
+        group_name: string;
+        module_overrides: { moduleId: string; enabled: boolean }[] | null;
       }[]
     >`SELECT * FROM admin_list_clients(${adminUserId}::uuid)`;
 
-    return rows.map((r) => ({
-      organizationId: r.organization_id,
-      tradeName: r.trade_name,
-      legalName: r.legal_name,
-      email: r.email,
-      phone: r.phone,
-      subdomain: r.subdomain,
-      segment: r.segment,
-      status: r.status,
-      createdAt: r.created_at,
-      ownerUserId: r.owner_user_id,
-      ownerName: r.owner_name,
-      ownerEmail: r.owner_email,
-      ownerLastLoginAt: r.owner_last_login,
-      ownerMustChangePassword: r.owner_must_change_pwd ?? false,
-      memberCount: Number(r.member_count),
-    }));
+    // Módulos de todos os grupos de uma vez (poucos grupos, poucas linhas).
+    const groupRows = await this.prisma.companyGroupModule.findMany();
+    const byGroup = new Map<string, Set<string>>();
+    for (const g of groupRows) {
+      const set = byGroup.get(g.groupId) ?? new Set<string>();
+      set.add(g.moduleId);
+      byGroup.set(g.groupId, set);
+    }
+
+    return rows.map((r) => {
+      const groupSet = byGroup.get(r.group_id) ?? new Set<string>();
+      const overrides = r.module_overrides ?? [];
+      const effective = effectiveModules(groupSet, overrides);
+      return {
+        organizationId: r.organization_id,
+        tradeName: r.trade_name,
+        legalName: r.legal_name,
+        email: r.email,
+        phone: r.phone,
+        subdomain: r.subdomain,
+        segment: r.segment,
+        status: r.status,
+        createdAt: r.created_at,
+        ownerUserId: r.owner_user_id,
+        ownerName: r.owner_name,
+        ownerEmail: r.owner_email,
+        ownerLastLoginAt: r.owner_last_login,
+        ownerMustChangePassword: r.owner_must_change_pwd ?? false,
+        memberCount: Number(r.member_count),
+        groupId: r.group_id,
+        groupName: r.group_name,
+        effectiveModules: MODULE_IDS.filter((id) => effective.has(id)),
+        moduleExceptions: overrides.filter(
+          (o) =>
+            isModuleId(o.moduleId) && o.enabled !== groupSet.has(o.moduleId),
+        ),
+      };
+    });
+  }
+
+  /** Um cliente da lista, com módulos efetivos e exceções. */
+  async getClient(
+    adminUserId: string,
+    organizationId: string,
+  ): Promise<AdminClientDto | null> {
+    const all = await this.listClients(adminUserId);
+    return all.find((c) => c.organizationId === organizationId) ?? null;
   }
 
   /**
@@ -116,20 +160,48 @@ export class AdminService {
       salonName: string;
       ownerName: string;
       ownerEmail: string;
+      groupId: string;
+      /** @deprecated fase 13: ignorado. */
       segment?: string;
     },
   ): Promise<AdminClientResult> {
     const emailLower = input.ownerEmail.trim().toLowerCase();
 
     const invalid =
-      this.requireMinLength(input.salonName, 2, 'salonName', 'O nome do salão') ??
+      this.requireMinLength(
+        input.salonName,
+        2,
+        'salonName',
+        'O nome do salão',
+      ) ??
       this.requireMinLength(
         input.ownerName,
         2,
         'ownerName',
         'O nome do responsável',
       );
-    if (invalid) return { client: null, temporaryPassword: null, errors: [invalid] };
+    if (invalid)
+      return { client: null, temporaryPassword: null, errors: [invalid] };
+
+    const group = isUuid(input.groupId)
+      ? await this.prisma.companyGroup.findUnique({
+          where: { id: input.groupId },
+          select: { id: true },
+        })
+      : null;
+    if (!group) {
+      return {
+        client: null,
+        temporaryPassword: null,
+        errors: [
+          {
+            code: 'GROUP_NOT_FOUND',
+            message: 'Grupo não encontrado.',
+            field: 'groupId',
+          },
+        ],
+      };
+    }
 
     const existing = await this.prisma.user.findUnique({
       where: { email: emailLower },
@@ -200,7 +272,7 @@ export class AdminService {
           documentNumber: Date.now().toString().slice(-14), // placeholder único
           email: emailLower,
           subdomain,
-          segment: input.segment ?? 'salon',
+          groupId: group.id,
         },
       });
 
@@ -223,23 +295,7 @@ export class AdminService {
     );
 
     return {
-      client: {
-        organizationId: created.org.id,
-        tradeName: created.org.tradeName,
-        legalName: created.org.legalName,
-        email: created.org.email,
-        phone: created.org.phone,
-        subdomain: created.org.subdomain,
-        segment: created.org.segment,
-        status: created.org.status,
-        createdAt: created.org.createdAt,
-        ownerUserId: created.user.id,
-        ownerName: created.user.fullName,
-        ownerEmail: created.user.email,
-        ownerLastLoginAt: null,
-        ownerMustChangePassword: true,
-        memberCount: 1,
-      },
+      client: await this.getClient(adminUserId, created.org.id),
       temporaryPassword,
       errors: [],
     };
@@ -285,7 +341,6 @@ export class AdminService {
             ? { email: input.email.trim().toLowerCase() }
             : {}),
           ...(input.phone !== undefined ? { phone: input.phone } : {}),
-          ...(input.segment !== undefined ? { segment: input.segment } : {}),
         },
       });
 
@@ -499,7 +554,9 @@ export class AdminService {
   /** Usuários com acesso de plataforma. Exclusivo do master. */
   async listPlatformUsers(masterUserId: string): Promise<PlatformUserDto[]> {
     if (!isUuid(masterUserId)) {
-      throw new Error(`listPlatformUsers: invalid masterUserId "${masterUserId}"`);
+      throw new Error(
+        `listPlatformUsers: invalid masterUserId "${masterUserId}"`,
+      );
     }
     const rows = await this.prisma.$queryRaw<
       {
@@ -581,8 +638,7 @@ export class AdminService {
       data: {
         isPlatformAdmin: input.isPlatformAdmin,
         // Sem acesso ao painel, entrar em salão não faz sentido.
-        canAccessClientOrgs:
-          input.isPlatformAdmin && input.canAccessClientOrgs,
+        canAccessClientOrgs: input.isPlatformAdmin && input.canAccessClientOrgs,
       },
     });
     // Tokens antigos carregam as permissões velhas por até 15 minutos; revogar

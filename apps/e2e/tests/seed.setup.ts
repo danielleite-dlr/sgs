@@ -82,6 +82,14 @@ setup('seed', async () => {
 
   // (b) org + owner pela API pública
   const platform = await login(PLATFORM_EMAIL, PLATFORM_PASSWORD);
+  // Fase 13: o cadastro exige grupo; os testes E2E assumem todos os módulos ligados.
+  const groups = await gql<{ adminGroups: { id: string; name: string }[] }>(
+    `query { adminGroups { id name } }`,
+    {},
+    { token: platform.accessToken },
+  );
+  const studioGroup = groups.adminGroups.find((g) => g.name === 'Studio de noivas');
+  if (!studioGroup) throw new Error("grupo 'Studio de noivas' não encontrado");
   const ownerEmail = `e2e-owner-${suffix}@example.com`;
   const created = await gql<{
     adminCreateClient: {
@@ -97,6 +105,7 @@ setup('seed', async () => {
         salonName: `E2E Salao ${suffix}`,
         ownerName: `E2E Dono ${suffix}`,
         ownerEmail,
+        groupId: studioGroup.id,
       },
     },
     { token: platform.accessToken },

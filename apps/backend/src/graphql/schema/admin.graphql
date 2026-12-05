@@ -3,6 +3,12 @@ extend type Query {
   adminClients: [AdminClient!]!
   "Usuários com acesso de plataforma. Exclusivo do master."
   adminPlatformUsers: [PlatformUser!]!
+  "Catálogo de módulos que podem ser ligados/desligados (fase 13)."
+  adminModules: [AdminModule!]!
+  "Grupos de empresa com seus módulos e quantas empresas usam."
+  adminGroups: [AdminGroup!]!
+  "Pré-visualiza uma mudança de módulos: empresas afetadas e o que fica oculto."
+  adminModuleChangePreview(input: AdminModuleChangePreviewInput!): AdminModulePreview!
 }
 
 extend type Mutation {
@@ -18,6 +24,16 @@ extend type Mutation {
   adminSwitchToClient(input: AdminClientRefInput!): AuthPayload!
   "Concede ou revoga acesso de plataforma. Exclusivo do master."
   adminSetPlatformAccess(input: AdminSetPlatformAccessInput!): PlatformUsersPayload!
+  "Cria um grupo de empresas. Exclusivo do master."
+  adminCreateGroup(input: AdminCreateGroupInput!): AdminGroupPayload!
+  "Renomeia o grupo e/ou muda os módulos dele. Exclusivo do master."
+  adminUpdateGroup(input: AdminUpdateGroupInput!): AdminGroupPayload!
+  "Exclui um grupo sem empresas. Exclusivo do master."
+  adminDeleteGroup(groupId: UUID!): AdminDeleteGroupPayload!
+  "Troca a empresa de grupo. As exceções dela continuam valendo."
+  adminSetOrganizationGroup(input: AdminSetOrganizationGroupInput!): AdminOrganizationModulesPayload!
+  "Liga/desliga um módulo só para a empresa (exceção em relação ao grupo)."
+  adminSetOrganizationModule(input: AdminSetOrganizationModuleInput!): AdminOrganizationModulesPayload!
 }
 
 input AdminCreateClientInput {
@@ -26,7 +42,9 @@ input AdminCreateClientInput {
   "Nome do responsável, que vira o usuário ADMIN do salão."
   ownerName: String!
   ownerEmail: Email!
-  segment: String
+  "Grupo de empresas, que define os módulos da nova empresa."
+  groupId: UUID!
+  segment: String @deprecated(reason: "Fase 13: ignorado; use groupId.")
 }
 
 input AdminUpdateClientInput {
@@ -35,7 +53,7 @@ input AdminUpdateClientInput {
   legalName: String
   email: Email
   phone: String
-  segment: String
+  segment: String @deprecated(reason: "Fase 13: ignorado.")
   ownerName: String
 }
 
@@ -64,7 +82,7 @@ type AdminClient {
   email: Email!
   phone: String
   subdomain: String!
-  segment: String!
+  segment: String! @deprecated(reason: "Fase 13: use groupId/groupName.")
   status: String!
   createdAt: DateTime!
   ownerUserId: UUID
@@ -74,6 +92,12 @@ type AdminClient {
   "Responsável ainda não trocou a senha temporária."
   ownerMustChangePassword: Boolean!
   memberCount: Int!
+  groupId: UUID!
+  groupName: String!
+  "Módulos realmente ligados (grupo + exceções)."
+  effectiveModules: [String!]!
+  "Exceções que diferem do grupo."
+  moduleExceptions: [AdminModuleException!]!
 }
 
 type AdminClientPayload {
@@ -95,4 +119,96 @@ type PlatformUser {
 type PlatformUsersPayload {
   users: [PlatformUser!]!
   errors: [UserError!]!
+}
+
+"Módulo que pode ser ligado/desligado (fase 13)."
+type AdminModule {
+  id: String!
+  label: String!
+  requires: [String!]!
+}
+
+type AdminGroup {
+  id: UUID!
+  name: String!
+  enabledModules: [String!]!
+  orgCount: Int!
+}
+
+type AdminModuleException {
+  moduleId: String!
+  enabled: Boolean!
+}
+
+type AdminModuleCascade {
+  moduleId: String!
+  because: String!
+}
+
+type AdminGroupPayload {
+  group: AdminGroup
+  cascaded: [AdminModuleCascade!]!
+  errors: [UserError!]!
+}
+
+type AdminDeleteGroupPayload {
+  deleted: Boolean!
+  errors: [UserError!]!
+}
+
+type AdminOrganizationModulesPayload {
+  client: AdminClient
+  cascaded: [AdminModuleCascade!]!
+  errors: [UserError!]!
+}
+
+type AdminHiddenData {
+  organizationId: UUID!
+  tradeName: String!
+  message: String!
+}
+
+type AdminModulePreview {
+  affectedOrgCount: Int!
+  turningOff: [String!]!
+  turningOn: [String!]!
+  cascaded: [AdminModuleCascade!]!
+  hidden: [AdminHiddenData!]!
+  hiddenMoreCount: Int!
+  dependencyError: String
+}
+
+enum AdminModuleScope {
+  GROUP
+  ORGANIZATION
+}
+
+input AdminModuleChangePreviewInput {
+  scope: AdminModuleScope!
+  groupId: UUID
+  organizationId: UUID
+  enabledModules: [String!]!
+}
+
+input AdminCreateGroupInput {
+  name: String!
+  enabledModules: [String!]!
+}
+
+input AdminUpdateGroupInput {
+  groupId: UUID!
+  name: String
+  enabledModules: [String!]
+}
+
+input AdminSetOrganizationGroupInput {
+  organizationId: UUID!
+  groupId: UUID!
+}
+
+"enabled null remove a exceção (volta ao padrão do grupo)."
+input AdminSetOrganizationModuleInput {
+  organizationId: UUID!
+  moduleId: String!
+  enabled: Boolean
 }
