@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { loadEnabledModulesTx } from '../authz/modules/module-load';
 import { TenantContextService } from '../database/tenant-context.service';
 import type { TenantPrismaClient } from '../database/types';
 import { PushEventsService } from '../push/push-events.service';
@@ -409,6 +410,12 @@ export class CommercialRemindersService {
     let notified = 0;
     for (const o of orgs) {
       try {
+        // Fase 13: módulo desligado não reivindica — os lembretes ficam guardados e
+        // voltam a valer ao religar.
+        const modules = await this.tenant.runWithTenant(o.organization_id, (tx) =>
+          loadEnabledModulesTx(tx),
+        );
+        if (!modules.has('comercial')) continue;
         const due = await this.claimDueRemindersForOrg(o.organization_id, now);
         for (const r of due) {
           this.pushEvents.enqueue({

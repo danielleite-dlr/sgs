@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { BLOCKING_STATUSES } from '../../appointments/appointment-status';
 import { membersWithItemTx } from '../../authz/access/access.service';
+import { loadEnabledModulesTx } from '../../authz/modules/module-load';
 import { toCents } from '../../common/money';
 import { TenantContextService } from '../../database/tenant-context.service';
 import { EmailService } from '../../email/email.service';
@@ -88,6 +89,10 @@ export class ContractAlertsService {
     const outcome = await this.tenant.runWithTenant(
       orgId,
       async (tx) => {
+        // Fase 13: Contratos desligado não roda (nem reivindica o dia): nada é criado
+        // nem resolvido; os alertas voltam a valer ao religar.
+        const modules = await loadEnabledModulesTx(tx);
+        if (!modules.has('contratos')) return null;
         const org = await tx.organization.findUnique({
           where: { id: orgId },
           select: { timezone: true, tradeName: true },

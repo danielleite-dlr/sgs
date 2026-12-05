@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Client } from '@prisma/client';
+import { loadEnabledModulesTx } from '../authz/modules/module-load';
 import { mapBridalError } from '../bridal/bridal-errors';
 import { ClientFieldError, createClientTx, updateClientTx } from '../clients/client-tx';
 import { ContractsService } from '../contracts/contracts.service';
@@ -138,6 +139,20 @@ export class CommercialWinService {
     if (deal.status !== 'open') {
       throw new CommercialError('DEAL_CLOSED', 'Este negócio já foi encerrado.', 'dealId');
     }
+
+    // Fase 13 (D-22): sem Contratos, ganhar só cadastra/vincula a cliente e fecha o negócio:
+    // sem pacote, data do evento, beneficiária, contrato ou sinal (Pacotes off também ignora o pacote).
+    const modules = await loadEnabledModulesTx(tx);
+    if (!modules.has('contratos')) {
+      const clientOnly = await this.resolveClient(tx, orgId, deal.lead, input.client);
+      await this.markWonTx(tx, orgId, viewer, deal, input, {
+        contractId: null,
+        clientId: clientOnly,
+        note: 'Negócio ganho: cliente cadastrada.',
+      });
+      return { contractId: null, clientId: clientOnly, errors: [] };
+    }
+
     if (!deal.packageId) {
       throw new CommercialError(
         'PACKAGE_REQUIRED',
@@ -203,21 +218,39 @@ export class CommercialWinService {
       );
     }
 
+    await this.markWonTx(tx, orgId, viewer, deal, input, {
+      contractId,
+      clientId,
+      note: 'Negócio ganho: contrato criado',
+    });
+
+    return { contractId, clientId, errors: [] };
+  }
+
+  /** Fecha o negócio como ganho (etapa Ganho, vínculos, nota de sistema e follow-ups). */
+  private async markWonTx(
+    tx: TenantPrismaClient,
+    orgId: string,
+    viewer: CommercialViewer,
+    deal: { id: string; lead: { id: string } },
+    input: WinCommercialDealDto,
+    won: { contractId: string | null; clientId: string; note: string },
+  ): Promise<void> {
     await ensureDefaultStagesTx(tx, orgId);
-    const won = await tx.commercialStage.findFirst({ where: { kind: 'won' } });
-    if (!won) throw new CommercialError('STAGE_NOT_FOUND', 'Etapa Ganho não encontrada.');
+    const stage = await tx.commercialStage.findFirst({ where: { kind: 'won' } });
+    if (!stage) throw new CommercialError('STAGE_NOT_FOUND', 'Etapa Ganho não encontrada.');
 
     const now = new Date();
     await tx.commercialDeal.update({
       where: { id: deal.id },
       data: {
         status: 'won',
-        stageId: won.id,
+        stageId: stage.id,
         stageEnteredAt: now,
         closedAt: now,
         lastInteractionAt: now,
-        wonContractId: contractId,
-        wonClientId: clientId,
+        wonContractId: won.contractId,
+        wonClientId: won.clientId,
         ...(input.beneficiaryName !== undefined && clean(input.beneficiaryName)
           ? { beneficiaryName: clean(input.beneficiaryName) }
           : {}),
@@ -226,17 +259,15 @@ export class CommercialWinService {
     await tx.commercialInteraction.create({
       data: {
         organizationId: orgId,
-        leadId: lead.id,
+        leadId: deal.lead.id,
         dealId: deal.id,
         type: SYSTEM_INTERACTION,
-        notes: 'Negócio ganho: contrato criado',
+        notes: won.note,
         occurredAt: now,
         createdBy: viewer.memberId,
       },
     });
     await closeAutoFollowUps(tx, deal.id, now);
-
-    return { contractId, clientId, errors: [] };
   }
 
   /** Cliente ligada ao lead, cliente do SGS com o mesmo contato, ou nova cliente (nessa ordem). */
