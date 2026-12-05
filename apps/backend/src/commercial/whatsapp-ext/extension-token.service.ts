@@ -101,6 +101,8 @@ export class CommercialExtensionTokenService {
         select: { status: true },
       });
       const access = await this.access.loadTx(tx, orgId, row.memberId);
+      // Fase 13: Comercial desligado = token inválido (401), sem revogar; religar volta a aceitar.
+      if (!access || !access.enabledModules.has('comercial')) return { row, org, access: null };
       const now = Date.now();
       if (!row.lastUsedAt || now - row.lastUsedAt.getTime() > TOUCH_EVERY_MS) {
         await tx.commercialExtensionToken.update({

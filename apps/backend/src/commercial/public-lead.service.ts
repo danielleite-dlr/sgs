@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { assertModuleEnabledTx } from '../authz/modules/module-load';
 import { isUuid, TenantContextService } from '../database/tenant-context.service';
 import type { TenantPrismaClient } from '../database/types';
 import { isDealKind } from './commercial-constants';
@@ -31,6 +32,8 @@ export class PublicLeadService {
 
   /** Carrega as configurações no tenant da URL; qualquer falha vira o mesmo 404. */
   private async load(tx: TenantPrismaClient, orgId: string, token: string) {
+    // Fase 13: Comercial desligado = mesmo 404 da página desativada; nada é gravado.
+    await assertModuleEnabledTx(tx, 'comercial', notFound);
     const rows = await tx.commercialFormSettings.findMany({ where: { organizationId: orgId } });
     const s = rows[0];
     if (!s || !tokenMatches(token, s.token, s.isActive)) throw notFound();

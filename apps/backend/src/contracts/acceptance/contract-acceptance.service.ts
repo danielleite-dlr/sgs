@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { normalizeCpf, validateCpf } from '../../clients/cpf.util';
+import { assertModuleEnabledTx } from '../../authz/modules/module-load';
 import { recordAudit } from '../../common/audit-log';
 import { isUuid, TenantContextService } from '../../database/tenant-context.service';
 import type { TenantPrismaClient } from '../../database/types';
@@ -146,6 +147,8 @@ export class ContractAcceptanceService {
   async view(orgId: string, token: string): Promise<PublicContractView> {
     if (!isUuid(orgId)) throw this.notFound();
     return this.tenant.runWithTenant(orgId, async (tx) => {
+      // Fase 13: Contratos desligado responde igual a link inválido; religar volta a valer.
+      await assertModuleEnabledTx(tx, 'contratos', () => this.notFound());
       const t = await this.findToken(tx, token);
       if (t.version !== t.current_version) throw this.notFound();
       const org = await this.orgInfo(tx, orgId);
@@ -194,6 +197,7 @@ export class ContractAcceptanceService {
 
     try {
       return await this.tenant.runWithTenant(orgId, async (tx) => {
+        await assertModuleEnabledTx(tx, 'contratos', () => this.notFound());
         const t = await this.findToken(tx, token);
         const locked = await lockContract(tx, t.contract_id);
         if (t.version !== locked.current_version) throw this.notFound();
@@ -265,6 +269,7 @@ export class ContractAcceptanceService {
   async pdfDataForToken(orgId: string, token: string): Promise<ContractPdfData> {
     if (!isUuid(orgId)) throw this.notFound();
     return this.tenant.runWithTenant(orgId, async (tx) => {
+      await assertModuleEnabledTx(tx, 'contratos', () => this.notFound());
       const t = await this.findToken(tx, token);
       const data = await this.buildPdfData(tx, orgId, t.contract_id, t.version_id);
       if (!data || !data.acceptance) throw this.notFound();
