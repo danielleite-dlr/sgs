@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { TenantPrismaClient } from '../database/types';
 import { fromCents, toCents } from '../common/money';
 import { computeComandaTotals, coveredCents } from './comanda-math';
+import { loadEnabledModulesTx } from '../authz/modules/module-load';
 import {
   isTrialSettledAtEvent,
   linkableTrialContract,
@@ -240,7 +241,11 @@ export async function loadComandaViews(
   if (ids.length === 0) return [];
   const rows = await findRows(tx, ids);
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const balances = await creditBalances(tx, [...new Set(rows.map((r) => r.clientId))]);
+  // Fase 13: crédito de cliente é do Financeiro; desligado, o saldo nem é lido.
+  const modules = await loadEnabledModulesTx(tx);
+  const balances = modules.has('financeiro')
+    ? await creditBalances(tx, [...new Set(rows.map((r) => r.clientId))])
+    : new Map<string, number>();
   const commissionRows = await findCommissionRows(
     tx,
     rows.map((r) => r.id),

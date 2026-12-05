@@ -5,6 +5,8 @@ import { TenantContextService } from '../database/tenant-context.service';
 import type { TenantPrismaClient } from '../database/types';
 import type { TenantContext } from '../authz/decorators/current-tenant.decorator';
 import { AccessService } from '../authz/access/access.service';
+import { loadEnabledModulesTx } from '../authz/modules/module-load';
+import type { ModuleId } from '../authz/modules/module-catalog';
 import {
   canGrantDiscount,
   DISCOUNT_FORBIDDEN_MESSAGE,
@@ -35,6 +37,20 @@ import {
   loadComandaViews,
   type ComandaView,
 } from './comanda-serialize';
+
+/**
+ * Fase 13: módulo desligado bloqueia só entrada nova na comanda; fechamento e reabertura
+ * gravam tudo para o livro ficar íntegro ao religar (D-03).
+ */
+async function assertModuleOn(
+  tx: TenantPrismaClient,
+  id: ModuleId,
+  message: string,
+  field: string,
+): Promise<void> {
+  const modules = await loadEnabledModulesTx(tx);
+  if (!modules.has(id)) throw new ComandaError('MODULE_DISABLED', message, field);
+}
 
 export interface ComandaUserError {
   code: string;
@@ -242,6 +258,12 @@ export class ComandasService {
           serviceVariantId: input.serviceVariantId,
         });
       } else if (input.kind === 'product') {
+        await assertModuleOn(
+          tx,
+          'produtos',
+          'Produtos e estoque está desligado para a empresa.',
+          'productId',
+        );
         if (!input.productId) {
           throw new ComandaError('PRODUCT_NOT_FOUND', 'Escolha um produto.', 'productId');
         }
@@ -289,6 +311,12 @@ export class ComandasService {
     itemId: string,
   ): Promise<ComandaPayload> {
     return this.mutate(orgId, comandaId, async (tx) => {
+      await assertModuleOn(
+        tx,
+        'contratos',
+        'Contratos está desligado para a empresa.',
+        'contractId',
+      );
       const item = await tx.comandaItem.findFirst({
         where: { id: itemId, comandaId },
         select: {
@@ -337,6 +365,12 @@ export class ComandasService {
     },
   ): Promise<ComandaPayload> {
     return this.mutate(orgId, input.comandaId, async (tx) => {
+      await assertModuleOn(
+        tx,
+        'pacotes',
+        'Pacotes está desligado para a empresa.',
+        'packageId',
+      );
       const items = await expandPackageItems(tx, {
         orgId,
         comandaId: input.comandaId,
@@ -359,6 +393,14 @@ export class ComandasService {
         throw new ComandaError(
           'INVALID_METHOD',
           'Forma de pagamento inválida.',
+          'method',
+        );
+      }
+      if (input.method === CLIENT_CREDIT_METHOD) {
+        await assertModuleOn(
+          tx,
+          'financeiro',
+          'Crédito de cliente não está disponível.',
           'method',
         );
       }
