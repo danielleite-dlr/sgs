@@ -3,6 +3,7 @@ import { CANCELLABLE_STATUSES, BLOCKING_STATUSES } from '../appointments/appoint
 import { parseAppointmentInterval } from '../appointments/appointments.service';
 import { acquireScheduleLocks, assertSlotFree } from '../appointments/scheduling-guard';
 import { createVisitTx } from '../appointments/visits';
+import { loadEnabledModulesTx } from '../authz/modules/module-load';
 import type { TenantPrismaClient } from '../database/types';
 import { BridalError } from './bridal-errors';
 import type { TimelineOverrideInput } from './timeline/timeline-guard';
@@ -101,7 +102,11 @@ export async function createBridalScheduleTx(
   // Validação + agrupamento por (pessoa, finalidade), preservando a ordem de entrada.
   const buckets = new Map<
     string,
-    { groupMemberId: string; purpose: 'event' | 'trial'; items: BridalScheduleItemInput[] }
+    {
+      groupMemberId: string;
+      purpose: 'event' | 'trial';
+      items: BridalScheduleItemInput[];
+    }
   >();
   for (const item of items) {
     if (!memberById.has(item.groupMemberId)) {
@@ -234,24 +239,32 @@ export async function createBridalScheduleTx(
   }
 
   const appointmentIds: string[] = [];
+  // Fase 13: Eventos está ligado aqui por definição, mas Comanda e caixa pode não estar.
+  const modules = await loadEnabledModulesTx(tx);
   for (const bucket of buckets.values()) {
     const m = memberById.get(bucket.groupMemberId)!;
     const coverage = m.coveredByContract
       ? await coveragePriceMapTx(tx, group.id, m.id, bucket.purpose)
       : null;
     const deposit = bucket.purpose === 'event' ? depositByMember.get(m.id) : undefined;
-    const visit = await createVisitTx(tx, orgId, memberId, {
-      clientId: m.clientId,
-      timelineOverride: input.timelineOverride ?? null,
-      items: bucket.items.map((i) => ({
-        serviceId: i.serviceId,
-        professionalId: i.professionalId,
-        startsAt: i.startsAt,
-        endsAt: i.endsAt,
-      })),
-      deposit: deposit ? { amount: deposit.amount, method: deposit.method } : null,
-      bridal: { groupId: group.id, purpose: bucket.purpose, coverage },
-    });
+    const visit = await createVisitTx(
+      tx,
+      orgId,
+      memberId,
+      {
+        clientId: m.clientId,
+        timelineOverride: input.timelineOverride ?? null,
+        items: bucket.items.map((i) => ({
+          serviceId: i.serviceId,
+          professionalId: i.professionalId,
+          startsAt: i.startsAt,
+          endsAt: i.endsAt,
+        })),
+        deposit: deposit ? { amount: deposit.amount, method: deposit.method } : null,
+        bridal: { groupId: group.id, purpose: bucket.purpose, coverage },
+      },
+      modules,
+    );
     appointmentIds.push(...visit.appointmentIds);
   }
 
@@ -307,10 +320,22 @@ export async function rebuildTravelBlocksTx(
     const first = new Date(Math.min(...mine.map((a) => a.startsAt.getTime())));
     const last = new Date(Math.max(...mine.map((a) => a.endsAt.getTime())));
     const windows: { startsAt: Date; endsAt: Date }[] = [];
-    if (before > 0) windows.push({ startsAt: new Date(first.getTime() - before * MIN), endsAt: first });
-    if (after > 0) windows.push({ startsAt: last, endsAt: new Date(last.getTime() + after * MIN) });
+    if (before > 0)
+      windows.push({
+        startsAt: new Date(first.getTime() - before * MIN),
+        endsAt: first,
+      });
+    if (after > 0)
+      windows.push({
+        startsAt: last,
+        endsAt: new Date(last.getTime() + after * MIN),
+      });
     for (const w of windows) {
-      await assertSlotFree(tx, { professionalId, startsAt: w.startsAt, endsAt: w.endsAt });
+      await assertSlotFree(tx, {
+        professionalId,
+        startsAt: w.startsAt,
+        endsAt: w.endsAt,
+      });
       await tx.timeBlock.create({
         data: {
           organizationId: orgId,

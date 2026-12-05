@@ -16,6 +16,7 @@ import {
   type WebPushKeys,
 } from './push.types';
 import { resolvePushTargets } from './resolve-push-targets';
+import { loadEnabledModulesTx } from '../authz/modules/module-load';
 
 export interface PushDispatchResult {
   sent: number;
@@ -43,7 +44,9 @@ export class PushService {
   constructor(
     private readonly tenant: TenantContextService,
     @Inject(PUSH_PROVIDER) private readonly provider: PushProvider,
-    @Optional() @Inject(WEBPUSH_PROVIDER) private readonly webPush?: PushProvider,
+    @Optional()
+    @Inject(WEBPUSH_PROVIDER)
+    private readonly webPush?: PushProvider,
   ) {}
 
   async dispatch(job: PushJob): Promise<PushDispatchResult> {
@@ -123,6 +126,9 @@ export class PushService {
         'agenda',
       );
 
+      // Fase 13: sem Eventos e noivas o push não leva dados do grupo de noiva.
+      const modules = await loadEnabledModulesTx(tx);
+      const showBridal = modules.has('eventos');
       const views: PushAppointmentView[] = rows.map((r) => ({
         id: r.id,
         professionalId: r.professionalId,
@@ -130,19 +136,23 @@ export class PushService {
         clientName: r.client.fullName,
         serviceName: r.service.name,
         startsAt: r.startsAt,
-        bridalGroup: r.bridalGroup
-          ? {
-              id: r.bridalGroup.id,
-              name: r.bridalGroup.name,
-              eventKind: r.bridalGroup.eventKind,
-              eventDate: r.bridalGroup.eventDate,
-              brideName: r.bridalGroup.members[0]?.client.fullName ?? null,
-            }
-          : null,
+        bridalGroup:
+          showBridal && r.bridalGroup
+            ? {
+                id: r.bridalGroup.id,
+                name: r.bridalGroup.name,
+                eventKind: r.bridalGroup.eventKind,
+                eventDate: r.bridalGroup.eventDate,
+                brideName: r.bridalGroup.members[0]?.client.fullName ?? null,
+              }
+            : null,
       }));
 
       const targets = resolvePushTargets({
-        appointments: rows.map((r) => ({ id: r.id, professionalId: r.professionalId })),
+        appointments: rows.map((r) => ({
+          id: r.id,
+          professionalId: r.professionalId,
+        })),
         managerMemberIds: managers.filter((m) => withAgenda.has(m.id)).map((m) => m.id),
         activeMemberIds: new Set(activeProfs.filter((m) => withAgenda.has(m.id)).map((m) => m.id)),
         actorMemberId: job.actorMemberId,
@@ -150,7 +160,10 @@ export class PushService {
       if (targets.length === 0) return { skipped: 'no-targets' as const };
 
       const tokens = await tx.deviceToken.findMany({
-        where: { memberId: { in: targets.map((t) => t.memberId) }, provider: { in: channels } },
+        where: {
+          memberId: { in: targets.map((t) => t.memberId) },
+          provider: { in: channels },
+        },
         select: {
           id: true,
           memberId: true,
@@ -215,10 +228,16 @@ export class PushService {
 
       const ownerId = reminder.deal ? reminder.deal.assigneeMemberId : reminder.createdBy;
       const managers = await tx.member.findMany({
-        where: { status: 'active', deletedAt: null, role: { name: { in: MANAGER_ROLES } } },
+        where: {
+          status: 'active',
+          deletedAt: null,
+          role: { name: { in: MANAGER_ROLES } },
+        },
         select: { id: true },
       });
-      const candidateIds = [...new Set([...(ownerId ? [ownerId] : []), ...managers.map((m) => m.id)])];
+      const candidateIds = [
+        ...new Set([...(ownerId ? [ownerId] : []), ...managers.map((m) => m.id)]),
+      ];
       // Fase 10: acesso efetivo a comercial-lembretes (dono Profissional que ganhou o item recebe).
       const eligible = await membersWithItemTx(tx, candidateIds, 'comercial-lembretes');
       const memberIds = [...eligible];
@@ -242,7 +261,14 @@ export class PushService {
 
       const tokens = await tx.deviceToken.findMany({
         where: { memberId: { in: memberIds }, provider: { in: channels } },
-        select: { id: true, memberId: true, token: true, provider: true, p256dh: true, auth: true },
+        select: {
+          id: true,
+          memberId: true,
+          token: true,
+          provider: true,
+          p256dh: true,
+          auth: true,
+        },
       });
       const items: SendItem[] = [];
       const seen = new Set<string>();
@@ -281,7 +307,11 @@ export class PushService {
                 ? await this.webPush!.send(item.token, item.message, item.keys)
                 : await this.provider.send(item.token, item.message);
           } catch (e) {
-            result = { status: 'failed', retryable: true, reason: (e as Error).message };
+            result = {
+              status: 'failed',
+              retryable: true,
+              reason: (e as Error).message,
+            };
           }
           return { item, result };
         }),
@@ -326,4 +356,5 @@ export class PushService {
       throw new Error('Push indisponível: nova tentativa');
     }
     return { sent, invalid: invalidIds.length, failed };
-  }}
+  }
+}

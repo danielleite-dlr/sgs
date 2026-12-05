@@ -23,6 +23,8 @@ import {
   type TimelineOverrideInput,
 } from "../bridal/timeline/timeline-guard";
 import { parseAppointmentInterval } from "./appointments.service";
+import type { ModuleId } from "../authz/modules/module-catalog";
+import { AGENDA_MODULE_MESSAGES } from "./appointment-modules";
 import {
   SchedulingError,
   acquireScheduleLocks,
@@ -65,14 +67,54 @@ export interface CreateVisitInput {
  * dia local, quick 261124-owd) + itens de serviço + sinal opcional,
  * tudo na transação do chamador (`runWithTenant(..., SCHEDULE_TX_OPTIONS)`).
  * Qualquer erro lançado desfaz tudo (D-05, D-03).
+ *
+ * Fase 13 (D-20): sem Comanda e caixa a visita só marca os horários.
  */
 export async function createVisitTx(
   tx: TenantPrismaClient,
   orgId: string,
   memberId: string,
   input: CreateVisitInput,
-): Promise<{ appointmentIds: string[]; comandaId: string }> {
+  modules: ReadonlySet<ModuleId>,
+): Promise<{ appointmentIds: string[]; comandaId: string | null }> {
   const { items } = input;
+  if (!modules.has("comanda")) {
+    if (input.deposit) {
+      throw new SchedulingError(
+        "MODULE_DISABLED",
+        AGENDA_MODULE_MESSAGES.deposit,
+        "deposit",
+      );
+    }
+    if (input.discount) {
+      throw new SchedulingError(
+        "MODULE_DISABLED",
+        AGENDA_MODULE_MESSAGES.discount,
+        "discount",
+      );
+    }
+    if (input.packageId) {
+      throw new SchedulingError(
+        "MODULE_DISABLED",
+        AGENDA_MODULE_MESSAGES.packageNoComanda,
+        "packageId",
+      );
+    }
+  }
+  if (input.packageId && !modules.has("pacotes")) {
+    throw new SchedulingError(
+      "MODULE_DISABLED",
+      AGENDA_MODULE_MESSAGES.packageOff,
+      "packageId",
+    );
+  }
+  if (input.bridal && !modules.has("eventos")) {
+    throw new SchedulingError(
+      "MODULE_DISABLED",
+      AGENDA_MODULE_MESSAGES.bridal,
+      "bridal",
+    );
+  }
   if (input.bridal && input.packageId) {
     throw new SchedulingError(
       "PACKAGE_NOT_ALLOWED",
@@ -258,6 +300,11 @@ export async function createVisitTx(
   }
   const ids = created.map((c) => c.id);
 
+  // Fase 13 (D-20): sem Comanda e caixa não abre/reaproveita comanda nem cria itens.
+  // A cobertura do contrato (bridal.coverage) só vira preço dentro da comanda, então
+  // fica sem efeito aqui; o vínculo contractId do agendamento continua gravado.
+  if (!modules.has("comanda")) return { appointmentIds: ids, comandaId: null };
+
   // quick 261124-owd: reaproveita a comanda aberta da cliente no mesmo dia local.
   const reusedId = await findReusableComandaTx(tx, {
     clientId: input.clientId,
@@ -351,7 +398,12 @@ export async function createVisitTx(
   }
   await recalcComandaTotal(tx, comandaId);
   if (input.discount) {
-    await grantVisitDiscountTx(tx, { orgId, comandaId, memberId, input: input.discount });
+    await grantVisitDiscountTx(tx, {
+      orgId,
+      comandaId,
+      memberId,
+      input: input.discount,
+    });
   }
 
   if (input.deposit && depositCents > 0) {

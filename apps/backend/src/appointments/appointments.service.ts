@@ -3,8 +3,15 @@ import { fromCents, toCents } from "../common/money";
 import { TenantContextService } from "../database/tenant-context.service";
 import {
   SETTABLE_STATUSES,
+  canCompleteWithoutComanda,
   canTransition,
 } from "./appointment-status";
+import {
+  AGENDA_MODULE_MESSAGES,
+  maskAppointmentForModules,
+} from "./appointment-modules";
+import { loadEnabledModulesTx } from "../authz/modules/module-load";
+import type { ModuleId } from "../authz/modules/module-catalog";
 import {
   SCHEDULE_TX_OPTIONS,
   SchedulingError,
@@ -18,7 +25,10 @@ import { findBridalAutoLinkTx } from "../bridal/bridal-autolink";
 import { rebuildTravelBlocksTx } from "../bridal/bridal-schedule";
 import { PushEventsService } from "../push/push-events.service";
 import { AccessService } from "../authz/access/access.service";
-import { canGrantDiscount, DISCOUNT_FORBIDDEN_MESSAGE } from "../comandas/comanda-discount-tx";
+import {
+  canGrantDiscount,
+  DISCOUNT_FORBIDDEN_MESSAGE,
+} from "../comandas/comanda-discount-tx";
 import type { PushJob } from "../push/push.types";
 
 export interface CreateAppointmentInput {
@@ -110,8 +120,21 @@ export function serializeAppointment<
   };
 }
 
-const ok = (row: { depositAmount?: unknown }): AppointmentPayload => ({
-  appointment: serializeAppointment(row) as unknown as Record<string, unknown>,
+/** Serializa e esconde o que é de módulo desligado (fase 13, D-03). */
+const present = (
+  row: { depositAmount?: unknown },
+  modules: ReadonlySet<ModuleId>,
+): Record<string, unknown> =>
+  maskAppointmentForModules(
+    serializeAppointment(row) as unknown as Record<string, unknown>,
+    modules,
+  );
+
+const ok = (
+  row: { depositAmount?: unknown },
+  modules: ReadonlySet<ModuleId>,
+): AppointmentPayload => ({
+  appointment: present(row, modules),
   errors: [],
 });
 
@@ -165,8 +188,9 @@ export class AppointmentsService {
     const interval = parseAppointmentInterval(filters.startsAt, filters.endsAt);
     if (!interval) return [];
 
-    const rows = await this.tenant.runWithTenant(orgId, (tx) =>
-      tx.appointment.findMany({
+    return this.tenant.runWithTenant(orgId, async (tx) => {
+      const modules = await loadEnabledModulesTx(tx);
+      const rows = await tx.appointment.findMany({
         where: {
           startsAt: { lt: interval.endsAt },
           endsAt: { gt: interval.startsAt },
@@ -176,9 +200,9 @@ export class AppointmentsService {
         },
         orderBy: [{ startsAt: "asc" }, { createdAt: "asc" }],
         include: APPOINTMENT_INCLUDE,
-      }),
-    );
-    return rows.map(serializeAppointment);
+      });
+      return rows.map((r) => present(r, modules));
+    });
   }
 
   async create(
@@ -212,41 +236,55 @@ export class AppointmentsService {
     input: CreateVisitInput,
   ): Promise<VisitPayload> {
     // D-03: só quem tem "Conceder desconto" (item ligado + permissão) pode dar desconto.
-    if (input.discount && !canGrantDiscount(await this.access.load(orgId, memberId))) {
+    if (
+      input.discount &&
+      !canGrantDiscount(await this.access.load(orgId, memberId))
+    ) {
       return {
         appointments: [],
         comandaId: null,
-        errors: [{ code: "DISCOUNT_FORBIDDEN", message: DISCOUNT_FORBIDDEN_MESSAGE, field: "discount" }],
+        errors: [
+          {
+            code: "DISCOUNT_FORBIDDEN",
+            message: DISCOUNT_FORBIDDEN_MESSAGE,
+            field: "discount",
+          },
+        ],
       };
     }
     const result = await this.tenant
       .runWithTenant(
         orgId,
         async (tx) => {
+          const modules = await loadEnabledModulesTx(tx);
           // Pessoa de grupo agendada pela agenda no dia do evento entra no grupo (261124-mkp).
+          // Fase 13: sem Eventos e noivas não há auto-vínculo.
           const first = input.items?.[0];
           const autoLink =
-            !input.bridal && !input.packageId && first
-              ? await findBridalAutoLinkTx(tx, input.clientId, new Date(first.startsAt))
+            modules.has("eventos") && !input.bridal && !input.packageId && first
+              ? await findBridalAutoLinkTx(
+                  tx,
+                  input.clientId,
+                  new Date(first.startsAt),
+                )
               : null;
           const r = await createVisitTx(
             tx,
             orgId,
             memberId,
             autoLink ? { ...input, bridal: autoLink } : input,
+            modules,
           );
-          if (autoLink) await rebuildTravelBlocksTx(tx, orgId, memberId, autoLink.groupId);
+          if (autoLink)
+            await rebuildTravelBlocksTx(tx, orgId, memberId, autoLink.groupId);
           const rows = await tx.appointment.findMany({
             where: { id: { in: r.appointmentIds } },
             include: APPOINTMENT_INCLUDE,
             orderBy: [{ startsAt: "asc" }, { createdAt: "asc" }],
           });
           return {
-            appointments: rows.map(serializeAppointment) as unknown as Record<
-              string,
-              unknown
-            >[],
-            comandaId: r.comandaId as string | null,
+            appointments: rows.map((row) => present(row, modules)),
+            comandaId: r.comandaId,
             errors: [] as AppointmentUserError[],
           };
         },
@@ -296,6 +334,7 @@ export class AppointmentsService {
       .runWithTenant(
         orgId,
         async (tx) => {
+          const modules = await loadEnabledModulesTx(tx);
           const { id } = await moveAppointmentTx(tx, orgId, memberId, {
             id: input.id,
             professionalId: input.professionalId,
@@ -307,7 +346,7 @@ export class AppointmentsService {
             include: APPOINTMENT_INCLUDE,
           });
           if (!updated) throw notFound();
-          return ok(updated);
+          return ok(updated, modules);
         },
         SCHEDULE_TX_OPTIONS,
       )
@@ -325,7 +364,25 @@ export class AppointmentsService {
           where: { id: input.id },
         });
         if (!current) throw notFound();
-        if (
+        const modules = await loadEnabledModulesTx(tx);
+        if (input.status === "completed") {
+          // Fase 13 (D-20): com Comanda e caixa, concluir é pelo fechamento da comanda;
+          // sem o módulo, a agenda conclui direto (só status, sem dinheiro).
+          if (modules.has("comanda")) {
+            throw new SchedulingError(
+              "INVALID_STATUS_TRANSITION",
+              AGENDA_MODULE_MESSAGES.completeWithComanda,
+              "status",
+            );
+          }
+          if (!canCompleteWithoutComanda(current.status)) {
+            throw new SchedulingError(
+              "INVALID_STATUS_TRANSITION",
+              "Mudança de status não permitida.",
+              "status",
+            );
+          }
+        } else if (
           !isIn(SETTABLE_STATUSES, input.status) ||
           !canTransition(current.status, input.status)
         ) {
@@ -340,7 +397,7 @@ export class AppointmentsService {
           data: { status: input.status },
           include: APPOINTMENT_INCLUDE,
         });
-        return ok(updated);
+        return ok(updated, modules);
       })
       .catch(fail);
   }
@@ -379,6 +436,7 @@ export class AppointmentsService {
 
     const result = await this.tenant
       .runWithTenant(orgId, async (tx) => {
+        const modules = await loadEnabledModulesTx(tx);
         await cancelAppointmentTx(tx, {
           appointmentId: input.id,
           memberId,
@@ -390,7 +448,7 @@ export class AppointmentsService {
           include: APPOINTMENT_INCLUDE,
         });
         if (!updated) throw notFound();
-        return ok(updated);
+        return ok(updated, modules);
       })
       .catch(fail);
     if (result.errors.length === 0 && result.appointment && tag !== "no_show") {
