@@ -52,11 +52,16 @@ import {
   useAdminSwitchToClientMutation,
 } from '../api/admin.api';
 import type { AdminClient } from '../api/admin.api';
+import { useAdminGroupsQuery } from '../api/admin-groups.api';
+import { ClientModulesSection } from '../components/ClientModulesSection';
+import { NATIVE_SELECT_CLASS } from '@/lib/field-classes';
 
 const createSchema = z.object({
   salonName: z.string().min(2, 'Informe o nome do salão.'),
   ownerName: z.string().min(2, 'Informe o nome do responsável.'),
   ownerEmail: z.string().email('E-mail inválido.'),
+  // Fase 13 (D-15): o grupo define os módulos da empresa nova.
+  groupId: z.string().uuid({ message: 'Escolha o grupo da empresa.' }),
 });
 
 const editSchema = z.object({
@@ -94,6 +99,8 @@ export function AdminClientsPage() {
   const [resetPassword] = useAdminResetClientPasswordMutation();
   const [switchToClient] = useAdminSwitchToClientMutation();
   const { enterClient } = useAuth();
+  const { data: groupsData } = useAdminGroupsQuery();
+  const groups = groupsData?.adminGroups ?? [];
 
   const canAccessClientOrgs = useAuthStore((s) => s.canAccessClientOrgs);
 
@@ -117,7 +124,7 @@ export function AdminClientsPage() {
 
   function openCreate() {
     setFormError(null);
-    createForm.reset({ salonName: '', ownerName: '', ownerEmail: '' });
+    createForm.reset({ salonName: '', ownerName: '', ownerEmail: '', groupId: '' });
     setCreateOpen(true);
   }
 
@@ -239,6 +246,10 @@ export function AdminClientsPage() {
   }
 
   const clients = data?.adminClients ?? [];
+  // Depois de mudar grupo/módulos a lista volta do servidor; a edição lê a versão nova.
+  const editingClient = editing
+    ? (clients.find((c) => c.organizationId === editing.organizationId) ?? editing)
+    : null;
 
   return (
     <>
@@ -287,6 +298,7 @@ export function AdminClientsPage() {
               <TableRow>
                 <TableHead>Salão</TableHead>
                 <TableHead>Responsável</TableHead>
+                <TableHead>Grupo</TableHead>
                 <TableHead>Situação</TableHead>
                 <TableHead>Equipe</TableHead>
                 <TableHead>Último acesso</TableHead>
@@ -310,6 +322,7 @@ export function AdminClientsPage() {
                       {c.ownerEmail ?? '—'}
                     </span>
                   </TableCell>
+                  <TableCell>{c.groupName}</TableCell>
                   <TableCell>
                     <div className="flex flex-col items-start gap-1">
                       {c.status === 'active' ? (
@@ -424,6 +437,31 @@ export function AdminClientsPage() {
                 aparece uma vez.
               </p>
             </div>
+            <div className="space-y-1">
+              <Label htmlFor="groupId">Grupo</Label>
+              <select
+                id="groupId"
+                data-testid="create-client-group"
+                className={NATIVE_SELECT_CLASS}
+                aria-invalid={!!createForm.formState.errors.groupId}
+                {...createForm.register('groupId')}
+              >
+                <option value="">Selecione…</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+              {createForm.formState.errors.groupId && (
+                <p className="text-sm text-error-600">
+                  {createForm.formState.errors.groupId.message}
+                </p>
+              )}
+              <p className="text-xs text-neutral-500">
+                O grupo define os módulos que a empresa recebe.
+              </p>
+            </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button
                 type="button"
@@ -445,7 +483,7 @@ export function AdminClientsPage() {
 
       {/* Edição */}
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Editar cliente</DialogTitle>
           </DialogHeader>
@@ -514,6 +552,11 @@ export function AdminClientsPage() {
               </Button>
             </div>
           </form>
+          {editingClient && (
+            <div className="border-t border-neutral-200 pt-4">
+              <ClientModulesSection client={editingClient} />
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 
