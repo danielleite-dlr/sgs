@@ -30,7 +30,10 @@ test.describe('Fase 9: formulário público de contato', () => {
     // o gerente vê o lead (sem responsável, pois o formulário não define um padrão)
     await loginViaUi(page, seed.manager.email, seed.manager.password);
     await navigateViaMenu(page, 'Comercial', 'Leads');
-    await page.getByLabel('Sem responsável').check();
+    await page
+      .getByRole('group', { name: 'Responsável' })
+      .getByRole('button', { name: 'Sem responsável' })
+      .click();
     await page.locator('#lead-search').fill(leadName);
     await expect(page.getByText(leadName).first()).toBeVisible();
   });
