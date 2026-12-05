@@ -8,7 +8,6 @@ export interface AdminClient {
   email: string;
   phone: string | null;
   subdomain: string;
-  segment: string;
   status: string;
   createdAt: string;
   ownerUserId: string | null;
@@ -17,6 +16,12 @@ export interface AdminClient {
   ownerLastLoginAt: string | null;
   ownerMustChangePassword: boolean;
   memberCount: number;
+  /** Fase 13: grupo de empresas e módulos efetivos (grupo + exceções). */
+  groupId: string;
+  groupName: string;
+  effectiveModules: string[];
+  /** Exceções que diferem do grupo. */
+  moduleExceptions: { moduleId: string; enabled: boolean }[];
 }
 
 export interface PlatformUser {
@@ -45,7 +50,6 @@ const CLIENT_FIELDS = `
   email
   phone
   subdomain
-  segment
   status
   createdAt
   ownerUserId
@@ -54,6 +58,10 @@ const CLIENT_FIELDS = `
   ownerLastLoginAt
   ownerMustChangePassword
   memberCount
+  groupId
+  groupName
+  effectiveModules
+  moduleExceptions { moduleId enabled }
 `;
 
 const PLATFORM_USER_FIELDS = `

@@ -19,7 +19,6 @@ export interface AdminClientDto {
   email: string;
   phone: string | null;
   subdomain: string;
-  segment: string;
   status: string;
   createdAt: Date;
   ownerUserId: string | null;
@@ -85,7 +84,6 @@ export class AdminService {
         email: string;
         phone: string | null;
         subdomain: string;
-        segment: string;
         status: string;
         created_at: Date;
         owner_user_id: string | null;
@@ -120,7 +118,6 @@ export class AdminService {
         email: r.email,
         phone: r.phone,
         subdomain: r.subdomain,
-        segment: r.segment,
         status: r.status,
         createdAt: r.created_at,
         ownerUserId: r.owner_user_id,
@@ -161,8 +158,6 @@ export class AdminService {
       ownerName: string;
       ownerEmail: string;
       groupId: string;
-      /** @deprecated fase 13: ignorado. */
-      segment?: string;
     },
   ): Promise<AdminClientResult> {
     const emailLower = input.ownerEmail.trim().toLowerCase();
@@ -310,7 +305,6 @@ export class AdminService {
       legalName?: string;
       email?: string;
       phone?: string | null;
-      segment?: string;
       ownerName?: string;
     },
   ): Promise<AdminClientResult> {

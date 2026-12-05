@@ -40,7 +40,6 @@ export class AdminResolver {
       ownerName: string;
       ownerEmail: string;
       groupId: string;
-      segment?: string;
     },
   ) {
     return this.admin.createClient(user.sub, input);
@@ -56,7 +55,6 @@ export class AdminResolver {
       legalName?: string;
       email?: string;
       phone?: string | null;
-      segment?: string;
       ownerName?: string;
     },
   ) {

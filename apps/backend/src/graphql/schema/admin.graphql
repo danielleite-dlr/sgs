@@ -44,7 +44,6 @@ input AdminCreateClientInput {
   ownerEmail: Email!
   "Grupo de empresas, que define os módulos da nova empresa."
   groupId: UUID!
-  segment: String @deprecated(reason: "Fase 13: ignorado; use groupId.")
 }
 
 input AdminUpdateClientInput {
@@ -53,7 +52,6 @@ input AdminUpdateClientInput {
   legalName: String
   email: Email
   phone: String
-  segment: String @deprecated(reason: "Fase 13: ignorado.")
   ownerName: String
 }
 
@@ -82,7 +80,6 @@ type AdminClient {
   email: Email!
   phone: String
   subdomain: String!
-  segment: String! @deprecated(reason: "Fase 13: use groupId/groupName.")
   status: String!
   createdAt: DateTime!
   ownerUserId: UUID
