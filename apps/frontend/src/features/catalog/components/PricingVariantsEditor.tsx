@@ -18,6 +18,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import { selectAllOnFocus } from '../utils/select-on-focus';
 
 export interface PricingVariantValue {
   name: string;
@@ -86,6 +87,7 @@ export function PricingVariantsEditor({ name = 'pricingVariants' }: { name?: str
                       type="number"
                       min={1}
                       {...f}
+                      {...selectAllOnFocus()}
                       onChange={(e) => f.onChange(Number(e.target.value))}
                     />
                   </FormControl>

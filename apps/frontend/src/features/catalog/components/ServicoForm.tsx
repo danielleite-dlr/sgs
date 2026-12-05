@@ -56,6 +56,7 @@ import {
 } from '../utils/currency-mask';
 import { CommissionRuleForm } from './CommissionRuleForm';
 import { InlineCategoryCreate } from './InlineCategoryCreate';
+import { selectAllOnFocus } from '../utils/select-on-focus';
 
 // ---- Zod schema ----
 
@@ -401,6 +402,7 @@ export function ServicoForm({
                       type="number"
                       min={1}
                       {...field}
+                      {...selectAllOnFocus()}
                       placeholder={t(
                         'catalog.servico.form.durationPlaceholder',
                       )}
