@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LogOut, ShieldCheck } from 'lucide-react';
+import logoUrl from '@/assets/marca/logo-horizontal-principal.svg';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -28,8 +29,11 @@ export function AdminPage() {
       <header className="border-b border-neutral-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div>
-            <h1 className="text-lg font-semibold text-primary-700">SGS — Admin</h1>
-            <p className="text-sm text-neutral-500">Cadastro e acompanhamento dos clientes</p>
+            <h1 className="flex items-center gap-sm">
+              <img src={logoUrl} alt="Gestor Beauty" className="h-8 w-auto" />
+              <span className="text-lg font-semibold text-primary-700">Admin</span>
+            </h1>
+            <p className="mt-xs text-sm text-neutral-500">Cadastro e acompanhamento dos clientes</p>
           </div>
           <div className="flex items-center gap-2">
             {isMaster && (
