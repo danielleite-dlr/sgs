@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { ContractPackagesQuery, type ContractPackagesResult } from '@/features/bridal/api/contracts.api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useModuleEnabled } from '@/features/access/access-hooks';
 import { cn } from '@/lib/utils';
 import {
   AssignCommercialDealMutation,
@@ -60,6 +61,8 @@ export function DealInfoTab({
   reminders,
 }: Props) {
   const isOpen = deal.status === 'open';
+  // Fase 13 (decisão provisória 1): sem Pacotes, não há seletor de pacote nem desconto sobre ele.
+  const pacotesOn = useModuleEnabled('pacotes');
   const [pendingStage, setPendingStage] = useState<CommercialStage | null>(null);
   const [pendingAssignee, setPendingAssignee] = useState<string | null>(null);
   const [eventDate, setEventDate] = useState(deal.eventDate ?? '');
@@ -68,7 +71,9 @@ export function DealInfoTab({
   const [discountMode, setDiscountMode] = useState<'pct' | 'brl'>('brl');
   const [discount, setDiscount] = useState(initialDiscount(deal));
 
-  const { data: pkgData } = useQuery<ContractPackagesResult>(ContractPackagesQuery);
+  const { data: pkgData } = useQuery<ContractPackagesResult>(ContractPackagesQuery, {
+    skip: !pacotesOn,
+  });
   const packages = useMemo(() => pkgData?.packages ?? [], [pkgData]);
   const [updateDeal, { loading: saving }] = useMutation<{
     updateCommercialDeal: CommercialDealPayload;
@@ -89,10 +94,10 @@ export function DealInfoTab({
 
   const diff: Record<string, string | null> = {};
   if ((deal.eventDate ?? '') !== eventDate) diff.eventDate = eventDate || null;
-  if ((deal.package?.id ?? '') !== packageId) diff.packageId = packageId || null;
+  if (pacotesOn && (deal.package?.id ?? '') !== packageId) diff.packageId = packageId || null;
   if ((deal.location ?? '') !== location.trim()) diff.location = location.trim() || null;
   const curDiscount = toCents(deal.discountAmount) ?? 0;
-  if (discountCents != null && packageId && discountCents !== curDiscount) {
+  if (pacotesOn && discountCents != null && packageId && discountCents !== curDiscount) {
     diff.discountAmount = centsToDecimal(discountCents);
   } else if (!packageId && curDiscount !== 0 && diff.packageId !== undefined) {
     diff.discountAmount = '0.00';
@@ -100,7 +105,7 @@ export function DealInfoTab({
   const dirty = Object.keys(diff).length > 0;
 
   async function save() {
-    if (discountCents == null && packageId) {
+    if (pacotesOn && discountCents == null && packageId) {
       toast.error('Desconto inválido.');
       return;
     }
@@ -275,32 +280,34 @@ export function DealInfoTab({
             )}
           </div>
 
-          <div className={FIELD}>
-            <label htmlFor="ds-package" className={FIELD_LABEL}>
-              Pacote
-            </label>
-            <select
-              id="ds-package"
-              className={CONTROL}
-              value={packageId}
-              disabled={!isOpen}
-              onChange={(e) => {
-                setPackageId(e.target.value);
-                setDiscount('');
-                setDiscountMode('pct');
-              }}
-            >
-              <option value="">Sem pacote</option>
-              {deal.package && !packages.some((p) => p.id === deal.package!.id) && (
-                <option value={deal.package.id}>{deal.packageName ?? deal.package.name}</option>
-              )}
-              {packages.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} — {formatMoney(String(p.price))}
-                </option>
-              ))}
-            </select>
-          </div>
+          {pacotesOn && (
+            <div className={FIELD}>
+              <label htmlFor="ds-package" className={FIELD_LABEL}>
+                Pacote
+              </label>
+              <select
+                id="ds-package"
+                className={CONTROL}
+                value={packageId}
+                disabled={!isOpen}
+                onChange={(e) => {
+                  setPackageId(e.target.value);
+                  setDiscount('');
+                  setDiscountMode('pct');
+                }}
+              >
+                <option value="">Sem pacote</option>
+                {deal.package && !packages.some((p) => p.id === deal.package!.id) && (
+                  <option value={deal.package.id}>{deal.packageName ?? deal.package.name}</option>
+                )}
+                {packages.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — {formatMoney(String(p.price))}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className={FIELD}>
             <span className={FIELD_LABEL}>Valor do contrato</span>
@@ -332,7 +339,7 @@ export function DealInfoTab({
           </div>
         </div>
 
-        {isOpen && (
+        {isOpen && pacotesOn && (
           <div className="flex flex-wrap items-center gap-xs">
             <span className="text-sm text-neutral-600">Desconto:</span>
             {(['pct', 'brl'] as const).map((m) => (
@@ -379,7 +386,7 @@ export function DealInfoTab({
           <Button
             type="button"
             size="full"
-            disabled={saving || !dirty || (!!packageId && discountCents == null)}
+            disabled={saving || !dirty || (pacotesOn && !!packageId && discountCents == null)}
             onClick={() => void save()}
           >
             <Check className="mr-xs h-4 w-4" aria-hidden />

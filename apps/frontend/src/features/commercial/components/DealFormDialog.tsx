@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ContractPackagesQuery, type ContractPackagesResult } from '@/features/bridal/api/contracts.api';
+import { useModuleEnabled } from '@/features/access/access-hooks';
 import { useCommercialAccess } from '../commercial-permissions';
 import {
   CreateCommercialDealMutation,
@@ -42,6 +43,8 @@ interface Props {
 export function DealFormDialog({ open, onOpenChange, leadId, deal, defaultSource, onSaved }: Props) {
   const editing = deal !== undefined;
   const { isManager } = useCommercialAccess();
+  // Fase 13 (decisão provisória 1): sem Pacotes, o negócio não escolhe pacote.
+  const pacotesOn = useModuleEnabled('pacotes');
   const [kind, setKind] = useState<string>(deal?.kind ?? 'noiva');
   const [eventDate, setEventDate] = useState(deal?.eventDate?.slice(0, 10) ?? '');
   const [beneficiary, setBeneficiary] = useState(deal?.beneficiaryName ?? '');
@@ -58,7 +61,7 @@ export function DealFormDialog({ open, onOpenChange, leadId, deal, defaultSource
   const [error, setError] = useState<string | null>(null);
 
   const { data: pkgData } = useQuery<ContractPackagesResult>(ContractPackagesQuery, {
-    skip: !open,
+    skip: !open || !pacotesOn,
   });
   const { data: assigneesData } = useQuery<{ commercialAssignees: CommercialMember[] }>(
     CommercialAssigneesQuery,
@@ -77,7 +80,9 @@ export function DealFormDialog({ open, onOpenChange, leadId, deal, defaultSource
 
   // Valor final calculado em centavos (sem float).
   const selectedPkg = packages.find((p) => p.id === packageId);
-  const priceStr = selectedPkg?.price ?? (packageId === deal?.package?.id ? deal?.package?.price : null);
+  const priceStr = !pacotesOn
+    ? null
+    : (selectedPkg?.price ?? (packageId === deal?.package?.id ? deal?.package?.price : null));
   const priceCents = priceStr ? toCents(priceStr) : null;
   const discountCents = discount.trim() === '' ? 0 : toCents(discount);
   const discountInvalid = discountCents == null || discountCents < 0;
@@ -105,7 +110,8 @@ export function DealFormDialog({ open, onOpenChange, leadId, deal, defaultSource
       kind,
       eventDate: eventDate || null,
       beneficiaryName: kind === 'debutante' ? beneficiary.trim() || null : null,
-      packageId: packageId || null,
+      // Sem Pacotes, não mexe no pacote gravado (undefined = sem mudança no servidor).
+      packageId: pacotesOn ? packageId || null : undefined,
       discountAmount: centsToDecimal(discountCents ?? 0),
       source,
       location: location.trim() || null,
@@ -198,27 +204,29 @@ export function DealFormDialog({ open, onOpenChange, leadId, deal, defaultSource
               onChange={(e) => setEventDate(e.target.value)}
             />
           </div>
-          <div>
-            <Label className={LABEL_CLASS} htmlFor="deal-package">
-              Pacote
-            </Label>
-            <select
-              id="deal-package"
-              className={SELECT_CLASS}
-              value={packageId}
-              onChange={(e) => setPackageId(e.target.value)}
-            >
-              <option value="">Sem pacote</option>
-              {deal?.package && !packages.some((p) => p.id === deal.package?.id) && (
-                <option value={deal.package.id}>{deal.package.name}</option>
-              )}
-              {packages.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} — {formatMoney(p.price)}
-                </option>
-              ))}
-            </select>
-          </div>
+          {pacotesOn && (
+            <div>
+              <Label className={LABEL_CLASS} htmlFor="deal-package">
+                Pacote
+              </Label>
+              <select
+                id="deal-package"
+                className={SELECT_CLASS}
+                value={packageId}
+                onChange={(e) => setPackageId(e.target.value)}
+              >
+                <option value="">Sem pacote</option>
+                {deal?.package && !packages.some((p) => p.id === deal.package?.id) && (
+                  <option value={deal.package.id}>{deal.package.name}</option>
+                )}
+                {packages.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — {formatMoney(p.price)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <Label className={LABEL_CLASS} htmlFor="deal-discount">
               Desconto (R$)

@@ -21,6 +21,7 @@ import { formatCpf, unformatCpf, validateCpf } from '@/features/clients/utils/cp
 import { maskBrPhone } from '@/features/identity/member-validation';
 import { decimalToCents } from '@/features/operations/lib/money';
 import { PAYMENT_METHODS } from '@/features/operations/lib/operations-labels';
+import { useModuleEnabled } from '@/features/access/access-hooks';
 import { type CommercialDeal } from '../api/deals.api';
 import { CommercialLeadQuery, type CommercialLead } from '../api/leads.api';
 import {
@@ -82,7 +83,9 @@ function WinForm({
   onDone?: () => void;
 }) {
   const navigate = useNavigate();
-  const isDebutante = deal.kind === 'debutante';
+  // Fase 13 (D-22): sem Contratos, ganhar o negócio só cadastra a cliente.
+  const contratosOn = useModuleEnabled('contratos');
+  const isDebutante = contratosOn && deal.kind === 'debutante';
   const [f, setF] = useState({
     fullName: client?.fullName ?? deal.lead.fullName ?? '',
     phone: maskBrPhone(client?.phone ?? deal.lead.phone ?? ''),
@@ -103,14 +106,16 @@ function WinForm({
     WinCommercialDealMutation,
   );
 
-  const noPackage = !deal.package && !deal.packageName;
+  const noPackage = contratosOn && !deal.package && !deal.packageName;
   const set = (patch: Partial<typeof f>) => setF((v) => ({ ...v, ...patch }));
   const setLine = (i: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
 
   const beneficiaryOk = !isDebutante || beneficiary.trim().length > 0;
-  const linesOk = !depositPaid || lines.every((l) => lineCents(l.amount) > 0);
+  const withDeposit = contratosOn && depositPaid;
+  const linesOk = !withDeposit || lines.every((l) => lineCents(l.amount) > 0);
   const canSubmit = !noPackage && beneficiaryOk && linesOk && !loading;
+  const leadName = deal.lead.fullName;
 
   async function submit() {
     setError('');
@@ -130,8 +135,8 @@ function WinForm({
         phone3: f.phone3.trim() || null,
       },
       beneficiaryName: isDebutante ? beneficiary.trim() : null,
-      depositPaid,
-      depositLines: depositPaid
+      depositPaid: withDeposit,
+      depositLines: withDeposit
         ? lines.map((l) => ({ method: l.method, amount: unmaskCurrency(l.amount) }))
         : null,
     };
@@ -139,6 +144,13 @@ function WinForm({
       const res = await win({ variables: { input } });
       const p = res.data?.winCommercialDeal;
       if (p?.errors.length) return setError(firstError(p.errors, 'Não foi possível marcar como ganho.'));
+      if (!contratosOn) {
+        toast.success('Negócio ganho. Cliente cadastrada.');
+        onDone?.();
+        onClose();
+        if (p?.clientId) navigate(`/clientes/${p.clientId}`);
+        return;
+      }
       toast.success('Negócio ganho. Contrato rascunho criado.');
       onDone?.();
       onClose();
@@ -174,7 +186,9 @@ function WinForm({
         <DialogTitle>Marcar como ganho</DialogTitle>
         <DialogDescription>
           {/* D-21: este diálogo só abre quando canWin. */}
-          Confira os dados da cliente. Eles entram no contrato rascunho de {deal.lead.fullName}.
+          {contratosOn
+            ? `Confira os dados da cliente. Eles entram no contrato rascunho de ${leadName}.`
+            : `Confira os dados da cliente. ${leadName} fica cadastrada nas clientes.`}
         </DialogDescription>
       </DialogHeader>
       <div className="my-md max-h-[60vh] space-y-sm overflow-y-auto px-xs">
@@ -221,30 +235,32 @@ function WinForm({
         </div>
         {field('address', 'Endereço', 'address')}
 
-        <fieldset className="space-y-xs">
-          <legend className={LABEL_CLASS}>O sinal já foi pago?</legend>
-          <div className="flex gap-md">
-            <label className="flex min-h-[44px] items-center gap-sm text-sm">
-              <input
-                type="radio"
-                name="deposit-paid"
-                checked={!depositPaid}
-                onChange={() => setDepositPaid(false)}
-              />
-              Não
-            </label>
-            <label className="flex min-h-[44px] items-center gap-sm text-sm">
-              <input
-                type="radio"
-                name="deposit-paid"
-                checked={depositPaid}
-                onChange={() => setDepositPaid(true)}
-              />
-              Sim
-            </label>
-          </div>
-        </fieldset>
-        {depositPaid && (
+        {contratosOn && (
+          <fieldset className="space-y-xs">
+            <legend className={LABEL_CLASS}>O sinal já foi pago?</legend>
+            <div className="flex gap-md">
+              <label className="flex min-h-[44px] items-center gap-sm text-sm">
+                <input
+                  type="radio"
+                  name="deposit-paid"
+                  checked={!depositPaid}
+                  onChange={() => setDepositPaid(false)}
+                />
+                Não
+              </label>
+              <label className="flex min-h-[44px] items-center gap-sm text-sm">
+                <input
+                  type="radio"
+                  name="deposit-paid"
+                  checked={depositPaid}
+                  onChange={() => setDepositPaid(true)}
+                />
+                Sim
+              </label>
+            </div>
+          </fieldset>
+        )}
+        {withDeposit && (
           <div className="space-y-sm">
             {lines.map((l, i) => (
               <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-sm">
