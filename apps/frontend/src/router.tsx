@@ -111,8 +111,14 @@ interface GatedRoute {
   access?: readonly string[];
 }
 
-/** Tabela completa; o filtro abaixo decide o que vai ao ar. */
-const PROTECTED_ROUTES: GatedRoute[] = [
+/** Itens do módulo Financeiro (fase 13): sub-páginas de relatório abrem com qualquer um deles. */
+const FINANCEIRO_ITEMS = ['fin-controle', 'fin-previsao', 'fin-despesas-fixas', 'fin-credito'];
+
+/**
+ * Tabela completa; o filtro abaixo decide o que vai ao ar. Exportada para o teste da fase 13
+ * (toda rota de módulo fica sob AccessRoute com itens do próprio módulo).
+ */
+export const PROTECTED_ROUTES: GatedRoute[] = [
   { path: '/dashboard',             element: <HomeRoute /> },
   { path: '/catalogo/categorias', access: ['categorias'], element: <CategoriasPage /> },
   { path: '/catalogo/servicos', access: ['servicos-todos'], element: <ServicosPage /> },
@@ -132,16 +138,32 @@ const PROTECTED_ROUTES: GatedRoute[] = [
   { path: '/financeiro/comissoes', access: ['fin-comissoes'], element: <ComissoesCalculadasPage /> },
   { path: '/financeiro/despesas-fixas', access: ['fin-despesas-fixas'], element: <DespesasFixasPage /> },
   { path: '/financeiro/previsao', access: ['fin-previsao'], element: <PrevisaoPage /> },
-  { path: '/financeiro/caixa',                   element: <FinanceiroCaixaPage /> },
-  { path: '/financeiro/pagamento-profissionais', element: <PagamentoProfissionaisPage /> },
-  { path: '/financeiro/fluxo',                   element: <FluxoFinanceiroPage /> },
-  { path: '/financeiro/despesas',                element: <DespesasPage /> },
-  { path: '/financeiro/clientes-debito',         element: <ClientesDebitoPage /> },
+  { path: '/financeiro/caixa', access: ['fin-comandas'], element: <FinanceiroCaixaPage /> },
+  {
+    path: '/financeiro/pagamento-profissionais',
+    access: ['fin-comissoes'],
+    element: <PagamentoProfissionaisPage />,
+  },
+  { path: '/financeiro/fluxo', access: FINANCEIRO_ITEMS, element: <FluxoFinanceiroPage /> },
+  { path: '/financeiro/despesas', access: FINANCEIRO_ITEMS, element: <DespesasPage /> },
+  { path: '/financeiro/clientes-debito', access: FINANCEIRO_ITEMS, element: <ClientesDebitoPage /> },
   { path: '/financeiro/credito-cliente', access: ['fin-credito'], element: <CreditoClientePage /> },
-  { path: '/financeiro/contas',                  element: <ContasFinanceirasPage /> },
-  { path: '/financeiro/exportacao',              element: <ExportacaoLancamentosPage /> },
-  { path: '/financeiro/antecipacao',             element: <LancamentoAntecipacaoPage /> },
-  { path: '/financeiro/motivos-desconto',        element: <MotivosDescontoPage /> },
+  { path: '/financeiro/contas', access: FINANCEIRO_ITEMS, element: <ContasFinanceirasPage /> },
+  {
+    path: '/financeiro/exportacao',
+    access: FINANCEIRO_ITEMS,
+    element: <ExportacaoLancamentosPage />,
+  },
+  {
+    path: '/financeiro/antecipacao',
+    access: FINANCEIRO_ITEMS,
+    element: <LancamentoAntecipacaoPage />,
+  },
+  {
+    path: '/financeiro/motivos-desconto',
+    access: ['fin-comandas'],
+    element: <MotivosDescontoPage />,
+  },
   { path: '/configuracoes',                      element: <ConfiguracoesPage /> },
   { path: '/configuracoes/sistema',              element: <ConfiguracoesPage /> },
   { path: '/configuracoes/adicionais',           element: <ConfiguracoesPage /> },
