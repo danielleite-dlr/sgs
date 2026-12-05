@@ -12,6 +12,7 @@ import { ClientByIdQuery, ClientOverviewQuery } from '@/features/clients/api/cli
 import type { ClientByIdResult, ClientOverviewResult } from '@/features/clients/api/clients.api';
 import { ClientHistoryTab } from '@/features/clients/components/ClientHistoryTab';
 import { ClientSituation } from '@/features/clients/components/ClientSituation';
+import { useModuleEnabled } from '@/features/access/access-hooks';
 import { formatCpf } from '@/features/clients/utils/cpf';
 import { toDisplayName } from '@/lib/format-name';
 
@@ -33,7 +34,9 @@ export function ClienteDetailPage() {
     skip: !id,
     fetchPolicy: 'cache-and-network',
   });
-  const open = overview?.clientOverview.openComandas ?? [];
+  // Fase 13: sem Comanda e caixa, o histórico não mostra comandas abertas.
+  const comandaOn = useModuleEnabled('comanda');
+  const open = comandaOn ? (overview?.clientOverview.openComandas ?? []) : [];
 
   useEffect(() => {
     if (data?.client?.fullName) {

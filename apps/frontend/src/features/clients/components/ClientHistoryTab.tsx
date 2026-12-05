@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { isPathEnabled } from '@/config/features';
+import { useModuleEnabled } from '@/features/access/access-hooks';
 import { NATIVE_SELECT_CLASS } from '@/lib/field-classes';
 import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import { ClientHistoryQuery } from '../api/clients.api';
@@ -19,6 +20,17 @@ const KIND_OPTIONS: [string, string][] = [
   ['comanda', 'Comandas'],
   ['product', 'Produtos'],
 ];
+
+/** Fase 13: tipos do histórico que dependem de módulo (os demais são do Núcleo). */
+function kindAvailable(
+  kind: string,
+  mods: { comanda: boolean; produtos: boolean; contratos: boolean },
+): boolean {
+  if (kind === 'comanda') return mods.comanda;
+  if (kind === 'product') return mods.comanda && mods.produtos;
+  if (kind === 'contract_payment') return mods.contratos;
+  return true;
+}
 
 const KIND_LABEL: Record<string, string> = {
   appointment: 'Atendimento',
@@ -82,9 +94,18 @@ export function ClientHistoryTab({
   openComandas?: ClientOpenComandaData[];
 }) {
   const { t } = useTranslation();
-  const [kind, setKind] = useState('all');
+  const mods = {
+    comanda: useModuleEnabled('comanda'),
+    produtos: useModuleEnabled('produtos'),
+    contratos: useModuleEnabled('contratos'),
+  };
+  const [selectedKind, setKind] = useState('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  // Tipo escolhido que ficou indisponível (módulo desligado) volta para "Tudo".
+  const kind = kindAvailable(selectedKind, mods) ? selectedKind : 'all';
+  const kindOptions = KIND_OPTIONS.filter(([value]) => kindAvailable(value, mods));
+  const openList = mods.comanda ? openComandas : [];
 
   const filters = {
     kind,
@@ -95,16 +116,16 @@ export function ClientHistoryTab({
     variables: { clientId, filters },
     fetchPolicy: 'cache-and-network',
   });
-  const items = data?.clientHistory ?? [];
+  const items = (data?.clientHistory ?? []).filter((i) => kindAvailable(i.kind, mods));
 
   return (
     <div className="space-y-lg">
-      {openComandas.length > 0 && (
+      {openList.length > 0 && (
         <section className="space-y-sm" data-testid="client-open-comandas">
           <h3 className="text-base font-semibold text-neutral-800">
             {t('clients.history.open.heading')}
           </h3>
-          {openComandas.map((c) => (
+          {openList.map((c) => (
             <OpenComandaCard key={c.id} comanda={c} />
           ))}
         </section>
@@ -145,7 +166,7 @@ export function ClientHistoryTab({
             value={kind}
             onChange={(e) => setKind(e.target.value)}
           >
-            {KIND_OPTIONS.map(([value, label]) => (
+            {kindOptions.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -156,7 +177,7 @@ export function ClientHistoryTab({
 
       {loading && !data ? (
         <Skeleton className="h-40" />
-      ) : items.length === 0 && openComandas.length === 0 ? (
+      ) : items.length === 0 && openList.length === 0 ? (
         <div className="flex flex-col items-center justify-center space-y-md py-2xl text-center">
           <Clock className="h-12 w-12 text-neutral-500" aria-hidden="true" />
           <h3 className="text-base font-semibold text-neutral-800">

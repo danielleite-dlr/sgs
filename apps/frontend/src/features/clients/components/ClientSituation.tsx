@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { isPathEnabled } from '@/config/features';
+import { useModuleEnabled } from '@/features/access/access-hooks';
 import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import { toAgendaDateParam } from '@/features/operations/lib/agenda-link';
 import { APPOINTMENT_STATUS_LABELS } from '@/features/operations/lib/operations-labels';
@@ -63,14 +64,22 @@ export function ClientSituation({ clientId }: { clientId: string }) {
 }
 
 export function ClientSituationView({ overview: o }: { overview: ClientOverviewData }) {
-  const hasStats = o.stats.completedCount > 0 || Number(o.stats.creditBalance) > 0;
-  const hasAnything =
-    o.bridalGroups.length > 0 || o.contracts.length > 0 || o.upcomingAppointments.length > 0 || hasStats;
-  if (!hasAnything) return null;
+  // Fase 13 (D-21): parte de módulo desligado some sem aviso, mesmo com dado antigo em cache.
+  const eventosModule = useModuleEnabled('eventos');
+  const contratosModule = useModuleEnabled('contratos');
+  const comandaModule = useModuleEnabled('comanda');
+  const creditoOn = useModuleEnabled('financeiro');
+  const noivasOn = isPathEnabled('/noivas') && eventosModule;
+  const contratosOn = isPathEnabled('/contratos') && contratosModule;
+  const comandaOn = isPathEnabled('/comanda') && comandaModule;
 
-  const noivasOn = isPathEnabled('/noivas');
-  const contratosOn = isPathEnabled('/contratos');
-  const comandaOn = isPathEnabled('/comanda');
+  const groups = eventosModule ? o.bridalGroups : [];
+  const contracts = contratosModule ? o.contracts : [];
+  const hasCredit = creditoOn && Number(o.stats.creditBalance) > 0;
+  const hasStats = o.stats.completedCount > 0 || hasCredit;
+  const hasAnything =
+    groups.length > 0 || contracts.length > 0 || o.upcomingAppointments.length > 0 || hasStats;
+  if (!hasAnything) return null;
 
   return (
     <section className="mb-md space-y-md" data-testid="client-situation" aria-label="Situação">
@@ -87,13 +96,13 @@ export function ClientSituationView({ overview: o }: { overview: ClientOverviewD
             value={o.stats.lastVisitAt ? formatDay(new Date(o.stats.lastVisitAt)) : '—'}
           />
           <Stat label="Total gasto" value={brl(o.stats.totalSpent)} />
-          <Stat label="Crédito" value={brl(o.stats.creditBalance)} />
+          {creditoOn && <Stat label="Crédito" value={brl(o.stats.creditBalance)} />}
         </dl>
       )}
 
-      {o.bridalGroups.length > 0 && (
+      {groups.length > 0 && (
         <div className="grid grid-cols-1 gap-sm md:grid-cols-2" data-testid="client-groups">
-          {o.bridalGroups.map((g) => (
+          {groups.map((g) => (
             <Card key={g.id} className="max-w-none" data-testid={`client-group-${g.id}`}>
               <CardHeader className="flex-row items-start justify-between gap-sm space-y-0 pb-sm">
                 <CardTitle className="flex min-w-0 items-center gap-xs text-[15px]">
@@ -134,9 +143,9 @@ export function ClientSituationView({ overview: o }: { overview: ClientOverviewD
         </div>
       )}
 
-      {o.contracts.length > 0 && (
+      {contracts.length > 0 && (
         <div className="grid grid-cols-1 gap-sm md:grid-cols-2" data-testid="client-contracts">
-          {o.contracts.map((c) => (
+          {contracts.map((c) => (
             <Card key={c.id} className="max-w-none" data-testid={`client-contract-${c.id}`}>
               <CardHeader className="flex-row items-start justify-between gap-sm space-y-0 pb-sm">
                 <CardTitle className="flex min-w-0 items-center gap-xs text-[15px]">
