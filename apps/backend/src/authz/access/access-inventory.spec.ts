@@ -1,12 +1,5 @@
-import 'reflect-metadata';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-import { REQUIRED_ACCESS_KEY } from '../decorators/require-access.decorator';
-import { REQUIRED_PERMISSIONS_KEY } from '../decorators/require-permission.decorator';
 import { ACCESS_GATES, ACCESS_ITEM_IDS } from './access-catalog';
-
-const RESOLVER_TYPE_METADATA = 'graphql:resolver_type';
-const RESOLVER_NAME_METADATA = 'graphql:resolver_name';
+import { collectOperations } from './access-inventory.helpers';
 
 /**
  * Operações com @RequirePermission que NÃO levam item de acesso por desenho (fase 10).
@@ -28,56 +21,6 @@ export const ACCESS_EXEMPT: ReadonlySet<string> = new Set([
   'pushConfig', // configuração pública de push para o app
   'myAccess', // o acesso efetivo da própria pessoa
 ]);
-
-interface Op {
-  file: string;
-  method: string;
-  operation: string;
-  hasPermission: boolean;
-  access: string[] | undefined;
-}
-
-function listResolverFiles(dir: string, out: string[] = []): string[] {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) listResolverFiles(full, out);
-    else if (entry.name.endsWith('.resolver.ts')) out.push(full);
-  }
-  return out;
-}
-
-function collectOperations(): Op[] {
-  const root = path.resolve(__dirname, '../../');
-  const ops: Op[] = [];
-  for (const file of listResolverFiles(root)) {
-    const mod = require(file) as Record<string, unknown>;
-    for (const exported of Object.values(mod)) {
-      if (typeof exported !== 'function' || !exported.prototype) continue;
-      const proto = exported.prototype as Record<string, unknown>;
-      const classPerm = Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, exported) as unknown;
-      const classAccess = Reflect.getMetadata(REQUIRED_ACCESS_KEY, exported) as string[] | undefined;
-      for (const method of Object.getOwnPropertyNames(proto)) {
-        const fn = proto[method];
-        if (method === 'constructor' || typeof fn !== 'function') continue;
-        const type = Reflect.getMetadata(RESOLVER_TYPE_METADATA, fn) as string | undefined;
-        if (type !== 'Query' && type !== 'Mutation') continue;
-        const name = (Reflect.getMetadata(RESOLVER_NAME_METADATA, fn) as string | undefined) || method;
-        const perm = Reflect.getMetadata(REQUIRED_PERMISSIONS_KEY, fn) ?? classPerm;
-        const access = (Reflect.getMetadata(REQUIRED_ACCESS_KEY, fn) ?? classAccess) as
-          | string[]
-          | undefined;
-        ops.push({
-          file: path.relative(root, file),
-          method,
-          operation: name,
-          hasPermission: !!perm,
-          access,
-        });
-      }
-    }
-  }
-  return ops;
-}
 
 describe('10 — inventário de acesso da API', () => {
   const ops = collectOperations();
