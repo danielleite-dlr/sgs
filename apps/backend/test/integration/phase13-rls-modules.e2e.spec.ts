@@ -32,7 +32,7 @@ describe("13 — RLS de organization_module_overrides", () => {
 
   const countFor = (orgId: string, target: string) =>
     inTenant(orgId, async (tx) => {
-      const rows = await tx.$queryRawUnsafe(
+      const rows = await tx.$queryRawUnsafe<{ c: bigint }[]>(
         `SELECT count(*) AS c FROM organization_module_overrides WHERE organization_id = '${target}'::uuid`,
       );
       return Number(rows[0].c);
