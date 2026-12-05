@@ -38,7 +38,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { useAccess } from '@/features/access/access-hooks';
+import { useAccess, useModuleEnabled } from '@/features/access/access-hooks';
 import { MemberAccessPanel } from '@/features/access/components/MemberAccessPanel';
 import {
   UpdateMemberMutation,
@@ -157,6 +157,13 @@ export function MemberEditDialog({ member, open, onClose }: MemberEditDialogProp
   // Papel PROFESSIONAL implica profissional (o backend também força).
   const assistant = isAssistantRole(roleName);
   const isProfessional = !assistant && (roleName === 'PROFESSIONAL' || isProfessionalChecked);
+  // Fase 13: sem Eventos e noivas, os campos de noiva somem (o que já está gravado
+  // fica como está) e o papel Assistente só aparece para quem já é Assistente.
+  const eventosOn = useModuleEnabled('eventos');
+  const roleOptions =
+    eventosOn || isAssistantRole(member.roleName)
+      ? ROLE_OPTIONS
+      : ROLE_OPTIONS.filter((r) => !isAssistantRole(r));
 
   const [updateMember, { loading }] = useMutation<UpdateMemberResult>(
     UpdateMemberMutation,
@@ -301,7 +308,7 @@ export function MemberEditDialog({ member, open, onClose }: MemberEditDialogProp
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {ROLE_OPTIONS.map((role) => (
+                        {roleOptions.map((role) => (
                           <SelectItem key={role} value={role}>
                             {t(`team.roles.${role}`)}
                           </SelectItem>
@@ -360,7 +367,7 @@ export function MemberEditDialog({ member, open, onClose }: MemberEditDialogProp
               />
             )}
 
-            {isProfessional && (
+            {isProfessional && eventosOn && (
               <FormField
                 control={form.control}
                 name="isBridalAssistant"
@@ -412,7 +419,7 @@ export function MemberEditDialog({ member, open, onClose }: MemberEditDialogProp
               />
             )}
 
-            {isProfessional && (
+            {isProfessional && eventosOn && (
               <FormField
                 control={form.control}
                 name="servesBridal"

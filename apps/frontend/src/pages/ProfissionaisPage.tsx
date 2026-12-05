@@ -28,6 +28,7 @@ import { MemberEditDialog } from '@/features/identity/components/MemberEditDialo
 import { DeactivateMemberDialog } from '@/features/identity/components/DeactivateMemberDialog';
 import { ConfirmByNameDialog } from '@/components/ui/confirm-by-name-dialog';
 import { isAssistantRole } from '@/features/identity/assistant-role';
+import { useModuleEnabled } from '@/features/access/access-hooks';
 import { maskBrPhone } from '@/features/identity/member-validation';
 import {
   AllMembersQuery,
@@ -52,6 +53,8 @@ function roleLabel(t: (key: string) => string, roleName: string): string {
 
 export function ProfissionaisPage() {
   const { t } = useTranslation();
+  // Fase 13: sem Eventos e noivas, os selos de noiva somem da lista.
+  const eventosOn = useModuleEnabled('eventos');
   const roleName = useAuthStore((s) => s.roleName);
   const currentMemberId = useAuthStore((s) => s.memberId);
   const canInvite = canInviteMembers(roleName);
@@ -202,7 +205,7 @@ export function ProfissionaisPage() {
                         {t('team.badge.professional')}
                       </Badge>
                     )}
-                    {r.isBridalAssistant && (
+                    {eventosOn && r.isBridalAssistant && (
                       <Badge variant="outline" data-testid="badge-bridal-assistant">
                         {t('team.table.bridalAssistantBadge')}
                       </Badge>
@@ -212,7 +215,7 @@ export function ProfissionaisPage() {
                         {t('team.table.fixedBadge')}
                       </Badge>
                     )}
-                    {r.servesBridal && (
+                    {eventosOn && r.servesBridal && (
                       <Badge variant="outline" data-testid={`member-serves-bridal-badge-${r.id}`}>
                         {t('team.table.servesBridalBadge')}
                       </Badge>

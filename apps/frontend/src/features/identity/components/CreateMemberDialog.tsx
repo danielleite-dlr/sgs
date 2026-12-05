@@ -43,6 +43,7 @@ import { PIX_KEY_TYPES, pixKeyError, toPixKeyPayload } from '../pix-key';
 import { PixKeyField } from './PixKeyField';
 import { MemberCategoriesField } from './MemberCategoriesField';
 import { TemporaryPasswordBox } from './TemporaryPasswordBox';
+import { useModuleEnabled } from '@/features/access/access-hooks';
 
 const REQUIRED = 'Este campo é obrigatório.';
 
@@ -191,7 +192,10 @@ export function CreateMemberDialog({
   const assistant = isAssistantRole(roleName);
   const isProfessional = !assistant && (roleName === 'PROFESSIONAL' || alsoProfessional);
   // Quick 261118-gpm: Gerente gerencia a equipe como o Admin, todos os papéis disponíveis.
-  const roleOptions = ROLE_OPTIONS;
+  // Fase 13: sem Eventos e noivas, nada de noiva no cadastro (papel Assistente,
+  // Assistente da Noiva e Atende noiva/debutante).
+  const eventosOn = useModuleEnabled('eventos');
+  const roleOptions = eventosOn ? ROLE_OPTIONS : ROLE_OPTIONS.filter((r) => !isAssistantRole(r));
 
   const [createMember, { loading }] = useMutation<CreateMemberResult>(
     CreateMemberMutation,
@@ -233,9 +237,13 @@ export function CreateMemberDialog({
           birthDate: values.birthDate ? `${values.birthDate}T00:00:00.000Z` : null,
           roleName: values.roleName,
           isProfessional: isAssistant ? true : professional,
-          isBridalAssistant: isAssistant ? true : professional ? values.isBridalAssistant : false,
+          isBridalAssistant: isAssistant
+            ? true
+            : professional && eventosOn
+              ? values.isBridalAssistant
+              : false,
           isFixed: !isAssistant && professional ? values.isFixed : false,
-          servesBridal: !isAssistant && professional ? values.servesBridal : false,
+          servesBridal: !isAssistant && professional && eventosOn ? values.servesBridal : false,
           categoryIds: !isAssistant && professional ? values.categoryIds : [],
           temporaryPassword: isAssistant ? null : values.temporaryPassword,
         },
@@ -481,7 +489,7 @@ export function CreateMemberDialog({
                   />
                 )}
 
-                {isProfessional && (
+                {isProfessional && eventosOn && (
                   <FormField
                     control={form.control}
                     name="isBridalAssistant"
@@ -533,7 +541,7 @@ export function CreateMemberDialog({
                   />
                 )}
 
-                {isProfessional && (
+                {isProfessional && eventosOn && (
                   <FormField
                     control={form.control}
                     name="servesBridal"
