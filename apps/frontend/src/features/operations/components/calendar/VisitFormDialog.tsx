@@ -38,7 +38,7 @@ import {
 } from '@/features/clients/api/clients.api';
 import { maskBrPhone, normalizeBrPhone } from '@/features/identity/member-validation';
 import { useHasPermission } from '../../operations-permissions';
-import { useItemPermission } from '@/features/access/access-hooks';
+import { useItemPermission, useModuleEnabled } from '@/features/access/access-hooks';
 import { useBridalPermission } from '@/features/bridal/bridal-permissions';
 import { isOverridableTimelineError, requestTimelineOverride } from '../../lib/timeline-override';
 import {
@@ -709,7 +709,14 @@ export function VisitFormDialog({
   // D-20: "Sinal" começa recolhido; abre sozinho se já houver valor preenchido.
   const [depositOpen, setDepositOpen] = useState(false);
   // Fase 12.1 (D-01/D-03): desconto no total, só para quem tem "Conceder desconto".
-  const canDiscount = useItemPermission('conceder-desconto', 'comanda.discount'); // D-03
+  const canDiscountItem = useItemPermission('conceder-desconto', 'comanda.discount'); // D-03
+  // Fase 13 (D-16, D-20): sem Comanda e caixa não há sinal, desconto nem pacote; sem
+  // Pacotes, não há pacote; sem Eventos e noivas, nada de noiva. Some sem aviso.
+  const comandaOn = useModuleEnabled('comanda');
+  const pacotesOn = useModuleEnabled('pacotes');
+  const eventosOn = useModuleEnabled('eventos');
+  const showPackage = comandaOn && pacotesOn;
+  const canDiscount = canDiscountItem && comandaOn;
   const [discountOpen, setDiscountOpen] = useState(false);
   const [discountType, setDiscountType] = useState<DiscountType>('percent');
   const [discountValue, setDiscountValue] = useState('');
@@ -734,10 +741,11 @@ export function VisitFormDialog({
   const dateIso = brToIso(dateBr);
   const { data: packagesData } = useQuery<VisitPackagesResult>(VisitPackagesQuery, {
     variables: { clientId: clientId || null, date: dateIso ?? '' },
-    skip: !open || !dateIso,
+    skip: !open || !dateIso || !showPackage,
   });
   const [createVisit, { loading }] = useMutation<CreateVisitResult>(CreateVisitMutation);
-  const canOverrideTimeline = useBridalPermission('bridal.scheduleOverride');
+  const canOverrideBridalTimeline = useBridalPermission('bridal.scheduleOverride');
+  const canOverrideTimeline = eventosOn && canOverrideBridalTimeline;
   const [createClient, { loading: creatingClient }] = useMutation<CreateClientResult>(
     CreateClientMutation,
     { refetchQueries: ['ClientsList'] },
@@ -969,8 +977,8 @@ export function VisitFormDialog({
         time: l.time,
         durationMinutes: Number(l.duration),
       })),
-      packageId: packageId || null,
-      depositAmount,
+      packageId: showPackage ? packageId || null : null,
+      depositAmount: comandaOn ? depositAmount : '',
       depositMethod,
       notes,
       discountType,
@@ -1249,7 +1257,7 @@ export function VisitFormDialog({
                 services={services}
                 professionals={serviceProfessionals}
                 canRemove={lines.length > 1}
-                allowPackage={!prefill}
+                allowPackage={!prefill && showPackage}
                 packages={packagesData?.packages ?? []}
                 packageTaken={packageId !== ''}
                 packageName={packageName}
@@ -1276,85 +1284,87 @@ export function VisitFormDialog({
             </p>
           )}
 
-          <section className="rounded-md border border-neutral-200 bg-neutral-100">
-            <button
-              type="button"
-              data-testid="visit-deposit-toggle"
-              aria-expanded={depositOpen}
-              aria-controls="visit-deposit-content"
-              onClick={() => setDepositOpen((o) => !o)}
-              className="flex min-h-[44px] w-full items-center justify-between gap-sm rounded-md px-sm text-left text-label text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="min-w-0 truncate">
-                Sinal <span className="font-normal text-neutral-500">(opcional)</span>
-                {depositAmount && (
-                  <span className="font-normal text-neutral-500">
-                    {': '}
-                    <span className="font-semibold tabular-nums text-neutral-800">
-                      R$ {depositAmount}
-                    </span>{' '}
-                    por {depositLabel}
-                  </span>
-                )}
-              </span>
-              <ChevronDown
-                className={cn(
-                  'h-4 w-4 shrink-0 text-neutral-500 transition-transform',
-                  depositOpen && 'rotate-180',
-                )}
-                aria-hidden="true"
-              />
-            </button>
-            {depositOpen && (
-              <div
-                id="visit-deposit-content"
-                className="space-y-xs border-t border-neutral-200 px-sm pb-sm pt-sm"
+          {comandaOn && (
+            <section className="rounded-md border border-neutral-200 bg-neutral-100">
+              <button
+                type="button"
+                data-testid="visit-deposit-toggle"
+                aria-expanded={depositOpen}
+                aria-controls="visit-deposit-content"
+                onClick={() => setDepositOpen((o) => !o)}
+                className="flex min-h-[44px] w-full items-center justify-between gap-sm rounded-md px-sm text-left text-label text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-sm">
-                  <div>
-                    <Label className={LABEL_CLASS} htmlFor="visit-deposit-amount">
-                      Valor
-                    </Label>
-                    <div className="relative mt-xs">
-                      <span className="absolute left-sm top-1/2 -translate-y-1/2 text-body text-neutral-500">
-                        R$
-                      </span>
-                      <Input
-                        id="visit-deposit-amount"
-                        data-testid="visit-deposit-amount"
-                        value={depositAmount}
-                        onChange={(e) => setDepositAmount(maskCurrency(e.target.value))}
-                        inputMode="numeric"
-                        placeholder="0,00"
-                        className="pl-9 tabular-nums"
-                      />
+                <span className="min-w-0 truncate">
+                  Sinal <span className="font-normal text-neutral-500">(opcional)</span>
+                  {depositAmount && (
+                    <span className="font-normal text-neutral-500">
+                      {': '}
+                      <span className="font-semibold tabular-nums text-neutral-800">
+                        R$ {depositAmount}
+                      </span>{' '}
+                      por {depositLabel}
+                    </span>
+                  )}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    'h-4 w-4 shrink-0 text-neutral-500 transition-transform',
+                    depositOpen && 'rotate-180',
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+              {depositOpen && (
+                <div
+                  id="visit-deposit-content"
+                  className="space-y-xs border-t border-neutral-200 px-sm pb-sm pt-sm"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-sm">
+                    <div>
+                      <Label className={LABEL_CLASS} htmlFor="visit-deposit-amount">
+                        Valor
+                      </Label>
+                      <div className="relative mt-xs">
+                        <span className="absolute left-sm top-1/2 -translate-y-1/2 text-body text-neutral-500">
+                          R$
+                        </span>
+                        <Input
+                          id="visit-deposit-amount"
+                          data-testid="visit-deposit-amount"
+                          value={depositAmount}
+                          onChange={(e) => setDepositAmount(maskCurrency(e.target.value))}
+                          inputMode="numeric"
+                          placeholder="0,00"
+                          className="pl-9 tabular-nums"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <Label className={LABEL_CLASS} htmlFor="visit-deposit-method">
+                        Forma de pagamento
+                      </Label>
+                      <select
+                        id="visit-deposit-method"
+                        data-testid="visit-deposit-method"
+                        value={depositMethod}
+                        onChange={(e) => setDepositMethod(e.target.value)}
+                        className={SELECT_CLASS}
+                      >
+                        {PAYMENT_METHODS.map((m) => (
+                          <option key={m.value} value={m.value}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
-                  <div>
-                    <Label className={LABEL_CLASS} htmlFor="visit-deposit-method">
-                      Forma de pagamento
-                    </Label>
-                    <select
-                      id="visit-deposit-method"
-                      data-testid="visit-deposit-method"
-                      value={depositMethod}
-                      onChange={(e) => setDepositMethod(e.target.value)}
-                      className={SELECT_CLASS}
-                    >
-                      {PAYMENT_METHODS.map((m) => (
-                        <option key={m.value} value={m.value}>
-                          {m.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <p className="text-[12px] leading-4 text-neutral-500">
+                    O sinal fica como crédito do cliente e é usado no fechamento da comanda.
+                  </p>
                 </div>
-                <p className="text-[12px] leading-4 text-neutral-500">
-                  O sinal fica como crédito do cliente e é usado no fechamento da comanda.
-                </p>
-              </div>
-            )}
-          </section>
+              )}
+            </section>
+          )}
 
           {canDiscount && (
             <section className="rounded-md border border-neutral-200 bg-neutral-100">
