@@ -1,28 +1,24 @@
-import { loadEnabledModulesTx } from "../modules/module-load";
-import type { ModuleId } from "../modules/module-catalog";
-import { blockedByModules } from "../modules/module-resolve";
-import { Injectable, NotFoundException } from "@nestjs/common";
-import { TenantContextService } from "../../database/tenant-context.service";
-import type { TenantPrismaClient } from "../../database/types";
-import { recordAudit } from "../../common/audit-log";
-import {
-  ACCESS_ITEMS,
-  ACCESS_ITEM_IDS,
-  type AccessItemDef,
-} from "./access-catalog";
+import { loadEnabledModulesTx } from '../modules/module-load';
+import type { ModuleId } from '../modules/module-catalog';
+import { blockedByModules } from '../modules/module-resolve';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { TenantContextService } from '../../database/tenant-context.service';
+import type { TenantPrismaClient } from '../../database/types';
+import { recordAudit } from '../../common/audit-log';
+import { ACCESS_ITEMS, ACCESS_ITEM_IDS, type AccessItemDef } from './access-catalog';
 import {
   LOCKED_ROLES,
   defaultEnabledFor,
   resolveAccess,
   type ResolvedAccess,
-} from "./access-resolve";
+} from './access-resolve';
 import {
   EXCEEDS_ACTOR_MESSAGE,
   NOT_GRANTABLE_MESSAGE,
   itemAdjustability,
   targetLock,
-} from "./access-admin-rules";
-import type { LoadedAccess } from "./access.service";
+} from './access-admin-rules';
+import type { LoadedAccess } from './access.service';
 
 export interface UserErrorDto {
   code: string;
@@ -43,7 +39,7 @@ export interface MemberAccessDto {
     groupLabel: string;
     enabled: boolean;
     defaultEnabled: boolean;
-    source: "DEFAULT" | "GRANTED" | "DENIED";
+    source: 'DEFAULT' | 'GRANTED' | 'DENIED';
     adjustable: boolean;
     lockReason: string | null;
     permissions: string[];
@@ -68,11 +64,7 @@ interface TargetRow {
   accessOverrides: { itemId: string; enabled: boolean }[];
 }
 
-const err = (
-  code: string,
-  message: string,
-  field?: string,
-): SetMemberAccessPayload => ({
+const err = (code: string, message: string, field?: string): SetMemberAccessPayload => ({
   access: null,
   errors: [{ code, message, field: field ?? null }],
 });
@@ -87,7 +79,7 @@ async function loadTarget(
       id: memberId,
       organizationId: orgId,
       deletedAt: null,
-      status: "active",
+      status: 'active',
     },
     select: {
       id: true,
@@ -100,10 +92,7 @@ async function loadTarget(
   })) as TargetRow | null;
 }
 
-function resolveTarget(
-  t: TargetRow,
-  enabledModules: ReadonlySet<ModuleId>,
-): ResolvedAccess {
+function resolveTarget(t: TargetRow, enabledModules: ReadonlySet<ModuleId>): ResolvedAccess {
   return resolveAccess({
     roleName: t.role.name,
     rolePermissions: t.role.permissions.map((p) => p.permission),
@@ -152,10 +141,7 @@ function buildView(
     editable: lock === null,
     lockReason: lock?.message ?? null,
     items,
-    adjustedCount: countVisibleOverrides(
-      target.accessOverrides,
-      resolved.enabledModules,
-    ),
+    adjustedCount: countVisibleOverrides(target.accessOverrides, resolved.enabledModules),
   };
 }
 
@@ -179,19 +165,17 @@ export class AccessAdminService {
   ): Promise<MemberAccessDto> {
     return this.tenant.runWithTenant(orgId, async (tx) => {
       const target = await loadTarget(tx, orgId, memberId);
-      if (!target) throw new NotFoundException("Pessoa não encontrada.");
+      if (!target) throw new NotFoundException('Pessoa não encontrada.');
       const modules = await loadEnabledModulesTx(tx);
       return buildView(actor, target, resolveTarget(target, modules));
     });
   }
 
-  async overview(
-    orgId: string,
-  ): Promise<{ memberId: string; adjustedCount: number }[]> {
+  async overview(orgId: string): Promise<{ memberId: string; adjustedCount: number }[]> {
     return this.tenant.runWithTenant(orgId, async (tx) => {
       const modules = await loadEnabledModulesTx(tx);
       const rows = await tx.member.findMany({
-        where: { organizationId: orgId, deletedAt: null, status: "active" },
+        where: { organizationId: orgId, deletedAt: null, status: 'active' },
         select: { id: true, accessOverrides: { select: { itemId: true } } },
       });
       return rows.map((r) => ({
@@ -208,7 +192,7 @@ export class AccessAdminService {
   ): Promise<SetMemberAccessPayload> {
     return this.tenant.runWithTenant(orgId, async (tx) => {
       const target = await loadTarget(tx, orgId, input.memberId);
-      if (!target) return err("MEMBER_NOT_FOUND", "Pessoa não encontrada.");
+      if (!target) return err('MEMBER_NOT_FOUND', 'Pessoa não encontrada.');
 
       const lock = targetLock({
         actorRole: actor.roleName,
@@ -216,16 +200,12 @@ export class AccessAdminService {
         targetRole: target.role.name,
         targetId: target.id,
       });
-      if (lock) return err(lock.code, lock.message, "memberId");
+      if (lock) return err(lock.code, lock.message, 'memberId');
 
       const modules = await loadEnabledModulesTx(tx);
       const resolved = resolveTarget(target, modules);
-      const rolePerms = new Set(
-        target.role.permissions.map((p) => p.permission),
-      );
-      const locked = (LOCKED_ROLES as readonly string[]).includes(
-        target.role.name,
-      );
+      const rolePerms = new Set(target.role.permissions.map((p) => p.permission));
+      const locked = (LOCKED_ROLES as readonly string[]).includes(target.role.name);
 
       // Último valor vence quando o mesmo item aparece mais de uma vez.
       const byItem = new Map<string, boolean>();
@@ -239,40 +219,21 @@ export class AccessAdminService {
       const blocked = blockedByModules(modules).items;
       for (const [itemId, enabled] of byItem) {
         if (!ACCESS_ITEM_IDS.has(itemId)) {
-          return err(
-            "ACCESS_ITEM_UNKNOWN",
-            "Item de acesso desconhecido.",
-            "changes",
-          );
+          return err('ACCESS_ITEM_UNKNOWN', 'Item de acesso desconhecido.', 'changes');
         }
         if (blocked.has(itemId)) {
           // Fase 13 (D-03): não ajusta item de módulo desligado; ajustes antigos ficam.
-          return err(
-            "MODULE_DISABLED",
-            "Esta área está desligada para a empresa.",
-            "changes",
-          );
+          return err('MODULE_DISABLED', 'Esta área está desligada para a empresa.', 'changes');
         }
         const def = ACCESS_ITEMS.find((i) => i.id === itemId)!;
         const from = resolved.items.get(itemId)?.enabled === true;
         if (from === enabled) continue;
         if (enabled) {
           if (!def.grantable && locked) {
-            return err(
-              "ACCESS_ITEM_NOT_GRANTABLE",
-              NOT_GRANTABLE_MESSAGE,
-              "changes",
-            );
+            return err('ACCESS_ITEM_NOT_GRANTABLE', NOT_GRANTABLE_MESSAGE, 'changes');
           }
-          if (
-            actor.roleName !== "ADMIN" &&
-            actor.items.get(itemId)?.enabled !== true
-          ) {
-            return err(
-              "ACCESS_GRANT_EXCEEDS_ACTOR",
-              EXCEEDS_ACTOR_MESSAGE,
-              "changes",
-            );
+          if (actor.roleName !== 'ADMIN' && actor.items.get(itemId)?.enabled !== true) {
+            return err('ACCESS_GRANT_EXCEEDS_ACTOR', EXCEEDS_ACTOR_MESSAGE, 'changes');
           }
         }
         effective.push({ def, from, to: enabled });
@@ -306,8 +267,8 @@ export class AccessAdminService {
         await recordAudit(tx, {
           orgId,
           actorMemberId: actor.memberId,
-          action: "member.access.update",
-          entityType: "member",
+          action: 'member.access.update',
+          entityType: 'member',
           entityId: target.id,
           metadata: {
             actorRole: actor.roleName,
@@ -336,7 +297,7 @@ export class AccessAdminService {
   ): Promise<SetMemberAccessPayload> {
     return this.tenant.runWithTenant(orgId, async (tx) => {
       const target = await loadTarget(tx, orgId, memberId);
-      if (!target) return err("MEMBER_NOT_FOUND", "Pessoa não encontrada.");
+      if (!target) return err('MEMBER_NOT_FOUND', 'Pessoa não encontrada.');
 
       const lock = targetLock({
         actorRole: actor.roleName,
@@ -344,7 +305,7 @@ export class AccessAdminService {
         targetRole: target.role.name,
         targetId: target.id,
       });
-      if (lock) return err(lock.code, lock.message, "memberId");
+      if (lock) return err(lock.code, lock.message, 'memberId');
 
       const removed = target.accessOverrides.map((o) => ({
         itemId: o.itemId,
@@ -357,11 +318,11 @@ export class AccessAdminService {
         await recordAudit(tx, {
           orgId,
           actorMemberId: actor.memberId,
-          action: "member.access.reset",
-          entityType: "member",
+          action: 'member.access.reset',
+          entityType: 'member',
           entityId: target.id,
           metadata: {
-            reason: "manual",
+            reason: 'manual',
             actorRole: actor.roleName,
             targetRole: target.role.name,
             removed,
