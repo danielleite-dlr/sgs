@@ -54,6 +54,33 @@ Commit: `13f10fc` feat(14-01)
 Nada mudou para a Studio de noivas nem para o Salão de beleza: os módulos novos
 estão ligados só no grupo Clínica de estética.
 
+## Deploy staging 2 — 2026-12-09 01:05 (-03)
+
+Commit: `d664e4b` — cadastrar cliente pelo formulário + correção do e2e da
+fase 13 (`8 de 8 módulos` → `de 10`). Sem migração nova, só frontend e teste.
+
+| Item | Obtido |
+|---|---|
+| CI do commit | 7 jobs `success` |
+| `vitest` frontend | 199 arquivos, 1470 testes |
+| Bundle servido | contém "Cadastrar nova cliente" e `new-client-save` ✅ |
+| `/login` | 200 ✅ |
+
+## Por que as telas não apareciam para a conta do Daniel
+
+Não foi o deploy: módulos novos estão ligados só no grupo **Clínica de
+estética**, cuja única empresa em staging é a **CLINICA TESTE** — e a conta do
+Daniel não é membro dela (lá só existe a OLIVIA, ADMIN). Na Studio JS Beauty,
+do grupo Studio de noivas, o menu Clínica fica oculto por desenho (D-01).
+
+Para ver sem mudar o grupo da Studio: `/admin` → Empresas → Studio JS Beauty →
+ligar Prontuário e Anamnese (exceção por empresa da fase 13,
+`adminSetOrganizationModule`). Vale só para essa empresa.
+
+Conferido também que as permissões `clinical.*` / `anamnesis.*` estão semeadas:
+as roles de sistema são globais (`organization_id` nulo), então o bloco E da
+migração cobre todas as empresas.
+
 ## Pendente
 
 - [ ] Verificação humana nas telas: criar modelo de anamnese (ou usar o
