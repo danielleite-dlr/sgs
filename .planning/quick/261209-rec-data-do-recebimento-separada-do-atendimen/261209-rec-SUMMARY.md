@@ -14,6 +14,9 @@
 - `PaymentPanel`: dois campos lado a lado com aviso de destino — "Faturamento e
   comissão entram em DD/MM" e "Caixa entra em DD/MM". O recebimento acompanha o
   atendimento até alguém mexer nele.
+- Cada linha da lista de pagamentos mostra a sua data (DD/MM/AAAA) abaixo da forma:
+  com a comanda aberta é o dia do lançamento; fechada, a data do recebimento (o
+  fechamento reescreve o `paid_at`). Sem data utilizável não mostra nada.
 - Fora de escopo por decisão do Daniel: lançamento avulso (entrada/saída manual) no
   Financeiro.
 - Testes: backend unidade 1032 ok (5 casos novos do resolver); integração 14 suítes /

@@ -52,6 +52,17 @@ export interface PaymentPanelProps {
 
 const formatDay = (key: string) => key.split('-').reverse().join('/');
 
+/**
+ * Data local do pagamento (DD/MM/AAAA). Com comanda aberta é o dia em que a
+ * linha foi lançada; fechada, é a data do recebimento (261209-rec). Sem data
+ * utilizável não mostra nada.
+ */
+function paymentDay(paidAt: string | null | undefined): string | null {
+  if (!paidAt) return null;
+  const d = new Date(paidAt);
+  return Number.isNaN(d.getTime()) ? null : formatDay(localDateKey(d));
+}
+
 /** Valor digitado ("50,00") -> decimal do backend ("50.00") ou null quando vazio/zero/inválido. */
 function parseTyped(masked: string): string | null {
   const un = unmaskCurrency(masked);
@@ -164,9 +175,19 @@ export function PaymentPanel({
                 data-testid={`payment-row-${p.id}`}
                 className="flex items-center justify-between gap-sm border-b border-neutral-200 py-xs last:border-b-0"
               >
-                <span className="min-w-0 break-words text-body text-neutral-800">
-                  {paymentMethodLabel(p.method)}
-                </span>
+                <div className="min-w-0">
+                  <p className="break-words text-body text-neutral-800">
+                    {paymentMethodLabel(p.method)}
+                  </p>
+                  {paymentDay(p.paidAt) && (
+                    <p
+                      data-testid={`payment-date-${p.id}`}
+                      className="text-[12px] leading-4 tabular-nums text-neutral-500"
+                    >
+                      {paymentDay(p.paidAt)}
+                    </p>
+                  )}
+                </div>
                 <span className="flex shrink-0 items-center gap-xs">
                   <span className="whitespace-nowrap text-body font-semibold tabular-nums text-neutral-800">
                     {brl(p.amount)}
