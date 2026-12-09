@@ -197,6 +197,25 @@ describe('Phase 3 - fechamento da comanda (D-12)', () => {
       for (const c of recs) expect(c.calculatedAt.toISOString()).toBe(servico);
     });
 
+    // Caso do Daniel (09/12): atendimento hoje, dinheiro que entrou dias antes.
+    it('atendimento hoje com recebimento retroativo: caixa e paid_at no dia escolhido', async () => {
+      const { comandaId } = await buildFlow135(w);
+      const hoje = new Date().toISOString().slice(0, 10);
+      const t0 = Date.now();
+      const r = (await closeOn(comandaId, hoje, '2026-11-18')).data.closeComanda;
+      expect(r.errors).toEqual([]);
+      const caixa = '2026-11-18T15:00:00.000Z'; // 12:00 em São Paulo
+      // Faturamento fica hoje...
+      expect(Math.abs(new Date(r.comanda.closedAt).getTime() - t0)).toBeLessThan(60_000);
+      // ...e o dinheiro, no dia em que entrou.
+      for (const p of r.comanda.payments) expect(new Date(p.paidAt).toISOString()).toBe(caixa);
+      const cash = await adminPrisma.cashMovement.findMany({
+        where: { comandaId, kind: { in: ['payment_in', 'change_out'] } },
+      });
+      expect(cash).toHaveLength(3);
+      for (const c of cash) expect(c.occurredAt.toISOString()).toBe(caixa);
+    });
+
     it('recebimento hoje com atendimento retroativo: caixa agora, paid_at intacto', async () => {
       const { comandaId } = await buildFlow135(w);
       const before = await adminPrisma.comandaPayment.findMany({

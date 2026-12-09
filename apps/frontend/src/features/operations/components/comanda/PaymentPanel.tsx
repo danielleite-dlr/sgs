@@ -52,11 +52,7 @@ export interface PaymentPanelProps {
 
 const formatDay = (key: string) => key.split('-').reverse().join('/');
 
-/**
- * Data local do pagamento (DD/MM/AAAA). Com comanda aberta é o dia em que a
- * linha foi lançada; fechada, é a data do recebimento (261209-rec). Sem data
- * utilizável não mostra nada.
- */
+/** Data local (DD/MM/AAAA) de um instante do backend; null quando não dá para ler. */
 function paymentDay(paidAt: string | null | undefined): string | null {
   if (!paidAt) return null;
   const d = new Date(paidAt);
@@ -93,6 +89,14 @@ export function PaymentPanel({
   const closeDateValid = isDay(closeDate);
   const receiveDateValid = isDay(receivedOn);
   const datesValid = closeDateValid && receiveDateValid;
+  /**
+   * Data mostrada em cada linha de pagamento. Comanda aberta: a do recebimento
+   * escolhido abaixo — é ela que o fechamento grava no paid_at e no caixa
+   * (261209-rec); mostrar o paid_at de agora diria "hoje" para dinheiro de outro
+   * dia. Fechada: o que está gravado.
+   */
+  const lineDay = (paidAt: string | null | undefined): string | null =>
+    isOpen ? (receiveDateValid ? formatDay(receivedOn) : null) : paymentDay(paidAt);
 
   const lines = comanda.payments.map((p) => ({ method: p.method, amount: p.amount }));
   const base = computePaymentSummary(comanda.owed, lines);
@@ -179,12 +183,12 @@ export function PaymentPanel({
                   <p className="break-words text-body text-neutral-800">
                     {paymentMethodLabel(p.method)}
                   </p>
-                  {paymentDay(p.paidAt) && (
+                  {lineDay(p.paidAt) && (
                     <p
                       data-testid={`payment-date-${p.id}`}
                       className="text-[12px] leading-4 tabular-nums text-neutral-500"
                     >
-                      {paymentDay(p.paidAt)}
+                      {lineDay(p.paidAt)}
                     </p>
                   )}
                 </div>

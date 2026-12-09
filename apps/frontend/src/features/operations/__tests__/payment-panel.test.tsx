@@ -122,24 +122,42 @@ describe('PaymentPanel', () => {
   });
 
   // Quick 261209-rec: a data de cada pagamento fica à vista na lista.
-  it('mostra a data de cada pagamento lançado', () => {
-    renderPanel(
-      makeComanda({
-        payments: [
-          {
-            id: 'p1',
-            method: 'pix',
-            amount: '100.00',
-            paidAt: new Date(2026, 10, 23, 15, 30).toISOString(),
-            memberId: null,
-          },
-          { id: 'p2', method: 'cash', amount: '35.00', paidAt: '', memberId: null },
-        ],
-      }),
-    );
-    expect(screen.getByTestId('payment-date-p1')).toHaveTextContent('23/11/2026');
-    // Sem data utilizável não inventa nada.
-    expect(screen.queryByTestId('payment-date-p2')).not.toBeInTheDocument();
+  describe('data na linha do pagamento', () => {
+    const duasLinhas = [
+      {
+        id: 'p1',
+        method: 'pix',
+        amount: '100.00',
+        paidAt: new Date(2026, 11, 9, 15, 30).toISOString(),
+        memberId: null,
+      },
+      { id: 'p2', method: 'cash', amount: '35.00', paidAt: '', memberId: null },
+    ];
+
+    it('comanda fechada mostra a data gravada em cada linha', () => {
+      renderPanel(makeComanda({ status: 'closed', payments: duasLinhas }));
+      expect(screen.getByTestId('payment-date-p1')).toHaveTextContent('09/12/2026');
+      // Sem data utilizável não inventa nada.
+      expect(screen.queryByTestId('payment-date-p2')).not.toBeInTheDocument();
+    });
+
+    it('comanda aberta segue a data do recebimento escolhida, não o dia do lançamento', () => {
+      renderPanel(
+        makeComanda({
+          canClose: true,
+          closeError: null,
+          paid: '135.00',
+          remaining: '0.00',
+          payments: duasLinhas,
+        }),
+      );
+      fireEvent.change(screen.getByTestId('comanda-receive-date'), {
+        target: { value: '2026-12-01' },
+      });
+      // As duas linhas passam a mostrar o dia em que o dinheiro entrou.
+      expect(screen.getByTestId('payment-date-p1')).toHaveTextContent('01/12/2026');
+      expect(screen.getByTestId('payment-date-p2')).toHaveTextContent('01/12/2026');
+    });
   });
 
   it('nunca oferece voucher e esconde crédito do cliente sem saldo', () => {
