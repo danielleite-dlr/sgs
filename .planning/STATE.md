@@ -383,6 +383,7 @@ Recent decisions affecting current work:
 | 261201-cp1 | Busca em Clientes (servidor: sem acento, telefone sem máscara) e Profissionais (local) | 2026-12-01 | ac91a66 | [261201-cp1-busca-clientes-e-profissionais](./quick/261201-cp1-busca-clientes-e-profissionais/) |
 | 261209-adm | Admin concede qualquer acesso ao atendente (Perfis de acesso incluído); quem ganha o item ajusta como o Gerente | 2026-12-09 | 65091d9 | [261209-adm-admin-concede-qualquer-acesso-ao-atende](./quick/261209-adm-admin-concede-qualquer-acesso-ao-atende/) |
 | 261209-rec | Comanda com data do atendimento e data do recebimento separadas (faturamento/comissão x caixa) | 2026-12-09 | 9af18e1 | [261209-rec-data-do-recebimento-separada-do-atendimen](./quick/261209-rec-data-do-recebimento-separada-do-atendimen/) |
+| 261209-pgt | Data por pagamento na comanda: cada linha entra no caixa no seu dia (substitui a data única de recebimento do 261209-rec) | 2026-12-09 | f75c702 | [261209-pgt-data-por-pagamento-na-comanda](./quick/261209-pgt-data-por-pagamento-na-comanda/) |
 
 ## Session Continuity
 
