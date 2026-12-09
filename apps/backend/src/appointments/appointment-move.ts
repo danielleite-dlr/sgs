@@ -25,6 +25,10 @@ const notFound = () =>
  * Move um agendamento (profissional e/ou horário) dentro da transação do chamador
  * (`runWithTenant(..., SCHEDULE_TX_OPTIONS)`). Reusado pela confirmação do cronograma
  * (`fromTimeline: true` dispensa a guarda do cronograma, que é quem está movendo).
+ *
+ * Quick 261209-dur: `professionalId` e `startsAt` são opcionais — sem eles valem os do
+ * agendamento lido dentro do lock, e `durationMinutes` troca só o fim. É assim que o
+ * ajuste de duração passa pelas mesmas guardas do arrasto sem reescrevê-las.
  */
 export async function moveAppointmentTx(
   tx: TenantPrismaClient,
@@ -32,27 +36,33 @@ export async function moveAppointmentTx(
   memberId: string,
   input: {
     id: string;
-    professionalId: string;
-    startsAt: Date;
+    professionalId?: string;
+    startsAt?: Date;
     endsAt?: Date | null;
+    durationMinutes?: number;
     timelineOverride?: TimelineOverrideInput | null;
   },
   opts?: { fromTimeline?: boolean },
 ): Promise<{ id: string }> {
-  const newStart = input.startsAt;
   const peek = await tx.appointment.findFirst({
     where: { id: input.id },
     select: { professionalId: true },
   });
   if (!peek) throw notFound();
 
-  await acquireScheduleLocks(tx, orgId, [peek.professionalId, input.professionalId]);
+  await acquireScheduleLocks(
+    tx,
+    orgId,
+    [peek.professionalId, input.professionalId ?? peek.professionalId],
+  );
   await tx.$queryRaw`SELECT id FROM appointments WHERE id = ${input.id}::uuid FOR UPDATE`;
   const current = await tx.appointment.findFirst({ where: { id: input.id } });
   if (!current) throw notFound();
+  const targetProfessionalId = input.professionalId ?? current.professionalId;
+  const newStart = input.startsAt ?? current.startsAt;
   if (
     current.professionalId !== peek.professionalId &&
-    current.professionalId !== input.professionalId
+    current.professionalId !== targetProfessionalId
   ) {
     // Moveu para outra raia entre a leitura e o lock: o cliente deve tentar de novo.
     throw new SchedulingError(
@@ -72,11 +82,11 @@ export async function moveAppointmentTx(
     await assertNotTimelineLinkedTx(tx, current.id);
   }
 
-  const professionalChanged = current.professionalId !== input.professionalId;
+  const professionalChanged = current.professionalId !== targetProfessionalId;
   if (professionalChanged) {
     const professional = await tx.member.findFirst({
       where: {
-        id: input.professionalId,
+        id: targetProfessionalId,
         status: "active",
         deletedAt: null,
         isProfessional: true,
@@ -105,7 +115,7 @@ export async function moveAppointmentTx(
       service &&
       !(await professionalServesCategory(
         tx,
-        input.professionalId,
+        targetProfessionalId,
         service.categoryId,
       ))
     ) {
@@ -117,10 +127,13 @@ export async function moveAppointmentTx(
     }
   }
 
-  const duration = current.endsAt.getTime() - current.startsAt.getTime();
+  const duration =
+    input.durationMinutes !== undefined
+      ? input.durationMinutes * 60_000
+      : current.endsAt.getTime() - current.startsAt.getTime();
   const newEnd = input.endsAt ?? new Date(newStart.getTime() + duration);
   await assertSlotFree(tx, {
-    professionalId: input.professionalId,
+    professionalId: targetProfessionalId,
     startsAt: newStart,
     endsAt: newEnd,
     ignoreAppointmentId: current.id,
@@ -130,7 +143,7 @@ export async function moveAppointmentTx(
     ? { overridden: null }
     : await assertTimelineRulesTx(tx, {
         clientId: current.clientId,
-        professionalId: input.professionalId,
+        professionalId: targetProfessionalId,
         startsAt: newStart,
         endsAt: newEnd,
         purpose: current.purpose,
@@ -141,7 +154,7 @@ export async function moveAppointmentTx(
   await tx.appointment.update({
     where: { id: current.id },
     data: {
-      professionalId: input.professionalId,
+      professionalId: targetProfessionalId,
       startsAt: newStart,
       endsAt: newEnd,
     },
@@ -162,7 +175,7 @@ export async function moveAppointmentTx(
     // D-13: a comissão segue quem atende.
     await tx.comandaItem.updateMany({
       where: { appointmentId: current.id, comanda: { status: "open" } },
-      data: { professionalId: input.professionalId },
+      data: { professionalId: targetProfessionalId },
     });
   }
   return { id: current.id };

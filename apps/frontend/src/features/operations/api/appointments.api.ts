@@ -92,6 +92,23 @@ export const MoveAppointmentMutation = gql`
   ${APPOINTMENT_FIELDS}
 `;
 
+/** Quick 261209-dur: encurta ou estica o atendimento sem mexer no início. */
+export const UpdateAppointmentDurationMutation = gql`
+  mutation UpdateAppointmentDuration($input: UpdateAppointmentDurationInput!) {
+    updateAppointmentDuration(input: $input) {
+      appointment {
+        ...AppointmentFields
+      }
+      errors {
+        code
+        message
+        field
+      }
+    }
+  }
+  ${APPOINTMENT_FIELDS}
+`;
+
 export const TimeBlocksQuery = gql`
   query TimeBlocks($startsAt: DateTime!, $endsAt: DateTime!, $professionalId: UUID) {
     timeBlocks(startsAt: $startsAt, endsAt: $endsAt, professionalId: $professionalId) {
@@ -170,6 +187,12 @@ export interface AppointmentsQueryResult {
 }
 export interface MoveAppointmentResult {
   moveAppointment: {
+    appointment: AppointmentData | null;
+    errors: AppointmentUserError[];
+  };
+}
+export interface UpdateAppointmentDurationResult {
+  updateAppointmentDuration: {
     appointment: AppointmentData | null;
     errors: AppointmentUserError[];
   };

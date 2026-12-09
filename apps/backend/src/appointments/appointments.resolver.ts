@@ -90,6 +90,21 @@ export class AppointmentsResolver {
     return this.appointments.move(tenant.organizationId, tenant.memberId, input);
   }
 
+  @Mutation("updateAppointmentDuration")
+  @RequireAccess('agenda')
+  @RequirePermission(PERMISSIONS.APPOINTMENT_WRITE)
+  updateDuration(
+    @CurrentTenant() tenant: TenantContext,
+    @Args("input")
+    input: { id: string; durationMinutes: number },
+  ) {
+    return this.appointments.updateDuration(
+      tenant.organizationId,
+      tenant.memberId,
+      input,
+    );
+  }
+
   @Mutation("updateAppointmentStatus")
   @RequireAccess('agenda')
   @RequirePermission(PERMISSIONS.APPOINTMENT_WRITE)

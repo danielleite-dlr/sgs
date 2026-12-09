@@ -1,17 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation } from '@apollo/client';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { isPathEnabled } from '@/config/features';
 import { useModuleEnabled } from '@/features/access/access-hooks';
 import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import {
+  UpdateAppointmentDurationMutation,
   UpdateAppointmentStatusMutation,
   type AppointmentData,
+  type UpdateAppointmentDurationResult,
   type UpdateAppointmentStatusResult,
 } from '../../api/appointments.api';
+import {
+  DURATION_PRESETS,
+  canAdjustDuration,
+  durationMinutesOf,
+  endFromDuration,
+  formatDurationLabel,
+  parseDurationInput,
+} from '../../lib/appointment-duration';
 import { APPOINTMENT_STATUS_LABELS, COMANDA_STATUS_LABELS } from '../../lib/operations-labels';
 import { CancelAppointmentDialog } from './CancelAppointmentDialog';
 import { comandaHrefFromAgenda, type AgendaView } from '../../lib/agenda-link';
@@ -45,6 +57,17 @@ export function AppointmentDetailsDialog({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [updateStatus, { loading }] =
     useMutation<UpdateAppointmentStatusResult>(UpdateAppointmentStatusMutation);
+  // Quick 261209-dur: duração editável aqui mesmo (o serviço é de 1h, mas hoje cabe em 40 min).
+  const currentMinutes = appointment
+    ? durationMinutesOf(appointment.startsAt, appointment.endsAt)
+    : 0;
+  const [minutesText, setMinutesText] = useState(String(currentMinutes));
+  const [saveDuration, { loading: savingDuration }] =
+    useMutation<UpdateAppointmentDurationResult>(UpdateAppointmentDurationMutation);
+  // Trocar de agendamento (ou salvar) recarrega o campo com a duração que está valendo.
+  useEffect(() => {
+    setMinutesText(String(currentMinutes));
+  }, [appointment?.id, currentMinutes]);
   // Fase 13 (D-16, D-20): partes de módulo desligado somem sem aviso.
   const comandaOn = useModuleEnabled('comanda');
   const eventosOn = useModuleEnabled('eventos');
@@ -53,6 +76,10 @@ export function AppointmentDetailsDialog({
   const start = new Date(appointment.startsAt);
   const end = new Date(appointment.endsAt);
   const status = appointment.status;
+  const chosenMinutes = parseDurationInput(minutesText);
+  const durationEditable = canWrite && canAdjustDuration(status);
+  const canSaveDuration =
+    chosenMinutes !== null && chosenMinutes !== currentMinutes && !savingDuration;
   const hasDeposit = comandaOn && Number(appointment.depositAmount) > 0;
   const canConfirm = status === 'scheduled';
   const canStart = status === 'scheduled' || status === 'confirmed';
@@ -83,6 +110,25 @@ export function AppointmentDetailsDialog({
     }
   }
 
+  async function changeDuration() {
+    if (!appointment || chosenMinutes === null) return;
+    try {
+      const res = await saveDuration({
+        variables: { input: { id: appointment.id, durationMinutes: chosenMinutes } },
+      });
+      const errors = res.data?.updateAppointmentDuration.errors ?? [];
+      if (errors.length > 0) {
+        // Erro de horário (slot ocupado, bloqueio) mantém o painel aberto para corrigir.
+        toast.error(errors[0].message);
+        return;
+      }
+      toast.success(`Duração ajustada para ${formatDurationLabel(chosenMinutes)}.`);
+      onChanged();
+    } catch {
+      toast.error('Não foi possível ajustar a duração. Tente novamente.');
+    }
+  }
+
   const rows: [string, string][] = [
     ['Cliente', appointment.client.fullName],
     ['Serviço', appointment.service.name],
@@ -94,6 +140,7 @@ export function AppointmentDetailsDialog({
       'Data e hora',
       `${start.toLocaleDateString('pt-BR')} ${formatHM(start)} às ${formatHM(end)}`,
     ],
+    ['Duração', formatDurationLabel(currentMinutes)],
     ['Status', APPOINTMENT_STATUS_LABELS[status] ?? status],
   ];
   if (hasDeposit) rows.push(['Sinal', `R$ ${formatCurrencyDisplay(appointment.depositAmount)}`]);
@@ -129,6 +176,53 @@ export function AppointmentDetailsDialog({
               </div>
             )}
           </dl>
+          {durationEditable && (
+            <div
+              data-testid="appointment-duration-edit"
+              className="rounded-md border border-neutral-200 p-sm space-y-xs"
+            >
+              <Label className="text-sm text-neutral-700" htmlFor="appointment-duration-input">
+                Ajustar a duração (min)
+              </Label>
+              <div className="flex flex-wrap gap-xs">
+                {DURATION_PRESETS.map((preset) => (
+                  <Button
+                    key={preset}
+                    type="button"
+                    variant={chosenMinutes === preset ? 'default' : 'outline'}
+                    size="sm"
+                    data-testid={`appointment-duration-preset-${preset}`}
+                    onClick={() => setMinutesText(String(preset))}
+                  >
+                    {formatDurationLabel(preset)}
+                  </Button>
+                ))}
+              </div>
+              <div className="flex items-center gap-xs">
+                <Input
+                  id="appointment-duration-input"
+                  data-testid="appointment-duration-input"
+                  inputMode="numeric"
+                  className="w-[90px]"
+                  value={minutesText}
+                  onChange={(e) => setMinutesText(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                />
+                <Button
+                  size="sm"
+                  data-testid="appointment-duration-save"
+                  disabled={!canSaveDuration}
+                  onClick={() => void changeDuration()}
+                >
+                  Salvar duração
+                </Button>
+              </div>
+              <p className="text-sm text-neutral-600" data-testid="appointment-duration-hint">
+                {chosenMinutes === null
+                  ? 'Informe de 5 a 720 minutos.'
+                  : `Termina às ${formatHM(endFromDuration(appointment.startsAt, chosenMinutes))}.`}
+              </p>
+            </div>
+          )}
           {inProgress && comandaLinkEnabled && (
             <p className="text-sm text-neutral-700" data-testid="appointment-finish-hint">
               Para encerrar o atendimento, feche a comanda.

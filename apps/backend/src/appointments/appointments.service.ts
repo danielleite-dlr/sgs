@@ -19,6 +19,7 @@ import {
 } from "./scheduling-guard";
 import { cancelAppointmentTx } from "./appointment-cancel";
 import { moveAppointmentTx } from "./appointment-move";
+import { parseDurationMinutes } from "./appointment-duration";
 import type { TimelineOverrideInput } from "../bridal/timeline/timeline-guard";
 import { createVisitTx, type CreateVisitInput } from "./visits";
 import { findBridalAutoLinkTx } from "../bridal/bridal-autolink";
@@ -339,6 +340,48 @@ export class AppointmentsService {
             id: input.id,
             professionalId: input.professionalId,
             startsAt: newStart,
+            timelineOverride: input.timelineOverride ?? null,
+          });
+          const updated = await tx.appointment.findFirst({
+            where: { id },
+            include: APPOINTMENT_INCLUDE,
+          });
+          if (!updated) throw notFound();
+          return ok(updated, modules);
+        },
+        SCHEDULE_TX_OPTIONS,
+      )
+      .catch(fail);
+  }
+
+  /**
+   * Quick 261209-dur: encurta ou estica o atendimento sem mexer no início. Passa pelo
+   * mesmo caminho do arrasto, então herda slot livre, status movível e cronograma.
+   */
+  async updateDuration(
+    orgId: string,
+    memberId: string,
+    input: {
+      id: string;
+      durationMinutes: number;
+      timelineOverride?: TimelineOverrideInput | null;
+    },
+  ): Promise<AppointmentPayload> {
+    let durationMinutes: number;
+    try {
+      durationMinutes = parseDurationMinutes(input.durationMinutes);
+    } catch (err) {
+      return fail(err);
+    }
+
+    return this.tenant
+      .runWithTenant(
+        orgId,
+        async (tx) => {
+          const modules = await loadEnabledModulesTx(tx);
+          const { id } = await moveAppointmentTx(tx, orgId, memberId, {
+            id: input.id,
+            durationMinutes,
             timelineOverride: input.timelineOverride ?? null,
           });
           const updated = await tx.appointment.findFirst({

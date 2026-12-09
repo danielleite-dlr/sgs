@@ -21,6 +21,10 @@ extend type Mutation {
   createVisit(input: CreateVisitInput!): VisitPayload!
   "Move (drag-and-drop) preservando a duração; pode trocar de profissional."
   moveAppointment(input: MoveAppointmentInput!): AppointmentPayload!
+  "Encurta ou estica um atendimento já agendado: mesma hora de início, outro fim."
+  updateAppointmentDuration(
+    input: UpdateAppointmentDurationInput!
+  ): AppointmentPayload!
   updateAppointmentStatus(input: UpdateAppointmentStatusInput!): AppointmentPayload!
   "Todo cancelamento exige motivo; reasonTag 'no_show' grava o status no_show."
   cancelAppointment(input: CancelAppointmentInput!): AppointmentPayload!
@@ -86,6 +90,14 @@ input MoveAppointmentInput {
   id: UUID!
   professionalId: UUID!
   startsAt: DateTime!
+  "Forçar o horário fora do cronograma da noiva; só Gerente/Administrador (auditado)."
+  timelineOverride: TimelineOverrideInput
+}
+
+"durationMinutes de 5 a 720 (12h); qualquer inteiro serve, não precisa ser múltiplo da grade."
+input UpdateAppointmentDurationInput {
+  id: UUID!
+  durationMinutes: Int!
   "Forçar o horário fora do cronograma da noiva; só Gerente/Administrador (auditado)."
   timelineOverride: TimelineOverrideInput
 }

@@ -12,6 +12,9 @@ const CREATE = `mutation($i: CreateAppointmentInput!) {
 const MOVE = `mutation($i: MoveAppointmentInput!) {
   moveAppointment(input: $i) { appointment { id startsAt endsAt professionalId } errors { code message field } }
 }`;
+const DURATION = `mutation($i: UpdateAppointmentDurationInput!) {
+  updateAppointmentDuration(input: $i) { appointment { id startsAt endsAt } errors { code message field } }
+}`;
 
 describe('Phase 3 - criar e mover agendamentos', () => {
   let w: Phase3World;
@@ -56,6 +59,9 @@ describe('Phase 3 - criar e mover agendamentos', () => {
     ).data.createAppointment;
   const move = async (id: string, professionalId: string, startsAt: string) =>
     (await att()(MOVE, { i: { id, professionalId, startsAt } })).data.moveAppointment;
+  // Quick 261209-dur: o ajuste de duração roda com o token da atendente (o papel do pedido).
+  const setDuration = async (id: string, durationMinutes: number) =>
+    (await att()(DURATION, { i: { id, durationMinutes } })).data.updateAppointmentDuration;
 
   it('create devolve depositAmount com 2 casas', async () => {
     const r = await create('2030-04-01T10:00:00Z', '2030-04-01T11:00:00Z');
@@ -170,5 +176,67 @@ describe('Phase 3 - criar e mover agendamentos', () => {
   it('move de id inexistente -> NOT_FOUND', async () => {
     const r = await move('00000000-0000-4000-8000-000000000000', w.members.proA, '2030-04-15T10:00:00Z');
     expect(r.errors[0].code).toBe('NOT_FOUND');
+  });
+  describe('ajuste de duração (quick 261209-dur)', () => {
+    it('a atendente encurta 60 para 40 min sem mexer no início', async () => {
+      const a = await seed('2030-05-01T10:00:00Z', '2030-05-01T11:00:00Z');
+      const r = await setDuration(a.id, 40);
+      expect(r.errors).toEqual([]);
+      expect(new Date(r.appointment.startsAt).toISOString()).toBe('2030-05-01T10:00:00.000Z');
+      expect(new Date(r.appointment.endsAt).toISOString()).toBe('2030-05-01T10:40:00.000Z');
+    });
+
+    it('estica 60 para 90 min quando o horário está livre', async () => {
+      const a = await seed('2030-05-02T10:00:00Z', '2030-05-02T11:00:00Z');
+      const r = await setDuration(a.id, 90);
+      expect(r.errors).toEqual([]);
+      expect(new Date(r.appointment.endsAt).toISOString()).toBe('2030-05-02T11:30:00.000Z');
+    });
+
+    it('esticar sobre o atendimento seguinte -> SLOT_TAKEN e nada muda', async () => {
+      const a = await seed('2030-05-03T10:00:00Z', '2030-05-03T11:00:00Z');
+      await seed('2030-05-03T11:30:00Z', '2030-05-03T12:30:00Z');
+      const r = await setDuration(a.id, 120);
+      expect(r.errors[0].code).toBe('SLOT_TAKEN');
+      const after = await adminPrisma.appointment.findUniqueOrThrow({ where: { id: a.id } });
+      expect(after.endsAt.toISOString()).toBe('2030-05-03T11:00:00.000Z');
+    });
+
+    it('duração fora da faixa -> INVALID_DURATION no campo durationMinutes', async () => {
+      const a = await seed('2030-05-04T10:00:00Z', '2030-05-04T11:00:00Z');
+      const curta = await setDuration(a.id, 4);
+      expect(curta.errors[0].code).toBe('INVALID_DURATION');
+      expect(curta.errors[0].field).toBe('durationMinutes');
+      expect((await setDuration(a.id, 721)).errors[0].code).toBe('INVALID_DURATION');
+      const after = await adminPrisma.appointment.findUniqueOrThrow({ where: { id: a.id } });
+      expect(after.endsAt.toISOString()).toBe('2030-05-04T11:00:00.000Z');
+    });
+
+    it('duração de atendimento concluído/cancelado -> INVALID_STATUS', async () => {
+      const c = await seed('2030-05-05T10:00:00Z', '2030-05-05T11:00:00Z', { status: 'completed' });
+      const d = await seed('2030-05-06T10:00:00Z', '2030-05-06T11:00:00Z', { status: 'cancelled' });
+      expect((await setDuration(c.id, 30)).errors[0].code).toBe('INVALID_STATUS');
+      expect((await setDuration(d.id, 30)).errors[0].code).toBe('INVALID_STATUS');
+    });
+
+    it('duração sobre bloqueio do profissional -> TIME_BLOCKED', async () => {
+      const a = await seed('2030-05-07T10:00:00Z', '2030-05-07T11:00:00Z');
+      await adminPrisma.timeBlock.create({
+        data: {
+          organizationId: w.orgId,
+          professionalId: w.members.proA,
+          kind: 'intervalo',
+          startsAt: new Date('2030-05-07T11:30:00Z'),
+          endsAt: new Date('2030-05-07T12:00:00Z'),
+        },
+      });
+      const r = await setDuration(a.id, 120);
+      expect(r.errors[0].code).toBe('TIME_BLOCKED');
+    });
+
+    it('duração de id inexistente -> NOT_FOUND', async () => {
+      const r = await setDuration('00000000-0000-4000-8000-000000000000', 30);
+      expect(r.errors[0].code).toBe('NOT_FOUND');
+    });
   });
 });
