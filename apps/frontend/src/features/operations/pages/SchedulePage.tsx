@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useMutation, useQuery } from "@apollo/client";
 import { isAssistantRole } from "@/features/identity/assistant-role";
 import { toast } from "sonner";
@@ -66,6 +66,7 @@ import { DayGrid } from "../components/calendar/DayGrid";
 import { WeekGrid } from "../components/calendar/WeekGrid";
 import { maskDateBR } from "../lib/input-masks";
 import { weekRange } from "../lib/week-range";
+import { initialScrollTop } from "../lib/schedule-grid";
 import { parseAgendaDate, parseAgendaView } from "../lib/agenda-link";
 import {
   NEUTRAL_TONE,
@@ -1018,6 +1019,26 @@ export function SchedulePage() {
     });
   }
   const slotHeight = ROW_HEIGHTS[rowSize];
+
+  // A agenda abre mostrando o dia a partir de duas horas antes do primeiro atendimento,
+  // em vez de ficar sempre nas 07:00 (quick 261209-agd). Vale uma vez por dia aberto: depois
+  // disso a rolagem é da usuária.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrolledFor = useRef<string | null>(null);
+  const dayKey = `${view}:${selectedDate.toDateString()}`;
+  useEffect(() => {
+    if (view !== "day" || appointmentsLoading) return;
+    if (scrolledFor.current === dayKey) return;
+    const box = scrollRef.current;
+    if (!box) return;
+    scrolledFor.current = dayKey;
+    const top = initialScrollTop(
+      dayAppointments.map((appointment) => appointment.startsAt),
+      slotHeight,
+    );
+    if (top !== null) box.scrollTop = top;
+  }, [view, appointmentsLoading, dayKey, dayAppointments, slotHeight]);
+
   // Filtros que escondem algo da grade: vira o selo do botão "Filtros" (quick 261126-qyt).
   const activeFilterCount =
     (professionals.length > 0 && visibleProfIds.size < professionals.length ? 1 : 0) +
@@ -1296,7 +1317,11 @@ export function SchedulePage() {
         )}
 
         {/* GRID — single scroll container */}
-        <div className="flex-1 overflow-auto scrollbar-visible" data-testid="schedule-scroll">
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-auto scrollbar-visible"
+          data-testid="schedule-scroll"
+        >
           {view === "week" ? (
             <WeekGrid
               days={week.days}
