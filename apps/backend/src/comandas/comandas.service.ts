@@ -28,7 +28,7 @@ import {
 import { openComandaTx } from './comanda-open';
 import { linkableTrialContract, TRIAL_LINK_APPOINTMENT_SELECT } from './comanda-trial-link';
 import { closeComandaTx, reopenComandaTx } from './comanda-close';
-import { resolveCloseInstant, resolveReceiveInstant } from './comanda-close-date';
+import { resolveCloseInstant, resolvePaymentInstant } from './comanda-close-date';
 import { orgTimezone } from '../financial/financial.service';
 import { StockError } from '../catalog/products/stock';
 import { CreditError } from '../financial/client-credit';
@@ -386,7 +386,7 @@ export class ComandasService {
   addPayment(
     orgId: string,
     memberId: string,
-    input: { comandaId: string; method: string; amount: string },
+    input: { comandaId: string; method: string; amount: string; paidOn?: string | null },
   ): Promise<ComandaPayload> {
     return this.mutate(orgId, input.comandaId, async (tx, comanda) => {
       if (!(PAYMENT_METHODS as readonly string[]).includes(input.method)) {
@@ -404,6 +404,10 @@ export class ComandasService {
           'method',
         );
       }
+      // Cada linha guarda o dia em que o dinheiro entrou (261209-pgt); é essa
+      // data que o fechamento leva para o caixa. Validada antes das regras de
+      // valor para o erro apontar o campo que a pessoa errou.
+      const paidAt = resolvePaymentInstant(input.paidOn, await orgTimezone(tx, orgId)).at;
       const cents = parseMoneyInput(input.amount);
       if (cents === null || cents <= 0) {
         throw new ComandaError(
@@ -458,6 +462,7 @@ export class ComandasService {
           comandaId: comanda.id,
           method: input.method,
           amount: fromCents(cents),
+          paidAt,
           memberId,
         },
       });
@@ -490,21 +495,13 @@ export class ComandasService {
     tenant: Pick<TenantContext, 'roleName' | 'memberId'>,
     id: string,
     closedOn?: string | null,
-    receivedOn?: string | null,
   ): Promise<ComandaPayload> {
     try {
       return await this.tenant.runWithTenant(
         orgId,
         async (tx) => {
-          const tz = await orgTimezone(tx, orgId);
-          const service = resolveCloseInstant(closedOn, tz);
-          const received = resolveReceiveInstant(receivedOn, tz, service);
-          const { at, backdated } = service;
-          await closeComandaTx(tx, orgId, tenant.memberId, id, at, {
-            backdated,
-            receivedAt: received.at,
-            receivedBackdated: received.backdated,
-          });
+          const { at } = resolveCloseInstant(closedOn, await orgTimezone(tx, orgId));
+          await closeComandaTx(tx, orgId, tenant.memberId, id, at);
           return { comanda: scopeCommissions(await loadComandaView(tx, id), tenant), errors: [] };
         },
         CLOSE_TX_OPTIONS,

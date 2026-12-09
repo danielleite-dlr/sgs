@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PaymentPanel } from '../components/comanda/PaymentPanel';
-import { defaultCloseDate } from '../lib/close-date';
+import { defaultCloseDate, localDateKey } from '../lib/close-date';
 import { makeComanda } from './comanda-fixtures';
 import type { ComandaData } from '../api/comandas.api';
 
@@ -23,13 +23,19 @@ function renderPanel(comanda: ComandaData, extra: Partial<React.ComponentProps<t
 }
 
 describe('PaymentPanel', () => {
+  // Sem atendimento, a data do pagamento nasce hoje (261209-pgt).
+  const hoje = localDateKey(new Date());
   it('mostra a falta e sugere usar o crédito do cliente', () => {
     const { onAddPayment } = renderPanel(makeComanda({ clientCreditBalance: '50.00' }));
     expect(screen.getByTestId('payment-remaining')).toHaveTextContent('R$ 135,00');
     const btn = screen.getByTestId('payment-use-credit');
     expect(btn).toHaveTextContent('Usar crédito do cliente (R$ 50,00)');
     fireEvent.click(btn);
-    expect(onAddPayment).toHaveBeenCalledWith({ method: 'client_credit', amount: '50.00' });
+    expect(onAddPayment).toHaveBeenCalledWith({
+      method: 'client_credit',
+      amount: '50.00',
+      paidOn: hoje,
+    });
   });
 
   it('destaca o crédito disponível e mostra quanto falta depois dele', () => {
@@ -82,7 +88,11 @@ describe('PaymentPanel', () => {
     expect(screen.getByTestId('payment-remaining')).toHaveTextContent('R$ 0,00');
     fireEvent.click(screen.getByTestId('payment-add'));
     await waitFor(() =>
-      expect(onAddPayment).toHaveBeenCalledWith({ method: 'cash', amount: '50.00' }),
+      expect(onAddPayment).toHaveBeenCalledWith({
+        method: 'cash',
+        amount: '50.00',
+        paidOn: hoje,
+      }),
     );
   });
 
@@ -121,43 +131,34 @@ describe('PaymentPanel', () => {
     expect(screen.getByTestId('payment-row-p1')).toBeInTheDocument();
   });
 
-  // Quick 261209-rec: a data de cada pagamento fica à vista na lista.
-  describe('data na linha do pagamento', () => {
-    const duasLinhas = [
-      {
-        id: 'p1',
-        method: 'pix',
-        amount: '100.00',
-        paidAt: new Date(2026, 11, 9, 15, 30).toISOString(),
-        memberId: null,
-      },
-      { id: 'p2', method: 'cash', amount: '35.00', paidAt: '', memberId: null },
-    ];
-
-    it('comanda fechada mostra a data gravada em cada linha', () => {
-      renderPanel(makeComanda({ status: 'closed', payments: duasLinhas }));
-      expect(screen.getByTestId('payment-date-p1')).toHaveTextContent('09/12/2026');
-      // Sem data utilizável não inventa nada.
-      expect(screen.queryByTestId('payment-date-p2')).not.toBeInTheDocument();
-    });
-
-    it('comanda aberta segue a data do recebimento escolhida, não o dia do lançamento', () => {
-      renderPanel(
-        makeComanda({
-          canClose: true,
-          closeError: null,
-          paid: '135.00',
-          remaining: '0.00',
-          payments: duasLinhas,
-        }),
-      );
-      fireEvent.change(screen.getByTestId('comanda-receive-date'), {
-        target: { value: '2026-12-01' },
-      });
-      // As duas linhas passam a mostrar o dia em que o dinheiro entrou.
-      expect(screen.getByTestId('payment-date-p1')).toHaveTextContent('01/12/2026');
-      expect(screen.getByTestId('payment-date-p2')).toHaveTextContent('01/12/2026');
-    });
+  // Quick 261209-rec/pgt: a data de cada pagamento fica à vista na lista.
+  it('mostra a data gravada em cada linha de pagamento', () => {
+    renderPanel(
+      makeComanda({
+        payments: [
+          {
+            id: 'p1',
+            method: 'pix',
+            amount: '100.00',
+            paidAt: new Date(2026, 11, 1, 10, 0).toISOString(),
+            memberId: null,
+          },
+          {
+            id: 'p2',
+            method: 'cash',
+            amount: '35.00',
+            paidAt: new Date(2026, 11, 9, 15, 30).toISOString(),
+            memberId: null,
+          },
+          { id: 'p3', method: 'client_credit', amount: '10.00', paidAt: '', memberId: null },
+        ],
+      }),
+    );
+    // Linhas de dias diferentes mantêm cada uma a sua data.
+    expect(screen.getByTestId('payment-date-p1')).toHaveTextContent('01/12/2026');
+    expect(screen.getByTestId('payment-date-p2')).toHaveTextContent('09/12/2026');
+    // Sem data utilizável não inventa nada.
+    expect(screen.queryByTestId('payment-date-p3')).not.toBeInTheDocument();
   });
 
   it('nunca oferece voucher e esconde crédito do cliente sem saldo', () => {
@@ -187,7 +188,7 @@ describe('PaymentPanel', () => {
     expect(screen.getByTestId('comanda-close')).toBeEnabled();
   });
 
-  describe('datas do fechamento (261124-k9b, 261209-rec)', () => {
+  describe('datas (261124-k9b, 261209-pgt)', () => {
     const paid = {
       canClose: true,
       closeError: null,
@@ -197,77 +198,60 @@ describe('PaymentPanel', () => {
     };
     const local = (y: number, m: number, d: number, h = 13) => new Date(y, m - 1, d, h);
 
-    it('padrão é o dia do atendimento e vai no fechamento', async () => {
+    it('data do atendimento: padrão é o dia do atendimento e vai no fechamento', async () => {
       const onClose = vi.fn().mockResolvedValue(undefined);
       renderPanel(makeComanda({ ...paid, serviceAt: local(2026, 11, 20).toISOString() }), {
         onClose,
       });
       expect(screen.getByTestId('comanda-close-date')).toHaveValue('2026-11-20');
       expect(screen.getByTestId('comanda-close-date-hint')).toHaveTextContent(
-        'Faturamento e comissão entram em 20/11/2026.',
-      );
-      // Sem mexer, o recebimento acompanha o atendimento.
-      expect(screen.getByTestId('comanda-receive-date')).toHaveValue('2026-11-20');
-      expect(screen.getByTestId('comanda-receive-date-hint')).toHaveTextContent(
-        'Caixa entra em 20/11/2026.',
+        'Faturamento e comissão entram em 20/11/2026. O caixa segue a data de cada pagamento.',
       );
       fireEvent.click(screen.getByTestId('comanda-close'));
-      await waitFor(() => expect(onClose).toHaveBeenCalledWith('2026-11-20', '2026-11-20'));
+      await waitFor(() => expect(onClose).toHaveBeenCalledWith('2026-11-20'));
     });
 
-    it('pessoa troca a data manualmente', async () => {
-      const onClose = vi.fn().mockResolvedValue(undefined);
-      renderPanel(makeComanda({ ...paid, serviceAt: local(2026, 11, 20).toISOString() }), {
-        onClose,
-      });
-      fireEvent.change(screen.getByTestId('comanda-close-date'), {
-        target: { value: '2026-11-21' },
-      });
-      // O recebimento ainda não foi tocado: segue o atendimento.
-      expect(screen.getByTestId('comanda-receive-date')).toHaveValue('2026-11-21');
-      fireEvent.click(screen.getByTestId('comanda-close'));
-      await waitFor(() => expect(onClose).toHaveBeenCalledWith('2026-11-21', '2026-11-21'));
-    });
-
-    // Quick 261209-rec: atendimento de um dia, dinheiro que entrou em outro.
-    it('recebimento em outro dia vai separado do atendimento', async () => {
-      const onClose = vi.fn().mockResolvedValue(undefined);
-      renderPanel(makeComanda({ ...paid, serviceAt: local(2026, 11, 20).toISOString() }), {
-        onClose,
-      });
-      fireEvent.change(screen.getByTestId('comanda-receive-date'), {
-        target: { value: '2026-11-23' },
-      });
-      expect(screen.getByTestId('comanda-receive-date-hint')).toHaveTextContent(
-        'Caixa entra em 23/11/2026.',
-      );
-      // Trocar o atendimento não arrasta mais o recebimento já escolhido.
-      fireEvent.change(screen.getByTestId('comanda-close-date'), {
-        target: { value: '2026-11-19' },
-      });
-      expect(screen.getByTestId('comanda-receive-date')).toHaveValue('2026-11-23');
-      fireEvent.click(screen.getByTestId('comanda-close'));
-      await waitFor(() => expect(onClose).toHaveBeenCalledWith('2026-11-19', '2026-11-23'));
-    });
-
-    it('recebimento futuro bloqueia o fechamento', () => {
-      renderPanel(makeComanda(paid));
-      fireEvent.change(screen.getByTestId('comanda-receive-date'), {
-        target: { value: '2999-01-01' },
-      });
-      expect(screen.getByTestId('comanda-close')).toBeDisabled();
-      expect(screen.getByTestId('comanda-receive-date-hint')).toHaveTextContent(
-        'Escolha uma data de hoje ou anterior.',
-      );
-    });
-
-    it('data futura bloqueia o fechamento', () => {
+    it('data futura no atendimento bloqueia o fechamento', () => {
       renderPanel(makeComanda(paid));
       fireEvent.change(screen.getByTestId('comanda-close-date'), {
         target: { value: '2999-01-01' },
       });
       expect(screen.getByTestId('comanda-close')).toBeDisabled();
       expect(screen.getByTestId('comanda-close-date-hint')).toHaveTextContent(
+        'Escolha uma data de hoje ou anterior.',
+      );
+    });
+
+    // Caso do Daniel: crédito de um pacote pago antes + dinheiro de hoje.
+    it('cada pagamento é lançado com a sua própria data', async () => {
+      const onAddPayment = vi.fn().mockResolvedValue(undefined);
+      renderPanel(makeComanda({ serviceAt: local(2026, 11, 20).toISOString() }), {
+        onAddPayment,
+      });
+      // Padrão: o dia do atendimento.
+      expect(screen.getByTestId('payment-date')).toHaveValue('2026-11-20');
+
+      fireEvent.change(screen.getByTestId('payment-amount'), { target: { value: '6000' } });
+      fireEvent.change(screen.getByTestId('payment-date'), { target: { value: '2026-11-18' } });
+      expect(screen.getByTestId('payment-date-hint')).toHaveTextContent(
+        'Caixa entra em 18/11/2026.',
+      );
+      fireEvent.click(screen.getByTestId('payment-add'));
+      await waitFor(() =>
+        expect(onAddPayment).toHaveBeenCalledWith({
+          method: 'cash',
+          amount: '60.00',
+          paidOn: '2026-11-18',
+        }),
+      );
+    });
+
+    it('data de pagamento futura bloqueia o Adicionar', () => {
+      renderPanel(makeComanda());
+      fireEvent.change(screen.getByTestId('payment-amount'), { target: { value: '1000' } });
+      fireEvent.change(screen.getByTestId('payment-date'), { target: { value: '2999-01-01' } });
+      expect(screen.getByTestId('payment-add')).toBeDisabled();
+      expect(screen.getByTestId('payment-date-hint')).toHaveTextContent(
         'Escolha uma data de hoje ou anterior.',
       );
     });

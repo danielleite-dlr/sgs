@@ -48,11 +48,11 @@ const CLOSE_ERRORS: DayErrors = {
   future: 'A data do atendimento não pode ser futura.',
 };
 
-const RECEIVE_ERRORS: DayErrors = {
-  code: 'INVALID_RECEIVE_DATE',
-  field: 'receivedOn',
-  invalid: 'Data do recebimento inválida.',
-  future: 'A data do recebimento não pode ser futura.',
+const PAYMENT_ERRORS: DayErrors = {
+  code: 'INVALID_PAYMENT_DATE',
+  field: 'paidOn',
+  invalid: 'Data do pagamento inválida.',
+  future: 'A data do pagamento não pode ser futura.',
 };
 
 /** Dia local (YYYY-MM-DD) -> instante. Hoje é agora; dia passado vira 12:00 locais. */
@@ -83,16 +83,16 @@ export function resolveCloseInstant(
 }
 
 /**
- * Instante do recebimento (quick 261209-rec): o dinheiro entra no caixa nesse dia.
- * Sem data, segue o atendimento (`fallback`) — comportamento de antes do split.
- * Pode ser antes ou depois do atendimento (adiantado ou pago depois); futura é recusada.
+ * Instante de UMA linha de pagamento (quick 261209-pgt): é o dia em que aquele
+ * dinheiro entrou, e é ele que o fechamento usa no caixa. Cada linha tem o seu —
+ * crédito de um pacote pago em outro dia e o dinheiro de hoje não se misturam.
+ * Sem data, agora. Futura é recusada.
  */
-export function resolveReceiveInstant(
-  receivedOn: string | null | undefined,
+export function resolvePaymentInstant(
+  paidOn: string | null | undefined,
   tz: string,
-  fallback: DayInstant,
   now: Date = new Date(),
 ): DayInstant {
-  if (!receivedOn) return fallback;
-  return resolveDayInstant(receivedOn, tz, now, RECEIVE_ERRORS);
+  if (!paidOn) return { at: now, backdated: false };
+  return resolveDayInstant(paidOn, tz, now, PAYMENT_ERRORS);
 }

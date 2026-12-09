@@ -172,11 +172,18 @@ export function ComandaPage() {
     }
   }
 
-  async function handleAddPayment(p: { method: string; amount: string }) {
+  async function handleAddPayment(p: { method: string; amount: string; paidOn: string }) {
     if (!comanda) return;
     try {
       const res = await addPayment({
-        variables: { input: { comandaId: comanda.id, method: p.method, amount: p.amount } },
+        variables: {
+          input: {
+            comandaId: comanda.id,
+            method: p.method,
+            amount: p.amount,
+            paidOn: p.paidOn,
+          },
+        },
       });
       const err = firstError(res.data?.addComandaPayment);
       if (err) toast.error(err);
@@ -196,10 +203,10 @@ export function ComandaPage() {
     }
   }
 
-  async function handleClose(closedOn: string, receivedOn: string) {
+  async function handleClose(closedOn: string) {
     if (!comanda) return;
     try {
-      const res = await closeComanda({ variables: { id: comanda.id, closedOn, receivedOn } });
+      const res = await closeComanda({ variables: { id: comanda.id, closedOn } });
       const err = firstError(res.data?.closeComanda);
       if (err) {
         toast.error(err);

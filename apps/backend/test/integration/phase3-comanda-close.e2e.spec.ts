@@ -151,12 +151,31 @@ describe('Phase 3 - fechamento da comanda (D-12)', () => {
     expect(r.errors[0].code).toBe('INVALID_CHANGE');
   });
 
-  describe('data do fechamento (261124-k9b)', () => {
-    const CLOSE_ON = `mutation($id: UUID!, $on: String, $rec: String) { closeComanda(id: $id, closedOn: $on, receivedOn: $rec) { comanda { id status closedAt serviceAt payments { paidAt } } errors { code message field } } }`;
-    const closeOn = (id: string, on: string | null, rec: string | null = null) =>
-      gqlAs(w, w.tokens.attendant)(CLOSE_ON, { id, on, rec });
+  describe('datas do fechamento (261124-k9b, 261209-pgt)', () => {
+    const CLOSE_ON = `mutation($id: UUID!, $on: String) { closeComanda(id: $id, closedOn: $on) { comanda { id status closedAt serviceAt payments { paidAt } } errors { code message field } } }`;
+    const closeOn = (id: string, on: string | null) =>
+      gqlAs(w, w.tokens.attendant)(CLOSE_ON, { id, on });
 
-    it('data passada: caixa, comissão, pagamentos e closed_at entram nesse dia', async () => {
+    /** Comanda de 100,00 com os pagamentos que o teste pedir. */
+    async function comandaCom(pagamentos: { method: string; amount: string; paidOn?: string }[]) {
+      const att = gqlAs(w, w.tokens.attendant);
+      const o = (await att(OPEN, { i: { clientId: w.clientId } })).data
+        .openWalkInComanda as Payload;
+      const comandaId = o.comanda!.id;
+      await att(ADD_ITEM, {
+        i: {
+          comandaId,
+          kind: 'service',
+          serviceId: w.serviceId,
+          professionalId: w.members.proA,
+          quantity: 1,
+        },
+      });
+      for (const p of pagamentos) await att(ADD_PAY, { i: { comandaId, ...p } });
+      return comandaId;
+    }
+
+    it('atendimento retroativo: closed_at e comissão no dia escolhido', async () => {
       await createServiceRule(w, w.serviceId, '40');
       const { comandaId } = await buildFlow135(w);
       const r = (await closeOn(comandaId, '2026-11-20')).data.closeComanda;
@@ -164,99 +183,66 @@ describe('Phase 3 - fechamento da comanda (D-12)', () => {
       const at = '2026-11-20T15:00:00.000Z'; // 12:00 em São Paulo
       expect(new Date(r.comanda.closedAt).toISOString()).toBe(at);
       expect(r.comanda.serviceAt).not.toBeNull();
-      for (const p of r.comanda.payments) expect(new Date(p.paidAt).toISOString()).toBe(at);
-
-      const cash = await adminPrisma.cashMovement.findMany({
-        where: { comandaId, kind: { in: ['payment_in', 'change_out'] } },
-      });
-      expect(cash).toHaveLength(3);
-      for (const c of cash) expect(c.occurredAt.toISOString()).toBe(at);
       const recs = await adminPrisma.commissionRecord.findMany({ where: { comandaId } });
       expect(recs).toHaveLength(2);
       for (const c of recs) expect(c.calculatedAt.toISOString()).toBe(at);
     });
 
-    // Quick 261209-rec: atendimento e recebimento em dias diferentes.
-    it('recebimento em outro dia: caixa e pagamentos lá, faturamento e comissão no atendimento', async () => {
-      await createServiceRule(w, w.serviceId, '40');
-      const { comandaId } = await buildFlow135(w);
-      const r = (await closeOn(comandaId, '2026-11-20', '2026-11-23')).data.closeComanda;
-      expect(r.errors).toEqual([]);
-      const servico = '2026-11-20T15:00:00.000Z'; // 12:00 em São Paulo
-      const caixa = '2026-11-23T15:00:00.000Z';
-      expect(new Date(r.comanda.closedAt).toISOString()).toBe(servico);
-      for (const p of r.comanda.payments) expect(new Date(p.paidAt).toISOString()).toBe(caixa);
-
-      const cash = await adminPrisma.cashMovement.findMany({
-        where: { comandaId, kind: { in: ['payment_in', 'change_out'] } },
-      });
-      expect(cash).toHaveLength(3);
-      for (const c of cash) expect(c.occurredAt.toISOString()).toBe(caixa);
-      const recs = await adminPrisma.commissionRecord.findMany({ where: { comandaId } });
-      expect(recs).toHaveLength(2);
-      for (const c of recs) expect(c.calculatedAt.toISOString()).toBe(servico);
-    });
-
-    // Caso do Daniel (09/12): atendimento hoje, dinheiro que entrou dias antes.
-    it('atendimento hoje com recebimento retroativo: caixa e paid_at no dia escolhido', async () => {
-      const { comandaId } = await buildFlow135(w);
-      const hoje = new Date().toISOString().slice(0, 10);
+    // Caso do Daniel (09/12): crédito de um pacote pago antes + dinheiro de hoje.
+    it('cada pagamento entra no caixa na sua própria data', async () => {
       const t0 = Date.now();
-      const r = (await closeOn(comandaId, hoje, '2026-11-18')).data.closeComanda;
+      const comandaId = await comandaCom([
+        { method: 'pix', amount: '60.00', paidOn: '2026-11-18' },
+        { method: 'cash', amount: '40.00' },
+      ]);
+      const r = (await closeOn(comandaId, null)).data.closeComanda;
       expect(r.errors).toEqual([]);
-      const caixa = '2026-11-18T15:00:00.000Z'; // 12:00 em São Paulo
-      // Faturamento fica hoje...
+
+      const pix = await adminPrisma.cashMovement.findFirst({
+        where: { comandaId, kind: 'payment_in', method: 'pix' },
+      });
+      const cash = await adminPrisma.cashMovement.findFirst({
+        where: { comandaId, kind: 'payment_in', method: 'cash' },
+      });
+      // O Pix entrou em 18/11...
+      expect(pix!.occurredAt.toISOString()).toBe('2026-11-18T15:00:00.000Z');
+      // ...e o dinheiro, hoje. Mudar um não mexe no outro.
+      expect(Math.abs(cash!.occurredAt.getTime() - t0)).toBeLessThan(60_000);
+      // O faturamento fica no atendimento, não nas datas do dinheiro.
       expect(Math.abs(new Date(r.comanda.closedAt).getTime() - t0)).toBeLessThan(60_000);
-      // ...e o dinheiro, no dia em que entrou.
-      for (const p of r.comanda.payments) expect(new Date(p.paidAt).toISOString()).toBe(caixa);
-      const cash = await adminPrisma.cashMovement.findMany({
-        where: { comandaId, kind: { in: ['payment_in', 'change_out'] } },
-      });
-      expect(cash).toHaveLength(3);
-      for (const c of cash) expect(c.occurredAt.toISOString()).toBe(caixa);
     });
 
-    it('recebimento hoje com atendimento retroativo: caixa agora, paid_at intacto', async () => {
-      const { comandaId } = await buildFlow135(w);
-      const before = await adminPrisma.comandaPayment.findMany({
-        where: { comandaId },
-        orderBy: { id: 'asc' },
-      });
-      const hoje = new Date().toISOString().slice(0, 10);
-      const t0 = Date.now();
-      const r = (await closeOn(comandaId, '2026-11-20', hoje)).data.closeComanda;
+    it('troco sai no dia do último pagamento em dinheiro', async () => {
+      const comandaId = await comandaCom([
+        { method: 'cash', amount: '120.00', paidOn: '2026-11-19' },
+      ]);
+      const r = (await closeOn(comandaId, null)).data.closeComanda;
       expect(r.errors).toEqual([]);
-      expect(new Date(r.comanda.closedAt).toISOString()).toBe('2026-11-20T15:00:00.000Z');
-      const after = await adminPrisma.comandaPayment.findMany({
-        where: { comandaId },
-        orderBy: { id: 'asc' },
+      const troco = await adminPrisma.cashMovement.findFirst({
+        where: { comandaId, kind: 'change_out' },
       });
-      expect(after.map((p) => p.paidAt.toISOString())).toEqual(
-        before.map((p) => p.paidAt.toISOString()),
-      );
-      const cash = await adminPrisma.cashMovement.findMany({
-        where: { comandaId, kind: 'payment_in' },
-      });
-      for (const c of cash) expect(Math.abs(c.occurredAt.getTime() - t0)).toBeLessThan(60_000);
+      expect(troco!.amount.toString()).toBe('-20');
+      expect(troco!.occurredAt.toISOString()).toBe('2026-11-19T15:00:00.000Z');
     });
 
-    it('recebimento futuro é recusado e nada muda', async () => {
-      const { comandaId } = await buildFlow135(w);
-      const r = (await closeOn(comandaId, null, '2999-01-01')).data.closeComanda;
-      expect(r.errors[0]).toMatchObject({ code: 'INVALID_RECEIVE_DATE', field: 'receivedOn' });
-      expect((await adminPrisma.comanda.findUnique({ where: { id: comandaId } }))!.status).toBe(
-        'open',
-      );
-      expect(
-        await adminPrisma.cashMovement.count({ where: { comandaId, kind: 'payment_in' } }),
-      ).toBe(0);
+    it('data do pagamento futura é recusada e a linha não entra', async () => {
+      const comandaId = await comandaCom([]);
+      const r = (
+        await gqlAs(w, w.tokens.attendant)(ADD_PAY, {
+          i: { comandaId, method: 'pix', amount: '10.00', paidOn: '2999-01-01' },
+        })
+      ).data.addComandaPayment as Payload;
+      expect(r.errors[0]).toMatchObject({ code: 'INVALID_PAYMENT_DATE', field: 'paidOn' });
+      expect(await adminPrisma.comandaPayment.count({ where: { comandaId } })).toBe(0);
     });
 
     it('data futura é recusada e nada muda', async () => {
       const { comandaId } = await buildFlow135(w);
       const r = (await closeOn(comandaId, '2999-01-01')).data.closeComanda;
       expect(r.errors[0]).toMatchObject({ code: 'INVALID_CLOSE_DATE', field: 'closedOn' });
-      expect((await adminPrisma.comanda.findUnique({ where: { id: comandaId } }))!.status).toBe('open');
+      expect((await adminPrisma.comanda.findUnique({ where: { id: comandaId } }))!.status).toBe(
+        'open',
+      );
       expect(await adminPrisma.cashMovement.count({ where: { comandaId, kind: 'payment_in' } })).toBe(0);
     });
 

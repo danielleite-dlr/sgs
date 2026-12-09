@@ -84,9 +84,9 @@ async function eventItemsWithIncludedTrial(
  * com COMANDA_NOT_OPEN.
  */
 /**
- * `now` = instante do atendimento (faturamento e comissão). `opts.receivedAt` =
- * instante do recebimento (caixa e pagamentos); sem ele, o dinheiro segue o
- * atendimento, como antes do split (quick 261209-rec).
+ * `now` = instante do atendimento: faturamento (closed_at) e comissão entram nele
+ * (quick 261124-k9b). O caixa NÃO: cada linha de pagamento entra no caixa na sua
+ * própria data (`comanda_payments.paid_at`, quick 261209-pgt).
  */
 export async function closeComandaTx(
   tx: TenantPrismaClient,
@@ -94,14 +94,7 @@ export async function closeComandaTx(
   memberId: string,
   comandaId: string,
   now = new Date(),
-  opts: {
-    backdated?: boolean;
-    receivedAt?: Date;
-    receivedBackdated?: boolean;
-  } = {},
 ): Promise<void> {
-  const receivedAt = opts.receivedAt ?? now;
-  const receivedBackdated = opts.receivedBackdated ?? opts.backdated ?? false;
   const comanda = await lockComanda(tx, comandaId);
   if (comanda.status !== 'open') {
     throw new ComandaError('COMANDA_NOT_OPEN', 'A comanda não está aberta.', 'id');
@@ -277,7 +270,7 @@ export async function closeComandaTx(
   records.push(...(await bridalAssistantAccrualsTx(tx, { orgId, comandaId, cycle, now })));
   await tx.commissionRecord.createMany({ data: records });
 
-  // Caixa: entra na data do recebimento, que pode não ser a do atendimento.
+  // Caixa: cada linha entra no dia em que aquele dinheiro entrou (261209-pgt).
   for (const p of payments) {
     if (p.method === CLIENT_CREDIT_METHOD) continue;
     await recordCashMovement(tx, {
@@ -289,10 +282,14 @@ export async function closeComandaTx(
       clientId: comanda.client_id,
       cycle,
       memberId,
-      occurredAt: receivedAt,
+      occurredAt: p.paidAt,
     });
   }
   if (totals.changeCents > 0) {
+    // O troco sai do dinheiro: sai do caixa no dia do último pagamento em dinheiro.
+    const cashDays = payments
+      .filter((p) => p.method === 'cash')
+      .map((p) => p.paidAt.getTime());
     await recordCashMovement(tx, {
       orgId,
       kind: 'change_out',
@@ -302,7 +299,7 @@ export async function closeComandaTx(
       clientId: comanda.client_id,
       cycle,
       memberId,
-      occurredAt: receivedAt,
+      occurredAt: cashDays.length > 0 ? new Date(Math.max(...cashDays)) : now,
     });
   }
 
@@ -311,12 +308,6 @@ export async function closeComandaTx(
        SET status = 'closed', closed_at = ${now}, closed_by = ${memberId}::uuid,
            close_cycle = ${cycle}, updated_at = now()
      WHERE id = ${comandaId}::uuid`;
-
-  // Recebimento retroativo (261124-k9b, 261209-rec): o pagamento fica no dia
-  // escolhido, não no do lançamento. Data de hoje não mexe no paid_at.
-  if (receivedBackdated) {
-    await tx.comandaPayment.updateMany({ where: { comandaId }, data: { paidAt: receivedAt } });
-  }
 
   await tx.appointment.updateMany({
     where: { comandaId, status: { in: ['scheduled', 'confirmed', 'in_progress'] } },

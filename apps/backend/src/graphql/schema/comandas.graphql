@@ -13,8 +13,8 @@ extend type Mutation {
   addComandaPackage(input: AddComandaPackageInput!): ComandaPayload!
   addComandaPayment(input: AddComandaPaymentInput!): ComandaPayload!
   removeComandaPayment(comandaId: UUID!, paymentId: UUID!): ComandaPayload!
-  "Datas locais YYYY-MM-DD no fuso da org, nenhuma futura (261124-k9b, 261209-rec). closedOn = data do atendimento: faturamento (closed_at) e comissão entram nela (padrão hoje). receivedOn = data do recebimento: caixa e pagamentos entram nela (padrão: segue closedOn)."
-  closeComanda(id: UUID!, closedOn: String, receivedOn: String): ComandaPayload!
+  "closedOn = data do atendimento (YYYY-MM-DD no fuso da org, padrão hoje, não futura): faturamento (closed_at) e comissão entram nela (261124-k9b). O caixa segue a data de cada pagamento (paidOn), não esta."
+  closeComanda(id: UUID!, closedOn: String): ComandaPayload!
   reopenComanda(input: ReopenComandaInput!): ComandaPayload!
   "Cria ou altera o desconto da comanda aberta (fase 12.1, D-04); exige Conceder desconto. Vale para os serviços vindos do agendamento."
   setComandaDiscount(input: SetComandaDiscountInput!): ComandaPayload!
@@ -193,6 +193,8 @@ input AddComandaPaymentInput {
   comandaId: UUID!
   method: String!
   amount: String!
+  "Dia em que esse dinheiro entrou (YYYY-MM-DD no fuso da org, padrão hoje, não futura). É a data que vai para o caixa no fechamento (261209-pgt)."
+  paidOn: String
 }
 
 type ComandaPayload {

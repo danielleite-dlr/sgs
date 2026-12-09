@@ -41,13 +41,11 @@ export interface PaymentPanelProps {
   canWrite: boolean;
   canClose: boolean;
   busy: boolean;
-  onAddPayment: (p: { method: string; amount: string }) => Promise<void>;
+  /** paidOn = YYYY-MM-DD: dia em que esse dinheiro entrou (261209-pgt). */
+  onAddPayment: (p: { method: string; amount: string; paidOn: string }) => Promise<void>;
   onRemovePayment: (id: string) => Promise<void>;
-  /**
-   * Datas YYYY-MM-DD (261124-k9b, 261209-rec): closedOn = dia do atendimento
-   * (faturamento e comissão); receivedOn = dia em que o dinheiro entrou no caixa.
-   */
-  onClose: (closedOn: string, receivedOn: string) => Promise<void>;
+  /** closedOn = YYYY-MM-DD: dia do atendimento — faturamento e comissão (261124-k9b). */
+  onClose: (closedOn: string) => Promise<void>;
 }
 
 const formatDay = (key: string) => key.split('-').reverse().join('/');
@@ -82,21 +80,13 @@ export function PaymentPanel({
   const [dirty, setDirty] = useState(false);
   const today = localDateKey(new Date());
   const [closeDate, setCloseDate] = useState(() => defaultCloseDate(comanda.serviceAt));
-  // Enquanto ninguém mexer, o recebimento acompanha o atendimento (comportamento de antes).
-  const [receiveDate, setReceiveDate] = useState<string | null>(null);
-  const receivedOn = receiveDate ?? closeDate;
+  // Data do pagamento que está sendo lançado: cada linha entra no caixa na SUA
+  // data (261209-pgt). Crédito de um pacote pago antes e dinheiro de hoje não
+  // se misturam. Padrão: o dia do atendimento, igual ao fechamento.
+  const [payDate, setPayDate] = useState(() => defaultCloseDate(comanda.serviceAt));
   const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && v <= today;
   const closeDateValid = isDay(closeDate);
-  const receiveDateValid = isDay(receivedOn);
-  const datesValid = closeDateValid && receiveDateValid;
-  /**
-   * Data mostrada em cada linha de pagamento. Comanda aberta: a do recebimento
-   * escolhido abaixo — é ela que o fechamento grava no paid_at e no caixa
-   * (261209-rec); mostrar o paid_at de agora diria "hoje" para dinheiro de outro
-   * dia. Fechada: o que está gravado.
-   */
-  const lineDay = (paidAt: string | null | undefined): string | null =>
-    isOpen ? (receiveDateValid ? formatDay(receivedOn) : null) : paymentDay(paidAt);
+  const payDateValid = isDay(payDate);
 
   const lines = comanda.payments.map((p) => ({ method: p.method, amount: p.amount }));
   const base = computePaymentSummary(comanda.owed, lines);
@@ -137,7 +127,7 @@ export function PaymentPanel({
   // Comanda vazia não fecha (o backend recusa com EMPTY_COMANDA). Total > 0 implica itens.
   const hasItems = comanda.items.length > 0 || decimalToCents(comanda.total) > 0;
   const readyToClose = hasItems && comanda.canClose && base.canClose;
-  const closeEnabled = readyToClose && datesValid && !busy;
+  const closeEnabled = readyToClose && closeDateValid && !busy;
   // Motivo visível quando o botão está realmente bloqueado (UX-06). O erro de
   // troco já tem o próprio aviso acima.
   const closeBlockedReason = readyToClose
@@ -149,16 +139,18 @@ export function PaymentPanel({
         : null;
 
   async function add() {
-    if (!pending) return;
-    await onAddPayment({ method, amount: pending });
+    if (!pending || !payDateValid) return;
+    await onAddPayment({ method, amount: pending, paidOn: payDate });
     setTyped('');
     setDirty(false);
   }
 
   async function applyCredit() {
+    if (!payDateValid) return;
     await onAddPayment({
       method: CLIENT_CREDIT_METHOD.value,
       amount: centsToDecimal(creditSuggestion),
+      paidOn: payDate,
     });
   }
 
@@ -183,12 +175,12 @@ export function PaymentPanel({
                   <p className="break-words text-body text-neutral-800">
                     {paymentMethodLabel(p.method)}
                   </p>
-                  {lineDay(p.paidAt) && (
+                  {paymentDay(p.paidAt) && (
                     <p
                       data-testid={`payment-date-${p.id}`}
                       className="text-[12px] leading-4 tabular-nums text-neutral-500"
                     >
-                      {lineDay(p.paidAt)}
+                      {paymentDay(p.paidAt)}
                     </p>
                   )}
                 </div>
@@ -303,12 +295,36 @@ export function PaymentPanel({
                   }}
                 />
               </div>
+              <div>
+                <Label htmlFor="payment-date" className={FIELD_LABEL_CLASS}>
+                  Data do pagamento
+                </Label>
+                <Input
+                  id="payment-date"
+                  data-testid="payment-date"
+                  type="date"
+                  className="mt-xs tabular-nums"
+                  max={today}
+                  value={payDate}
+                  onChange={(e) => setPayDate(e.target.value)}
+                />
+                <p
+                  data-testid="payment-date-hint"
+                  className={`mt-xs text-[12px] leading-4 tabular-nums ${payDateValid ? 'text-neutral-500' : 'font-semibold text-error-600'}`}
+                >
+                  {!payDateValid
+                    ? 'Escolha uma data de hoje ou anterior.'
+                    : payDate === today
+                      ? 'Caixa entra hoje.'
+                      : `Caixa entra em ${formatDay(payDate)}.`}
+                </p>
+              </div>
             </div>
             <Button
               type="button"
               variant="outline"
               className="w-full min-h-[44px]"
-              disabled={busy || !pending}
+              disabled={busy || !pending || !payDateValid}
               data-testid="payment-add"
               onClick={() => void add()}
             >
@@ -376,55 +392,29 @@ export function PaymentPanel({
 
         {isOpen && canClose && (
           <div className="space-y-xs">
-            <div className="grid grid-cols-1 gap-sm sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-              <div>
-                <Label htmlFor="comanda-close-date" className={FIELD_LABEL_CLASS}>
-                  Data do atendimento
-                </Label>
-                <Input
-                  id="comanda-close-date"
-                  data-testid="comanda-close-date"
-                  type="date"
-                  className="mt-xs tabular-nums"
-                  max={today}
-                  value={closeDate}
-                  onChange={(e) => setCloseDate(e.target.value)}
-                />
-                <p
-                  data-testid="comanda-close-date-hint"
-                  className={`mt-xs text-[12px] leading-4 tabular-nums ${closeDateValid ? 'text-neutral-500' : 'font-semibold text-error-600'}`}
-                >
-                  {!closeDateValid
-                    ? 'Escolha uma data de hoje ou anterior.'
-                    : closeDate === today
-                      ? 'Faturamento e comissão entram hoje.'
-                      : `Faturamento e comissão entram em ${formatDay(closeDate)}.`}
-                </p>
-              </div>
-              <div>
-                <Label htmlFor="comanda-receive-date" className={FIELD_LABEL_CLASS}>
-                  Data do recebimento
-                </Label>
-                <Input
-                  id="comanda-receive-date"
-                  data-testid="comanda-receive-date"
-                  type="date"
-                  className="mt-xs tabular-nums"
-                  max={today}
-                  value={receivedOn}
-                  onChange={(e) => setReceiveDate(e.target.value)}
-                />
-                <p
-                  data-testid="comanda-receive-date-hint"
-                  className={`mt-xs text-[12px] leading-4 tabular-nums ${receiveDateValid ? 'text-neutral-500' : 'font-semibold text-error-600'}`}
-                >
-                  {!receiveDateValid
-                    ? 'Escolha uma data de hoje ou anterior.'
-                    : receivedOn === today
-                      ? 'Caixa entra hoje.'
-                      : `Caixa entra em ${formatDay(receivedOn)}.`}
-                </p>
-              </div>
+            <div>
+              <Label htmlFor="comanda-close-date" className={FIELD_LABEL_CLASS}>
+                Data do atendimento
+              </Label>
+              <Input
+                id="comanda-close-date"
+                data-testid="comanda-close-date"
+                type="date"
+                className="mt-xs tabular-nums"
+                max={today}
+                value={closeDate}
+                onChange={(e) => setCloseDate(e.target.value)}
+              />
+              <p
+                data-testid="comanda-close-date-hint"
+                className={`mt-xs text-[12px] leading-4 tabular-nums ${closeDateValid ? 'text-neutral-500' : 'font-semibold text-error-600'}`}
+              >
+                {!closeDateValid
+                  ? 'Escolha uma data de hoje ou anterior.'
+                  : closeDate === today
+                    ? 'Faturamento e comissão entram hoje. O caixa segue a data de cada pagamento.'
+                    : `Faturamento e comissão entram em ${formatDay(closeDate)}. O caixa segue a data de cada pagamento.`}
+              </p>
             </div>
             <Button
               type="button"
@@ -436,7 +426,7 @@ export function PaymentPanel({
               disabled={!closeEnabled}
               aria-busy={readyToClose && busy ? true : undefined}
               data-testid="comanda-close"
-              onClick={() => void onClose(closeDate, receivedOn)}
+              onClick={() => void onClose(closeDate)}
             >
               <CircleCheck className="h-4 w-4" aria-hidden="true" />
               Fechar comanda
