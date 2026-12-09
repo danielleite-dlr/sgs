@@ -385,6 +385,7 @@ Recent decisions affecting current work:
 | 261209-rec | Comanda com data do atendimento e data do recebimento separadas (faturamento/comissão x caixa) | 2026-12-09 | 9af18e1 | [261209-rec-data-do-recebimento-separada-do-atendimen](./quick/261209-rec-data-do-recebimento-separada-do-atendimen/) |
 | 261209-pgt | Data por pagamento na comanda: cada linha entra no caixa no seu dia (substitui a data única de recebimento do 261209-rec) | 2026-12-09 | f75c702 | [261209-pgt-data-por-pagamento-na-comanda](./quick/261209-pgt-data-por-pagamento-na-comanda/) |
 | 261209-agd | Agenda abre duas horas antes do primeiro atendimento do dia (em vez de parada nas 07:00) | 2026-12-09 | 7a75342 | [261209-agd-agenda-abre-no-primeiro-atendimento-do-dia](./quick/261209-agd-agenda-abre-no-primeiro-atendimento-do-dia/) |
+| 261209-dur | Ajustar a duração de um atendimento já agendado (atalhos 30/40/45/60/90 no painel; Admin, Gerente e Atendente) | 2026-12-09 | 8a9bdc0 | [261209-dur-ajustar-duracao-do-atendimento](./quick/261209-dur-ajustar-duracao-do-atendimento/) |
 
 ## Session Continuity
 
