@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { NATIVE_SELECT_CLASS } from '@/lib/field-classes';
 import { matchesSearch } from '@/lib/search-text';
@@ -11,11 +11,20 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandSeparator,
 } from '@/components/ui/command';
 
 export interface SearchableSelectOption {
   value: string;
   label: string;
+}
+
+/** Ação fixa no fim da lista, ex.: cadastrar o que a busca não achou. */
+export interface SearchableSelectAction {
+  label: string;
+  /** Recebe o texto digitado na busca, já aparado. */
+  onSelect: (search: string) => void;
+  testId?: string;
 }
 
 export interface SearchableSelectProps {
@@ -30,6 +39,8 @@ export interface SearchableSelectProps {
   emptyText?: string;
   disabled?: boolean;
   className?: string;
+  /** Opcional: fica visível mesmo quando a busca não casa com nada. */
+  action?: SearchableSelectAction;
 }
 
 /**
@@ -47,12 +58,19 @@ export function SearchableSelect({
   emptyText = 'Nada encontrado.',
   disabled,
   className,
+  action,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
   const selected = options.find((o) => o.value === value) ?? null;
 
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) setSearch('');
+  };
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -82,6 +100,8 @@ export function SearchableSelect({
         >
           <CommandInput
             placeholder={searchPlaceholder}
+            value={search}
+            onValueChange={setSearch}
             data-testid={testId ? `${testId}-search` : undefined}
           />
           <CommandList>
@@ -109,6 +129,26 @@ export function SearchableSelect({
                 </CommandItem>
               ))}
             </CommandGroup>
+            {action ? (
+              <>
+                <CommandSeparator />
+                <CommandGroup forceMount>
+                  <CommandItem
+                    forceMount
+                    value="__searchable-select-action__"
+                    data-testid={action.testId}
+                    className="min-h-[44px] font-semibold text-primary-700"
+                    onSelect={() => {
+                      handleOpenChange(false);
+                      action.onSelect(search.trim());
+                    }}
+                  >
+                    <Plus className="mr-2 h-4 w-4 shrink-0" aria-hidden />
+                    <span className="truncate">{action.label}</span>
+                  </CommandItem>
+                </CommandGroup>
+              </>
+            ) : null}
           </CommandList>
         </Command>
       </PopoverContent>

@@ -19,7 +19,7 @@ import { readSeedState, type SeedState } from '../support/seed-state';
 import { loginViaUi } from '../support/ui';
 
 // Fase 13 — módulos por grupo de empresa, ponta a ponta (MOD-10, MOD-11, MOD-14).
-// A empresa do seed fica no grupo Studio de noivas (8 de 8 módulos); o spec só mexe em
+// A empresa do seed fica no grupo Studio de noivas (8 de 10 módulos); o spec só mexe em
 // exceções dela e limpa tudo no afterAll. Os grupos semeados nunca são editados.
 
 test.use({ viewport: { width: 1600, height: 1200 } });
@@ -166,8 +166,8 @@ test.describe('Módulos por grupo de empresa (fase 13)', () => {
     await loginViaUi(page, PLATFORM_EMAIL, PLATFORM_PASSWORD);
     await page.goto('/admin');
     await page.getByTestId('admin-tab-grupos').click();
-    await expect(page.getByRole('row', { name: /Studio de noivas.*8 de 8/ })).toBeVisible();
-    await expect(page.getByRole('row', { name: /Salão de beleza.*5 de 8/ })).toBeVisible();
-    await expect(page.getByRole('row', { name: /Clínica de estética.*5 de 8/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Studio de noivas.*8 de 10/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Salão de beleza.*5 de 10/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Clínica de estética.*7 de 10/ })).toBeVisible();
   });
 });
