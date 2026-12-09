@@ -381,6 +381,8 @@ Recent decisions affecting current work:
 | 261201-cs1 | Busca na tela de Contratos por nome da noiva/telefone, filtrando enquanto digita | 2026-12-01 | ce39db5 | [261201-cs1-busca-na-tela-de-contratos](./quick/261201-cs1-busca-na-tela-de-contratos/) |
 | 261201-bg1 | Busca na tela de Grupos de noivas por nome/telefone (filtro compartilhado com Contratos) | 2026-12-01 | 66480a1 | [261201-bg1-busca-nos-grupos-de-noivas](./quick/261201-bg1-busca-nos-grupos-de-noivas/) |
 | 261201-cp1 | Busca em Clientes (servidor: sem acento, telefone sem máscara) e Profissionais (local) | 2026-12-01 | ac91a66 | [261201-cp1-busca-clientes-e-profissionais](./quick/261201-cp1-busca-clientes-e-profissionais/) |
+| 261209-adm | Admin concede qualquer acesso ao atendente (Perfis de acesso incluído); quem ganha o item ajusta como o Gerente | 2026-12-09 | 65091d9 | [261209-adm-admin-concede-qualquer-acesso-ao-atende](./quick/261209-adm-admin-concede-qualquer-acesso-ao-atende/) |
+| 261209-rec | Comanda com data do atendimento e data do recebimento separadas (faturamento/comissão x caixa) | 2026-12-09 | 9af18e1 | [261209-rec-data-do-recebimento-separada-do-atendimen](./quick/261209-rec-data-do-recebimento-separada-do-atendimen/) |
 
 ## Session Continuity
 
