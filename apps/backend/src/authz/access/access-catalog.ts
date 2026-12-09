@@ -33,7 +33,10 @@ export interface AccessItemDef {
   groupLabel: string;
   requires: readonly Permission[];
   managerPermissions: readonly Permission[];
-  /** false = não pode ser ligado para ATTENDANT/PROFESSIONAL (D-09). */
+  /**
+   * false = só o ADMIN liga para ATTENDANT/PROFESSIONAL (D-09; quick 261209-adm).
+   * Gerente — e quem ganhou o item — não concede.
+   */
   grantable: boolean;
 }
 

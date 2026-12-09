@@ -69,6 +69,11 @@ const err = (code: string, message: string, field?: string): SetMemberAccessPayl
   errors: [{ code, message, field: field ?? null }],
 });
 
+/** Item da própria tela de acessos ligado para o ator (padrão do papel ou ganho). */
+const ACCESS_SCREEN_ITEM = 'profissionais-perfis';
+const canManageAccess = (actor: LoadedAccess): boolean =>
+  actor.items.get(ACCESS_SCREEN_ITEM)?.enabled === true;
+
 async function loadTarget(
   tx: TenantPrismaClient,
   orgId: string,
@@ -109,6 +114,7 @@ function buildView(
   const lock = targetLock({
     actorRole: actor.roleName,
     actorId: actor.memberId,
+    actorCanManageAccess: canManageAccess(actor),
     targetRole: target.role.name,
     targetId: target.id,
   });
@@ -197,6 +203,7 @@ export class AccessAdminService {
       const lock = targetLock({
         actorRole: actor.roleName,
         actorId: actor.memberId,
+        actorCanManageAccess: canManageAccess(actor),
         targetRole: target.role.name,
         targetId: target.id,
       });
@@ -228,11 +235,12 @@ export class AccessAdminService {
         const def = ACCESS_ITEMS.find((i) => i.id === itemId)!;
         const from = resolved.items.get(itemId)?.enabled === true;
         if (from === enabled) continue;
-        if (enabled) {
+        // Quick 261209-adm: o ADMIN liga qualquer item para qualquer pessoa (D-08).
+        if (enabled && actor.roleName !== 'ADMIN') {
           if (!def.grantable && locked) {
             return err('ACCESS_ITEM_NOT_GRANTABLE', NOT_GRANTABLE_MESSAGE, 'changes');
           }
-          if (actor.roleName !== 'ADMIN' && actor.items.get(itemId)?.enabled !== true) {
+          if (actor.items.get(itemId)?.enabled !== true) {
             return err('ACCESS_GRANT_EXCEEDS_ACTOR', EXCEEDS_ACTOR_MESSAGE, 'changes');
           }
         }
@@ -302,6 +310,7 @@ export class AccessAdminService {
       const lock = targetLock({
         actorRole: actor.roleName,
         actorId: actor.memberId,
+        actorCanManageAccess: canManageAccess(actor),
         targetRole: target.role.name,
         targetId: target.id,
       });

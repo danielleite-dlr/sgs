@@ -80,7 +80,7 @@ describe('10 — catálogo de itens de acesso', () => {
     }
   });
 
-  it('só profissionais-perfis não é concedível', () => {
+  it('só profissionais-perfis depende do Admin para ser concedido', () => {
     expect(ACCESS_ITEMS.filter((i) => !i.grantable).map((i) => i.id)).toEqual([
       'profissionais-perfis',
     ]);

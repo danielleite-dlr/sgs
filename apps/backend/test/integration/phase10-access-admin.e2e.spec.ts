@@ -182,7 +182,8 @@ describe('10 — administração de acessos', () => {
     expect(await rows(w.members.attendant)).toHaveLength(1);
   });
 
-  it('Perfis de acesso não liga para Profissional', async () => {
+  // Quick 261209-adm: o Admin concede qualquer item, Perfis de acesso incluído.
+  it('Admin liga Perfis de acesso para Profissional', async () => {
     const asAdmin = gqlAs(w, w.tokens.admin);
     const res = await asAdmin(SET, {
       i: {
@@ -190,11 +191,64 @@ describe('10 — administração de acessos', () => {
         changes: [{ itemId: 'profissionais-perfis', enabled: true }],
       },
     });
-    expect(res.data.setMemberAccess.errors[0].code).toBe('ACCESS_ITEM_NOT_GRANTABLE');
-    expect(await rows(w.members.proA)).toHaveLength(0);
+    expect(res.data.setMemberAccess.errors).toEqual([]);
+    const r = await rows(w.members.proA);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ itemId: 'profissionais-perfis', enabled: true });
+    const item = res.data.setMemberAccess.access.items.find(
+      (i: { id: string }) => i.id === 'profissionais-perfis',
+    );
+    expect(item).toMatchObject({ enabled: true, source: 'GRANTED' });
   });
 
-  it('Atendente e Profissional não leem nem gravam acessos', async () => {
+  it('Gerente não liga Perfis de acesso para Atendente (D-09)', async () => {
+    const res = await gqlAs(w, w.tokens.manager)(SET, {
+      i: {
+        memberId: w.members.attendant,
+        changes: [{ itemId: 'profissionais-perfis', enabled: true }],
+      },
+    });
+    expect(res.data.setMemberAccess.errors[0].code).toBe('ACCESS_ITEM_NOT_GRANTABLE');
+    expect(await rows(w.members.attendant)).toHaveLength(0);
+  });
+
+  it('Atendente com Perfis de acesso ajusta Profissional, mas não a si mesma', async () => {
+    await setOverrideRow(w, w.members.attendant, 'profissionais-perfis', true);
+    const asAtt = gqlAs(w, w.tokens.attendant);
+
+    const ok = await asAtt(SET, {
+      i: { memberId: w.members.proA, changes: [{ itemId: 'agenda', enabled: false }] },
+    });
+    expect(ok.data.setMemberAccess.errors).toEqual([]);
+    expect(await rows(w.members.proA)).toHaveLength(1);
+
+    const self = await asAtt(SET, {
+      i: { memberId: w.members.attendant, changes: [{ itemId: 'agenda', enabled: false }] },
+    });
+    expect(self.data.setMemberAccess.errors[0].code).toBe('ACCESS_TARGET_SELF');
+
+    const toManager = await asAtt(SET, {
+      i: { memberId: w.members.manager, changes: [{ itemId: 'agenda', enabled: false }] },
+    });
+    expect(toManager.data.setMemberAccess.errors[0].code).toBe('ACCESS_TARGET_FORBIDDEN');
+
+    // D-15 segue valendo: só concede item que ela própria tem.
+    const beyond = await asAtt(SET, {
+      i: { memberId: w.members.proA, changes: [{ itemId: 'fin-controle', enabled: true }] },
+    });
+    expect(beyond.data.setMemberAccess.errors[0].code).toBe('ACCESS_GRANT_EXCEEDS_ACTOR');
+
+    // E não espalha o próprio Perfis de acesso.
+    const spread = await asAtt(SET, {
+      i: {
+        memberId: w.members.proA,
+        changes: [{ itemId: 'profissionais-perfis', enabled: true }],
+      },
+    });
+    expect(spread.data.setMemberAccess.errors[0].code).toBe('ACCESS_ITEM_NOT_GRANTABLE');
+  });
+
+  it('Atendente e Profissional sem Perfis de acesso não leem nem gravam acessos', async () => {
     const asAtt = gqlAs(w, w.tokens.attendant);
     const asPro = gqlAs(w, w.tokens.proA);
     const code = (r: { errors?: GqlErrors }) => r.errors?.[0]?.extensions?.code;

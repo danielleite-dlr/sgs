@@ -163,15 +163,38 @@ describe('10 — resolveAccess', () => {
     });
   });
 
+  // Quick 261209-adm: D-09 passou a ser regra de quem CONCEDE (só o Admin);
+  // o ajuste gravado vale para qualquer papel.
   it.each(['PROFESSIONAL', 'ATTENDANT'] as const)(
-    '%s não ganha profissionais-perfis (D-09)',
+    '%s ganha profissionais-perfis quando o Admin concede',
     (role) => {
       const a = access(role, [
         { itemId: 'profissionais-perfis', enabled: true },
       ]);
-      expect(a.items.get('profissionais-perfis')!.enabled).toBe(false);
+      expect(a.items.get('profissionais-perfis')).toMatchObject({
+        enabled: true,
+        source: 'GRANTED',
+      });
+      expect(
+        checkAccess(a, ['profissionais-perfis'], ['member.editRole']).ok,
+      ).toBe(true);
+      // Sem o ajuste, segue fora.
+      expect(access(role).items.get('profissionais-perfis')!.enabled).toBe(
+        false,
+      );
     },
   );
+
+  it('ganhar profissionais-perfis não abre updateMember pela equipe', () => {
+    const a = access('ATTENDANT', [
+      { itemId: 'profissionais-perfis', enabled: true },
+    ]);
+    // updateMember/resetMemberPassword usam o porteiro 'profissionais-todos',
+    // que para a atendente segue com as permissões do papel.
+    expect(
+      checkAccess(a, ['profissionais-todos'], ['member.editRole']).ok,
+    ).toBe(false);
+  });
 
   it('override com id desconhecido é ignorado', () => {
     const a = access('ATTENDANT', [{ itemId: 'xyz', enabled: true }]);

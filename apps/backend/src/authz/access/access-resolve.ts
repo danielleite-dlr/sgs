@@ -33,7 +33,7 @@ export interface ResolvedAccess {
   enabledModules: ReadonlySet<ModuleId>;
 }
 
-/** Papéis que não recebem item com `grantable: false`. */
+/** Papéis em que item com `grantable: false` só é ligado pelo ADMIN (D-09). */
 export const LOCKED_ROLES = ['ATTENDANT', 'PROFESSIONAL'] as const;
 
 export function defaultEnabledFor(
@@ -51,7 +51,6 @@ export function resolveAccess(input: {
 }): ResolvedAccess {
   const rolePermissions = new Set<string>(input.rolePermissions);
   const isAdmin = input.roleName === 'ADMIN';
-  const locked = (LOCKED_ROLES as readonly string[]).includes(input.roleName);
 
   const overrideById = new Map<string, boolean>();
   for (const o of input.overrides) overrideById.set(o.itemId, o.enabled);
@@ -73,8 +72,9 @@ export function resolveAccess(input: {
     }
 
     const defaultEnabled = defaultEnabledFor(def, rolePermissions);
+    // `grantable` é regra de QUEM concede (access-admin-rules), não de resolução:
+    // o que o ADMIN gravou vale para todo papel (quick 261209-adm).
     let override = overrideById.get(def.id);
-    if (override === true && !def.grantable && locked) override = undefined;
     if (override === defaultEnabled) override = undefined;
 
     if (override === undefined) {
