@@ -53,6 +53,10 @@ const MODULE_PREFIXES: [string, readonly string[]][] = [
   ['/noivas', ['noivas']],
   ['/contratos', ['contratos']],
   ['/comercial', COMERCIAL],
+  // Fase 14 — clínica de estética (mais específico primeiro).
+  ['/clinica/anamnese/modelos', ['anamnese-modelos']],
+  ['/clinica/anamneses', ['anamnese-fichas']],
+  ['/clinica/prontuarios', ['prontuario']],
 ];
 
 function moduleItemsFor(path: string): readonly string[] | null {

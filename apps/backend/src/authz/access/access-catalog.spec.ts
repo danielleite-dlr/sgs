@@ -38,7 +38,7 @@ describe('10 — catálogo de itens de acesso', () => {
   it('ids são únicos', () => {
     const ids = ACCESS_ITEMS.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(24);
+    expect(ids).toHaveLength(27);
   });
 
   it('12.1 — conceder-desconto é item de ação do grupo Agenda (D-03)', () => {

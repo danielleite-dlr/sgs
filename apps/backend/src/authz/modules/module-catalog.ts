@@ -19,6 +19,8 @@ export const MODULE_IDS = [
   "eventos",
   "contratos",
   "comercial",
+  "prontuario",
+  "anamnese",
 ] as const;
 export type ModuleId = (typeof MODULE_IDS)[number];
 
@@ -155,6 +157,28 @@ export const MODULES: readonly ModuleDef[] = [
     derivedMenuIds: ["comercial-whatsapp"],
     permissions: [P.COMMERCIAL_READ, P.COMMERCIAL_WRITE, P.COMMERCIAL_MANAGE],
     requires: [],
+  },
+  // Fase 14: módulos da clínica de estética. Ligados por padrão só no grupo
+  // "Clínica de estética"; desligar esconde as telas e corta a API, sem apagar
+  // dado nenhum (D-03).
+  {
+    id: "prontuario",
+    label: "Prontuário",
+    items: ["prontuario"],
+    placeholderMenuIds: [],
+    derivedMenuIds: [],
+    permissions: [P.CLINICAL_READ, P.CLINICAL_WRITE],
+    requires: [],
+  },
+  {
+    id: "anamnese",
+    label: "Anamnese",
+    items: ["anamnese-fichas", "anamnese-modelos"],
+    placeholderMenuIds: [],
+    derivedMenuIds: [],
+    permissions: [P.ANAMNESIS_READ, P.ANAMNESIS_WRITE, P.ANAMNESIS_MANAGE],
+    // A ficha vive no prontuário da cliente: sem prontuário não há onde mostrá-la.
+    requires: ["prontuario"],
   },
 ];
 

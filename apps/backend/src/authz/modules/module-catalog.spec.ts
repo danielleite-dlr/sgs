@@ -41,7 +41,7 @@ function owners(
 }
 
 describe("13 — catálogo de módulos", () => {
-  it("tem exatamente 8 ids estáveis na ordem esperada", () => {
+  it("tem exatamente 10 ids estáveis na ordem esperada", () => {
     expect([...MODULE_IDS]).toEqual([
       "comanda",
       "financeiro",
@@ -51,6 +51,8 @@ describe("13 — catálogo de módulos", () => {
       "eventos",
       "contratos",
       "comercial",
+      "prontuario",
+      "anamnese",
     ]);
     expect(MODULES.map((m) => m.id)).toEqual([...MODULE_IDS]);
   });
@@ -104,16 +106,17 @@ describe("13 — catálogo de módulos", () => {
     }
   });
 
-  it("dependências: contratos→eventos, comissoes→comanda, sem ciclo", () => {
+  it("dependências: contratos→eventos, comissoes→comanda, anamnese→prontuario, sem ciclo", () => {
     const req = (id: string) => MODULES.find((m) => m.id === id)!.requires;
     expect(req("contratos")).toEqual(["eventos"]);
     expect(req("comissoes")).toEqual(["comanda"]);
+    expect(req("anamnese")).toEqual(["prontuario"]);
     for (const m of MODULES) {
       for (const r of m.requires) {
         expect(isModuleId(r)).toBe(true);
         expect(MODULES.find((x) => x.id === r)!.requires).not.toContain(m.id);
       }
-      if (!["contratos", "comissoes"].includes(m.id))
+      if (!["contratos", "comissoes", "anamnese"].includes(m.id))
         expect(m.requires).toEqual([]);
     }
   });

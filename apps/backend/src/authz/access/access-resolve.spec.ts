@@ -37,6 +37,9 @@ const ALL_IDS = [
   'comercial-lembretes',
   'comercial-relatorios',
   'comercial-config',
+  'prontuario',
+  'anamnese-fichas',
+  'anamnese-modelos',
 ];
 
 /** Matriz padrão aprovada (D-14, D-16): itens LIGADOS por papel, sem override. */
@@ -70,6 +73,9 @@ const EXPECTED_DEFAULTS: Record<Role, string[]> = {
     'categorias',
     'fin-comissoes',
     'fin-comandas',
+    // Fase 14: registra a evolução e preenche a ficha, mas não edita modelos.
+    'prontuario',
+    'anamnese-fichas',
   ],
 };
 
@@ -83,7 +89,7 @@ function access(role: Role, overrides: Override[] = []) {
 }
 
 describe('10 — resolveAccess', () => {
-  it('o catálogo tem os 24 ids da matriz', () => {
+  it('o catálogo tem os 27 ids da matriz', () => {
     expect(ACCESS_ITEMS.map((i) => i.id).sort()).toEqual([...ALL_IDS].sort());
   });
 
@@ -100,11 +106,11 @@ describe('10 — resolveAccess', () => {
     expect(item.source).toBe('DEFAULT');
   });
 
-  it('contagens da matriz: 24, 24, 15 e 9', () => {
-    expect(EXPECTED_DEFAULTS.ADMIN).toHaveLength(24);
-    expect(EXPECTED_DEFAULTS.MANAGER).toHaveLength(24);
+  it('contagens da matriz: 27, 27, 15 e 11', () => {
+    expect(EXPECTED_DEFAULTS.ADMIN).toHaveLength(27);
+    expect(EXPECTED_DEFAULTS.MANAGER).toHaveLength(27);
     expect(EXPECTED_DEFAULTS.ATTENDANT).toHaveLength(15);
-    expect(EXPECTED_DEFAULTS.PROFESSIONAL).toHaveLength(9);
+    expect(EXPECTED_DEFAULTS.PROFESSIONAL).toHaveLength(11);
   });
 
   it('ATTENDANT sem override: fin-controle desligado, sem permissões', () => {
@@ -170,7 +176,7 @@ describe('10 — resolveAccess', () => {
   it('override com id desconhecido é ignorado', () => {
     const a = access('ATTENDANT', [{ itemId: 'xyz', enabled: true }]);
     expect(a.items.has('xyz')).toBe(false);
-    expect(a.items.size).toBe(24);
+    expect(a.items.size).toBe(27);
   });
 
   it('12.1 — ATTENDANT ganha conceder-desconto por ajuste (D-03)', () => {
@@ -256,6 +262,8 @@ describe('10 — resolveAccess', () => {
       off('agenda'),
       off('clientes-todos'),
       off('fin-comandas'),
+      off('prontuario'),
+      off('anamnese-fichas'),
     ]);
     expect(checkAccess(b, ['CLIENTES_REF'], ['client.read'])).toMatchObject({
       ok: false,

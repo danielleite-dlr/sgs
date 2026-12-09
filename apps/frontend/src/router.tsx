@@ -41,6 +41,10 @@ import { BridalGroupDetailPage } from '@/features/bridal/pages/BridalGroupDetail
 import { ContractsPage } from '@/features/bridal/pages/ContractsPage';
 import { ContractDetailPage } from '@/features/bridal/pages/ContractDetailPage';
 import { ContractAcceptPage } from '@/features/bridal/public/ContractAcceptPage';
+// Fase 14 — Clínica de estética
+import { ProntuariosPage } from '@/features/clinic/pages/ProntuariosPage';
+import { AnamnesesPage } from '@/features/clinic/pages/AnamnesesPage';
+import { AnamneseModelosPage } from '@/features/clinic/pages/AnamneseModelosPage';
 import { CommercialDashboardPage } from '@/features/commercial/pages/CommercialDashboardPage';
 import { LeadsPage } from '@/features/commercial/pages/LeadsPage';
 import { LeadDetailPage } from '@/features/commercial/pages/LeadDetailPage';
@@ -100,6 +104,9 @@ import { RelatoriosPage } from '@/pages/RelatoriosPage';
  *     /clientes/novo            — Novo cliente form
  *     /clientes/:id             — Cliente detail
  *     /clientes/:id/editar      — Cliente edit
+ *     /clinica/prontuarios      — Prontuários (módulo prontuario)
+ *     /clinica/anamneses        — Fichas de anamnese (módulo anamnese)
+ *     /clinica/anamnese/modelos — Modelos de anamnese (módulo anamnese)
  *     /profissionais            — Equipe (allMembers + convites pendentes)
  *     /dashboard                — redireciona para a home vigente
  */
@@ -172,6 +179,13 @@ export const PROTECTED_ROUTES: GatedRoute[] = [
   { path: '/noivas/:id', access: ['noivas'], element: <BridalGroupDetailPage /> },
   { path: '/contratos', access: ['contratos'], element: <ContractsPage /> },
   { path: '/contratos/:id', access: ['contratos'], element: <ContractDetailPage /> },
+  { path: '/clinica/prontuarios', access: ['prontuario'], element: <ProntuariosPage /> },
+  { path: '/clinica/anamneses', access: ['anamnese-fichas'], element: <AnamnesesPage /> },
+  {
+    path: '/clinica/anamnese/modelos',
+    access: ['anamnese-modelos'],
+    element: <AnamneseModelosPage />,
+  },
   { path: '/campanhas',             element: <CampaignsPlaceholder /> },
   { path: '/comercial', access: ['comercial-painel'], element: <CommercialDashboardPage /> },
   { path: '/comercial/leads', access: ['comercial-leads'], element: <LeadsPage /> },

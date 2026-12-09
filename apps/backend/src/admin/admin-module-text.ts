@@ -13,7 +13,10 @@ export type HiddenMetric =
   | 'products'
   | 'packages'
   | 'commercial_leads'
-  | 'commercial_deals';
+  | 'commercial_deals'
+  | 'clinical_records'
+  | 'anamnesis_responses'
+  | 'anamnesis_forms';
 
 /** Ordem da frase (contratos primeiro, como no exemplo do D-18). */
 export const HIDDEN_METRICS: readonly {
@@ -84,6 +87,24 @@ export const HIDDEN_METRICS: readonly {
     module: 'comercial',
     one: 'negócio',
     many: 'negócios',
+  },
+  {
+    metric: 'clinical_records',
+    module: 'prontuario',
+    one: 'registro de prontuário',
+    many: 'registros de prontuário',
+  },
+  {
+    metric: 'anamnesis_responses',
+    module: 'anamnese',
+    one: 'ficha de anamnese',
+    many: 'fichas de anamnese',
+  },
+  {
+    metric: 'anamnesis_forms',
+    module: 'anamnese',
+    one: 'modelo de anamnese',
+    many: 'modelos de anamnese',
   },
 ];
 

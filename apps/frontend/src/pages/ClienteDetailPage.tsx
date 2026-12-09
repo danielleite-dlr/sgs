@@ -12,7 +12,8 @@ import { ClientByIdQuery, ClientOverviewQuery } from '@/features/clients/api/cli
 import type { ClientByIdResult, ClientOverviewResult } from '@/features/clients/api/clients.api';
 import { ClientHistoryTab } from '@/features/clients/components/ClientHistoryTab';
 import { ClientSituation } from '@/features/clients/components/ClientSituation';
-import { useModuleEnabled } from '@/features/access/access-hooks';
+import { useHasAccess, useModuleEnabled } from '@/features/access/access-hooks';
+import { ClientClinicalTab } from '@/features/clinic/components/ClientClinicalTab';
 import { formatCpf } from '@/features/clients/utils/cpf';
 import { toDisplayName } from '@/lib/format-name';
 
@@ -37,6 +38,11 @@ export function ClienteDetailPage() {
   // Fase 13: sem Comanda e caixa, o histórico não mostra comandas abertas.
   const comandaOn = useModuleEnabled('comanda');
   const open = comandaOn ? (overview?.clientOverview.openComandas ?? []) : [];
+  // Fase 14: a aba Prontuário pede o módulo ligado e o item concedido à pessoa.
+  // Os dois hooks sempre rodam (nada de curto-circuito entre eles).
+  const prontuarioOn = useModuleEnabled('prontuario');
+  const prontuarioGranted = useHasAccess('prontuario');
+  const showClinical = prontuarioOn && prontuarioGranted;
 
   useEffect(() => {
     if (data?.client?.fullName) {
@@ -98,6 +104,10 @@ export function ClienteDetailPage() {
           <TabsTrigger value="history">{t('clients.tabs.history')}
             {open.length > 0 && ` (${open.length} ${open.length === 1 ? 'aberta' : 'abertas'})`}
           </TabsTrigger>
+          {/* Fase 14: só com o módulo prontuario ligado e o item concedido. */}
+          {showClinical ? (
+            <TabsTrigger value="clinical">Prontuário</TabsTrigger>
+          ) : null}
         </TabsList>
 
         {/* Dados tab */}
@@ -137,6 +147,12 @@ export function ClienteDetailPage() {
         <TabsContent value="history">
           <ClientHistoryTab clientId={c.id} openComandas={open} />
         </TabsContent>
+
+        {showClinical ? (
+          <TabsContent value="clinical">
+            <ClientClinicalTab clientId={c.id} />
+          </TabsContent>
+        ) : null}
       </Tabs>
     </>
   );

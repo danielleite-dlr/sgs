@@ -20,7 +20,7 @@ describe("13 — resolução de módulos", () => {
       { moduleId: "comercial", enabled: false },
     ]);
     expect(r.has("comercial")).toBe(false);
-    expect(r.size).toBe(7);
+    expect(r.size).toBe(9);
   });
 
   it("exceção ligada sem base cai no fechamento", () => {
@@ -112,6 +112,12 @@ describe("13 — resolução de módulos", () => {
     expect(b.permissions.has("contract.read")).toBe(true);
     expect(b.permissions.has("commercial.read")).toBe(true);
     expect(b.permissions.has("client.read")).toBe(false);
-    expect(b.disabled).toEqual(["eventos", "contratos", "comercial"]);
+    expect(b.disabled).toEqual([
+      "eventos",
+      "contratos",
+      "comercial",
+      "prontuario",
+      "anamnese",
+    ]);
   });
 });

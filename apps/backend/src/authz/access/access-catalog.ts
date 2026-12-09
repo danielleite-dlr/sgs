@@ -23,7 +23,8 @@ export type AccessGroupId =
   | 'categorias'
   | 'financeiro'
   | 'eventos'
-  | 'comercial';
+  | 'comercial'
+  | 'clinica';
 
 export interface AccessItemDef {
   id: string;
@@ -296,6 +297,39 @@ export const ACCESS_ITEMS: readonly AccessItemDef[] = [
     ],
     grantable: true,
   },
+  // Fase 14: clínica de estética. Prontuário e anamnese são dado de saúde
+  // (LGPD art. 11): quem ganha o item vê o histórico clínico das clientes.
+  {
+    id: 'prontuario',
+    label: 'Prontuários',
+    group: 'clinica',
+    groupLabel: 'Clínica',
+    requires: [P.CLINICAL_READ],
+    managerPermissions: [P.CLINICAL_READ, P.CLINICAL_WRITE, P.CLIENT_READ],
+    grantable: true,
+  },
+  {
+    id: 'anamnese-fichas',
+    label: 'Fichas de anamnese',
+    group: 'clinica',
+    groupLabel: 'Clínica',
+    requires: [P.ANAMNESIS_READ],
+    managerPermissions: [P.ANAMNESIS_READ, P.ANAMNESIS_WRITE, P.CLIENT_READ],
+    grantable: true,
+  },
+  {
+    id: 'anamnese-modelos',
+    label: 'Modelos de anamnese',
+    group: 'clinica',
+    groupLabel: 'Clínica',
+    requires: [P.ANAMNESIS_READ, P.ANAMNESIS_MANAGE],
+    managerPermissions: [
+      P.ANAMNESIS_READ,
+      P.ANAMNESIS_WRITE,
+      P.ANAMNESIS_MANAGE,
+    ],
+    grantable: true,
+  },
 ];
 
 export type AccessItemId = string;
@@ -349,7 +383,8 @@ export type AccessGateName =
   | 'CLIENTES_REF'
   | 'CATALOGO_REF'
   | 'NOIVAS_CONTRATOS'
-  | 'COMERCIAL_NEGOCIOS';
+  | 'COMERCIAL_NEGOCIOS'
+  | 'ANAMNESE';
 
 /**
  * Porteiros nomeados: leitura de dados de referência = OU entre o dono do dado
@@ -365,6 +400,8 @@ export const ACCESS_GATES: Record<AccessGateName, readonly string[]> = {
     'contratos',
     'comercial-leads',
     'comercial-pipeline',
+    'prontuario',
+    'anamnese-fichas',
   ],
   CATALOGO_REF: [
     'servicos-todos',
@@ -381,4 +418,6 @@ export const ACCESS_GATES: Record<AccessGateName, readonly string[]> = {
   ],
   NOIVAS_CONTRATOS: ['noivas', 'contratos'],
   COMERCIAL_NEGOCIOS: ['comercial-leads', 'comercial-pipeline'],
+  // Preencher a ficha exige ler o modelo: quem tem só Fichas também lê modelos.
+  ANAMNESE: ['anamnese-fichas', 'anamnese-modelos'],
 };

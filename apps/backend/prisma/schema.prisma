@@ -19,22 +19,22 @@ model Organization {
   commercialReminders    CommercialReminder[]
   commercialFormSettings CommercialFormSettings?
   commercialExtTokens    CommercialExtensionToken[]
-  id                     String                  @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
-  legalName              String                  @map("legal_name") @db.VarChar(255)
-  tradeName              String                  @map("trade_name") @db.VarChar(255)
-  documentType           String                  @map("document_type") @db.VarChar(10)
-  documentNumber         String                  @map("document_number") @db.VarChar(14)
-  email                  String                  @db.VarChar(255)
-  phone                  String?                 @db.VarChar(20)
-  subdomain              String                  @unique @db.VarChar(63)
-  timezone               String                  @default("America/Sao_Paulo") @db.VarChar(50)
-  locale                 String                  @default("pt-BR") @db.VarChar(10)
-  currency               String                  @default("BRL") @db.VarChar(3)
-  segment                String                  @default("salon") @db.VarChar(30)
-  status                 String                  @default("active") @db.VarChar(20)
-  settings               Json                    @default("{}") @db.JsonB
-  createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                     String                     @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  legalName              String                     @map("legal_name") @db.VarChar(255)
+  tradeName              String                     @map("trade_name") @db.VarChar(255)
+  documentType           String                     @map("document_type") @db.VarChar(10)
+  documentNumber         String                     @map("document_number") @db.VarChar(14)
+  email                  String                     @db.VarChar(255)
+  phone                  String?                    @db.VarChar(20)
+  subdomain              String                     @unique @db.VarChar(63)
+  timezone               String                     @default("America/Sao_Paulo") @db.VarChar(50)
+  locale                 String                     @default("pt-BR") @db.VarChar(10)
+  currency               String                     @default("BRL") @db.VarChar(3)
+  segment                String                     @default("salon") @db.VarChar(30)
+  status                 String                     @default("active") @db.VarChar(20)
+  settings               Json                       @default("{}") @db.JsonB
+  createdAt              DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   members                     Member[]
   memberCategories            MemberCategory[]
@@ -81,6 +81,11 @@ model Organization {
   contractAlertRuns           ContractAlertRun[]
   fixedExpenses               FixedExpense[]
   comandaDiscountEvents       ComandaDiscountEvent[]
+  clinicalRecords             ClinicalRecord[]
+  anamnesisForms              AnamnesisForm[]
+  anamnesisQuestions          AnamnesisQuestion[]
+  anamnesisResponses          AnamnesisResponse[]
+  anamnesisAnswers            AnamnesisAnswer[]
   groupId                     String                       @default(dbgenerated("'01940000-0013-7000-8000-000000000001'::uuid")) @map("group_id") @db.Uuid
   group                       CompanyGroup                 @relation(fields: [groupId], references: [id])
   moduleOverrides             OrganizationModuleOverride[]
@@ -176,36 +181,40 @@ model RolePermission {
 }
 
 model Member {
-  accessOverrides         MemberAccessOverride[]   @relation("MemberAccessOverrides")
-  accessOverridesUpdated  MemberAccessOverride[]   @relation("MemberAccessOverrideUpdatedBy")
-  commercialLeadsCreated  CommercialLead[]         @relation("CommercialLeadCreatedBy")
-  commercialDealsAssigned CommercialDeal[]         @relation("CommercialDealAssignee")
-  commercialDealsCreated  CommercialDeal[]         @relation("CommercialDealCreatedBy")
-  commercialInteractions  CommercialInteraction[]
-  commercialReminders     CommercialReminder[]
-  commercialFormAssignee  CommercialFormSettings[] @relation("CommercialFormAssignee")
-  commercialFormUpdated   CommercialFormSettings[] @relation("CommercialFormUpdatedBy")
-  commercialExtTokens     CommercialExtensionToken[]
-  id                      String                   @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
-  organizationId          String                   @map("organization_id") @db.Uuid
-  userId                  String                   @map("user_id") @db.Uuid
-  roleId                  String                   @map("role_id") @db.Uuid
-  displayName             String                   @map("display_name") @db.VarChar(255)
-  isProfessional          Boolean                  @default(false) @map("is_professional")
+  accessOverrides          MemberAccessOverride[]     @relation("MemberAccessOverrides")
+  accessOverridesUpdated   MemberAccessOverride[]     @relation("MemberAccessOverrideUpdatedBy")
+  commercialLeadsCreated   CommercialLead[]           @relation("CommercialLeadCreatedBy")
+  commercialDealsAssigned  CommercialDeal[]           @relation("CommercialDealAssignee")
+  commercialDealsCreated   CommercialDeal[]           @relation("CommercialDealCreatedBy")
+  commercialInteractions   CommercialInteraction[]
+  commercialReminders      CommercialReminder[]
+  commercialFormAssignee   CommercialFormSettings[]   @relation("CommercialFormAssignee")
+  commercialFormUpdated    CommercialFormSettings[]   @relation("CommercialFormUpdatedBy")
+  commercialExtTokens      CommercialExtensionToken[]
+  clinicalRecordsAsPro     ClinicalRecord[]           @relation("ClinicalRecordProfessional")
+  clinicalRecordsCreated   ClinicalRecord[]           @relation("ClinicalRecordCreatedBy")
+  anamnesisFormsCreated    AnamnesisForm[]            @relation("AnamnesisFormCreatedBy")
+  anamnesisResponsesFilled AnamnesisResponse[]        @relation("AnamnesisResponseFilledBy")
+  id                       String                     @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  organizationId           String                     @map("organization_id") @db.Uuid
+  userId                   String                     @map("user_id") @db.Uuid
+  roleId                   String                     @map("role_id") @db.Uuid
+  displayName              String                     @map("display_name") @db.VarChar(255)
+  isProfessional           Boolean                    @default(false) @map("is_professional")
   /// Função de assistente da noiva (09.1); independente de categoria.
-  isBridalAssistant       Boolean                  @default(false) @map("is_bridal_assistant")
+  isBridalAssistant        Boolean                    @default(false) @map("is_bridal_assistant")
   /// Fixa = equipe do studio (11 D-01); só muda a ordem de sugestão.
-  isFixed                 Boolean                  @default(false) @map("is_fixed")
+  isFixed                  Boolean                    @default(false) @map("is_fixed")
   /// Atende noiva/debutante (11 D-02): filtro rígido nos serviços da noiva.
-  servesBridal            Boolean                  @default(false) @map("serves_bridal")
-  status                  String                   @default("active") @db.VarChar(20)
-  seniorityTier           String?                  @map("seniority_tier") @db.VarChar(20)
-  phone                   String?                  @db.VarChar(20)
-  pixKey                  String?                  @map("pix_key") @db.VarChar(140)
-  birthDate               DateTime?                @map("birth_date") @db.Date
-  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt               DateTime?                @map("deleted_at") @db.Timestamptz(6)
+  servesBridal             Boolean                    @default(false) @map("serves_bridal")
+  status                   String                     @default("active") @db.VarChar(20)
+  seniorityTier            String?                    @map("seniority_tier") @db.VarChar(20)
+  phone                    String?                    @db.VarChar(20)
+  pixKey                   String?                    @map("pix_key") @db.VarChar(140)
+  birthDate                DateTime?                  @map("birth_date") @db.Date
+  createdAt                DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt                DateTime?                  @map("deleted_at") @db.Timestamptz(6)
 
   organization                Organization           @relation(fields: [organizationId], references: [id])
   user                        User                   @relation(fields: [userId], references: [id])
@@ -407,22 +416,22 @@ model ServicePricingVariant {
 }
 
 model Package {
-  commercialDeals     CommercialDeal[]
-  id                  String           @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
-  organizationId      String           @map("organization_id") @db.Uuid
-  name                String           @db.VarChar(160)
-  price               Decimal          @db.Decimal(12, 2)
-  validForDays        Int?             @map("valid_for_days")
-  depositKind         String?          @map("deposit_kind") @db.VarChar(10)
-  depositValue        Decimal?         @map("deposit_value") @db.Decimal(12, 2)
-  coverImageUrl       String?          @map("cover_image_url") @db.Text
+  commercialDeals         CommercialDeal[]
+  id                      String           @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  organizationId          String           @map("organization_id") @db.Uuid
+  name                    String           @db.VarChar(160)
+  price                   Decimal          @db.Decimal(12, 2)
+  validForDays            Int?             @map("valid_for_days")
+  depositKind             String?          @map("deposit_kind") @db.VarChar(10)
+  depositValue            Decimal?         @map("deposit_value") @db.Decimal(12, 2)
+  coverImageUrl           String?          @map("cover_image_url") @db.Text
   /// Descrição do pacote exibida no contrato (até 2000 caracteres).
-  contractDescription String?          @map("contract_description") @db.Text
+  contractDescription     String?          @map("contract_description") @db.Text
   /// Pacote inclui assistente da noiva (09.1); o custo vem da diária vigente.
-  includesBridalAssistant Boolean      @default(false) @map("includes_bridal_assistant")
-  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  deletedAt           DateTime?        @map("deleted_at") @db.Timestamptz(6)
+  includesBridalAssistant Boolean          @default(false) @map("includes_bridal_assistant")
+  createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt               DateTime?        @map("deleted_at") @db.Timestamptz(6)
 
   organization    Organization          @relation(fields: [organizationId], references: [id])
   services        PackageService[]
@@ -572,6 +581,8 @@ model Client {
   contractsAsBride          Contract[]             @relation("ContractBride")
   contractsAsContractor     Contract[]             @relation("ContractContractor")
   bridalGroupsAsResponsible BridalGroup[]          @relation("BridalGroupResponsible")
+  clinicalRecords           ClinicalRecord[]
+  anamnesisResponses        AnamnesisResponse[]
 
   @@index([organizationId, fullName], name: "ix_clients_org_name")
   @@map("clients")
@@ -613,6 +624,7 @@ model Appointment {
   cashMovements   CashMovement[]
   bridalGroup     BridalGroup?           @relation(fields: [bridalGroupId], references: [id], onDelete: SetNull)
   contract        Contract?              @relation(fields: [contractId], references: [id], onDelete: SetNull)
+  clinicalRecords ClinicalRecord[]
 
   @@index([organizationId, startsAt], name: "ix_appointments_org_starts")
   @@index([organizationId, professionalId, startsAt], name: "ix_appointments_org_professional_starts")
@@ -1568,4 +1580,124 @@ model MemberAccessOverride {
   @@id([memberId, itemId])
   @@index([organizationId], map: "ix_mao_org")
   @@map("member_access_overrides")
+}
+
+// ===== Fase 14: Clínica de estética =====
+
+/// Prontuário: registro de atendimento clínico da cliente (dado de saúde,
+/// LGPD art. 11). Sobrevive à saída da profissional (FKs SET NULL).
+model ClinicalRecord {
+  id                   String    @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  organizationId       String    @map("organization_id") @db.Uuid
+  clientId             String    @map("client_id") @db.Uuid
+  appointmentId        String?   @map("appointment_id") @db.Uuid
+  professionalMemberId String?   @map("professional_member_id") @db.Uuid
+  performedAt          DateTime  @default(now()) @map("performed_at") @db.Timestamptz(6)
+  procedureName        String    @map("procedure_name") @db.VarChar(160)
+  notes                String?   @db.Text
+  createdBy            String?   @map("created_by") @db.Uuid
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization       Organization        @relation(fields: [organizationId], references: [id])
+  client             Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  appointment        Appointment?        @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  professional       Member?             @relation("ClinicalRecordProfessional", fields: [professionalMemberId], references: [id], onDelete: SetNull)
+  createdByMember    Member?             @relation("ClinicalRecordCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  anamnesisResponses AnamnesisResponse[]
+
+  @@index([organizationId, clientId, performedAt], name: "ix_clr_org_client")
+  @@index([organizationId, performedAt], name: "ix_clr_org_performed")
+  @@map("clinical_records")
+}
+
+/// Modelo de anamnese configurável pela clínica.
+model AnamnesisForm {
+  id             String    @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String    @db.VarChar(120)
+  description    String?   @db.VarChar(300)
+  active         Boolean   @default(true)
+  createdBy      String?   @map("created_by") @db.Uuid
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization        @relation(fields: [organizationId], references: [id])
+  createdByMember Member?             @relation("AnamnesisFormCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  questions       AnamnesisQuestion[]
+  responses       AnamnesisResponse[]
+
+  @@index([organizationId], name: "ix_af_org")
+  @@map("anamnesis_forms")
+}
+
+/// Pergunta do modelo. `options` só nas perguntas de escolha (chk_aq_options).
+model AnamnesisQuestion {
+  id             String   @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  formId         String   @map("form_id") @db.Uuid
+  label          String   @db.VarChar(300)
+  helpText       String?  @map("help_text") @db.VarChar(300)
+  kind           String   @db.VarChar(20)
+  required       Boolean  @default(false)
+  position       Int
+  options        Json     @default("[]") @db.JsonB
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization      @relation(fields: [organizationId], references: [id])
+  form         AnamnesisForm     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  answers      AnamnesisAnswer[]
+
+  @@index([formId, position], name: "ix_aq_form")
+  @@index([organizationId], name: "ix_aq_org")
+  @@map("anamnesis_questions")
+}
+
+/// Ficha respondida. Guarda o nome do modelo no momento do preenchimento.
+model AnamnesisResponse {
+  id               String   @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  organizationId   String   @map("organization_id") @db.Uuid
+  formId           String?  @map("form_id") @db.Uuid
+  clientId         String   @map("client_id") @db.Uuid
+  clinicalRecordId String?  @map("clinical_record_id") @db.Uuid
+  filledByMemberId String?  @map("filled_by_member_id") @db.Uuid
+  formNameSnapshot String   @map("form_name_snapshot") @db.VarChar(120)
+  filledAt         DateTime @default(now()) @map("filled_at") @db.Timestamptz(6)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization   Organization      @relation(fields: [organizationId], references: [id])
+  form           AnamnesisForm?    @relation(fields: [formId], references: [id], onDelete: SetNull)
+  client         Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clinicalRecord ClinicalRecord?   @relation(fields: [clinicalRecordId], references: [id], onDelete: SetNull)
+  filledBy       Member?           @relation("AnamnesisResponseFilledBy", fields: [filledByMemberId], references: [id], onDelete: SetNull)
+  answers        AnamnesisAnswer[]
+
+  @@index([organizationId, clientId, filledAt], name: "ix_ar_org_client")
+  @@map("anamnesis_responses")
+}
+
+/// Resposta de uma pergunta: snapshot do enunciado/tipo + valor em JSON.
+model AnamnesisAnswer {
+  id             String   @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  responseId     String   @map("response_id") @db.Uuid
+  questionId     String?  @map("question_id") @db.Uuid
+  labelSnapshot  String   @map("label_snapshot") @db.VarChar(300)
+  kindSnapshot   String   @map("kind_snapshot") @db.VarChar(20)
+  position       Int      @default(0)
+  value          Json     @db.JsonB
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization       @relation(fields: [organizationId], references: [id])
+  response     AnamnesisResponse  @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question     AnamnesisQuestion? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+
+  @@index([responseId, position], name: "ix_aa_response")
+  @@index([organizationId], name: "ix_aa_org")
+  @@map("anamnesis_answers")
 }

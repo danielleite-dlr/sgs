@@ -23,6 +23,7 @@ import { ContractAcceptanceModule } from './contracts/acceptance/contract-accept
 import { ContractAlertsModule } from './contracts/alerts/contract-alerts.module';
 import { PushModule } from './push/push.module';
 import { CommercialModule } from './commercial/commercial.module';
+import { ClinicModule } from './clinic/clinic.module';
 import { CommercialExtensionModule } from './commercial/whatsapp-ext/commercial-extension.module';
 import { envSchema } from './config/env.schema';
 import configuration from './config/configuration';
@@ -66,6 +67,7 @@ import configuration from './config/configuration';
     ContractAlertsModule,
     PushModule,
     CommercialModule,
+    ClinicModule,
     CommercialExtensionModule,
     HealthModule,
   ],

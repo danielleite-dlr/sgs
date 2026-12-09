@@ -172,7 +172,7 @@ describe('13 — API admin de grupos e módulos', () => {
       `query { adminModules { id label requires } }`,
     );
     expect(r.errors).toBeUndefined();
-    expect(r.data.adminModules).toHaveLength(8);
+    expect(r.data.adminModules).toHaveLength(10);
     const contratos = r.data.adminModules.find(
       (m: { id: string }) => m.id === 'contratos',
     );

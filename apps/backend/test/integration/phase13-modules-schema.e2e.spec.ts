@@ -14,6 +14,8 @@ import {
 
 const BASICOS = ["comanda", "comissoes", "financeiro", "pacotes", "produtos"];
 const STUDIO = [...BASICOS, "comercial", "contratos", "eventos"].sort();
+// Fase 14: a clínica de estética ganhou prontuário e anamnese.
+const CLINICA = [...BASICOS, "anamnese", "prontuario"].sort();
 
 describe("13 — migração de módulos por grupo (schema)", () => {
   let w: Phase10World;
@@ -62,7 +64,7 @@ describe("13 — migração de módulos por grupo (schema)", () => {
   it("os 3 grupos semeados existem com ids fixos e a matriz D-09", async () => {
     expect(await modulesOf(STUDIO_GROUP_ID)).toEqual(STUDIO);
     expect(await modulesOf(SALAO_GROUP_ID)).toEqual(BASICOS);
-    expect(await modulesOf(CLINICA_GROUP_ID)).toEqual(BASICOS);
+    expect(await modulesOf(CLINICA_GROUP_ID)).toEqual(CLINICA);
     const names = await adminPrisma.$queryRaw<{ id: string; name: string }[]>`
       SELECT id::text, name FROM company_groups
       WHERE id IN (${STUDIO_GROUP_ID}::uuid, ${SALAO_GROUP_ID}::uuid, ${CLINICA_GROUP_ID}::uuid)`;

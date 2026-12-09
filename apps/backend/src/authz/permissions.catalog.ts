@@ -75,6 +75,15 @@ export const PERMISSIONS = {
   COMMERCIAL_READ: 'commercial.read',
   COMMERCIAL_WRITE: 'commercial.write',
   COMMERCIAL_MANAGE: 'commercial.manage',
+
+  // ===== Fase 14: Clínica de estética =====
+  // Prontuário: histórico clínico da cliente (dado de saúde — LGPD art. 11).
+  CLINICAL_READ: 'clinical.read',
+  CLINICAL_WRITE: 'clinical.write',
+  // Anamnese: fichas respondidas e modelos de formulário configuráveis.
+  ANAMNESIS_READ: 'anamnesis.read',
+  ANAMNESIS_WRITE: 'anamnesis.write',
+  ANAMNESIS_MANAGE: 'anamnesis.manage',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -146,6 +155,12 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.COMMERCIAL_READ,
     PERMISSIONS.COMMERCIAL_WRITE,
     PERMISSIONS.COMMERCIAL_MANAGE,
+    // Fase 14 — clínica (prontuário e anamnese)
+    PERMISSIONS.CLINICAL_READ,
+    PERMISSIONS.CLINICAL_WRITE,
+    PERMISSIONS.ANAMNESIS_READ,
+    PERMISSIONS.ANAMNESIS_WRITE,
+    PERMISSIONS.ANAMNESIS_MANAGE,
   ],
   MANAGER: [
     // Phase 1
@@ -196,6 +211,12 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.COMMERCIAL_READ,
     PERMISSIONS.COMMERCIAL_WRITE,
     PERMISSIONS.COMMERCIAL_MANAGE,
+    // Fase 14 — clínica (prontuário e anamnese)
+    PERMISSIONS.CLINICAL_READ,
+    PERMISSIONS.CLINICAL_WRITE,
+    PERMISSIONS.ANAMNESIS_READ,
+    PERMISSIONS.ANAMNESIS_WRITE,
+    PERMISSIONS.ANAMNESIS_MANAGE,
   ],
   ATTENDANT: [
     // Phase 1
@@ -240,6 +261,12 @@ export const ROLE_PERMISSIONS: Record<
     // Phase 3 — operations
     PERMISSIONS.COMANDA_READ,
     PERMISSIONS.COMMISSION_RECORD_READ,
+    // Fase 14 — clínica: profissional registra a evolução e preenche a anamnese,
+    // mas não edita os modelos de formulário (anamnesis.manage).
+    PERMISSIONS.CLINICAL_READ,
+    PERMISSIONS.CLINICAL_WRITE,
+    PERMISSIONS.ANAMNESIS_READ,
+    PERMISSIONS.ANAMNESIS_WRITE,
   ],
   // Fase 11 G-01: não entra no sistema — nenhuma permissão.
   ASSISTANT: [],

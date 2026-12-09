@@ -1,0 +1,185 @@
+# ===== Fase 14: Clínica de estética — Prontuário e Anamnese =====
+# Dado de saúde (LGPD art. 11): tudo aqui exige clinical.* / anamnesis.* e os
+# módulos `prontuario` / `anamnese` ligados para a empresa.
+
+# ----- Prontuário -----
+
+type ClinicalRecord {
+  id: ID!
+  clientId: ID!
+  clientName: String!
+  appointmentId: ID
+  professionalMemberId: ID
+  professionalName: String
+  performedAt: DateTime!
+  procedureName: String!
+  notes: String
+  "Fichas de anamnese ligadas a este atendimento."
+  anamnesisResponses: [AnamnesisResponse!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+input ClinicalRecordInput {
+  clientId: ID!
+  appointmentId: ID
+  professionalMemberId: ID
+  "Ausente = agora."
+  performedAt: DateTime
+  procedureName: String!
+  notes: String
+}
+
+type ClinicalRecordPayload {
+  record: ClinicalRecord
+  errors: [UserError!]!
+}
+
+# ----- Anamnese: modelos configuráveis -----
+
+type AnamnesisQuestion {
+  id: ID!
+  label: String!
+  helpText: String
+  "text | long_text | boolean | single_choice | multi_choice | number | date"
+  kind: String!
+  required: Boolean!
+  position: Int!
+  "Só nas perguntas de escolha (single_choice / multi_choice)."
+  options: [String!]!
+}
+
+type AnamnesisForm {
+  id: ID!
+  name: String!
+  description: String
+  active: Boolean!
+  questions: [AnamnesisQuestion!]!
+  questionCount: Int!
+  "Quantas fichas já foram preenchidas com este modelo."
+  responseCount: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+input AnamnesisQuestionInput {
+  "Com id = mantém a pergunta (as fichas antigas seguem ligadas a ela)."
+  id: ID
+  label: String!
+  helpText: String
+  kind: String!
+  required: Boolean
+  options: [String!]
+}
+
+input AnamnesisFormInput {
+  name: String!
+  description: String
+  active: Boolean
+  "A ordem da lista é a ordem das perguntas na ficha."
+  questions: [AnamnesisQuestionInput!]!
+}
+
+type AnamnesisFormPayload {
+  form: AnamnesisForm
+  errors: [UserError!]!
+}
+
+# ----- Anamnese: fichas preenchidas -----
+
+type AnamnesisAnswer {
+  id: ID!
+  "Null quando a pergunta foi removida do modelo depois do preenchimento."
+  questionId: ID
+  label: String!
+  kind: String!
+  position: Int!
+  "Resposta formatada para leitura (pt-BR)."
+  display: String!
+  textValue: String
+  booleanValue: Boolean
+  numberValue: Float
+  "ISO yyyy-MM-dd."
+  dateValue: String
+  optionValues: [String!]!
+}
+
+type AnamnesisResponse {
+  id: ID!
+  clientId: ID!
+  clientName: String!
+  "Null quando o modelo foi excluído depois do preenchimento."
+  formId: ID
+  "Nome do modelo no momento do preenchimento."
+  formName: String!
+  clinicalRecordId: ID
+  filledByMemberId: ID
+  filledByName: String
+  filledAt: DateTime!
+  answers: [AnamnesisAnswer!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+input AnamnesisAnswerInput {
+  questionId: ID!
+  textValue: String
+  booleanValue: Boolean
+  numberValue: Float
+  "ISO yyyy-MM-dd."
+  dateValue: String
+  optionValues: [String!]
+}
+
+input AnamnesisResponseInput {
+  formId: ID!
+  clientId: ID!
+  clinicalRecordId: ID
+  "Ausente = agora."
+  filledAt: DateTime
+  answers: [AnamnesisAnswerInput!]!
+}
+
+type AnamnesisResponsePayload {
+  response: AnamnesisResponse
+  errors: [UserError!]!
+}
+
+extend type Query {
+  "Prontuários da empresa; com clientId, só os da cliente."
+  clinicalRecords(clientId: ID, limit: Int, offset: Int): [ClinicalRecord!]!
+  clinicalRecord(id: ID!): ClinicalRecord
+  anamnesisForms(includeInactive: Boolean): [AnamnesisForm!]!
+  anamnesisForm(id: ID!): AnamnesisForm
+  anamnesisResponses(
+    clientId: ID
+    formId: ID
+    limit: Int
+    offset: Int
+  ): [AnamnesisResponse!]!
+  anamnesisResponse(id: ID!): AnamnesisResponse
+}
+
+extend type Mutation {
+  createClinicalRecord(input: ClinicalRecordInput!): ClinicalRecordPayload!
+  updateClinicalRecord(
+    id: ID!
+    input: ClinicalRecordInput!
+  ): ClinicalRecordPayload!
+  deleteClinicalRecord(id: ID!): ClinicalRecordPayload!
+
+  createAnamnesisForm(input: AnamnesisFormInput!): AnamnesisFormPayload!
+  updateAnamnesisForm(id: ID!, input: AnamnesisFormInput!): AnamnesisFormPayload!
+  deleteAnamnesisForm(id: ID!): AnamnesisFormPayload!
+  "Cria um modelo inicial de anamnese estética para a clínica editar."
+  createSuggestedAnamnesisForm: AnamnesisFormPayload!
+
+  createAnamnesisResponse(
+    input: AnamnesisResponseInput!
+  ): AnamnesisResponsePayload!
+  updateAnamnesisResponse(
+    id: ID!
+    input: AnamnesisResponseInput!
+  ): AnamnesisResponsePayload!
+  deleteAnamnesisResponse(id: ID!): AnamnesisResponsePayload!
+}

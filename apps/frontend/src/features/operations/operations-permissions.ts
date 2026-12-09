@@ -12,6 +12,14 @@ import { useAuthStore } from '@/infrastructure/stores/auth.store';
 const COMANDA_FULL = ['comanda.read', 'comanda.write', 'comanda.close'];
 /** Cadastro rápido de cliente no agendamento (CLIENT_WRITE no backend). */
 const CLIENT_WRITE = 'client.write';
+/** Fase 14 — clínica de estética (prontuário e anamnese). */
+const CLINIC_WRITE = [
+  'clinical.read',
+  'clinical.write',
+  'anamnesis.read',
+  'anamnesis.write',
+];
+const CLINIC_FULL = [...CLINIC_WRITE, 'anamnesis.manage'];
 
 const ROLE_OPERATION_PERMISSIONS: Record<string, readonly string[]> = {
   ADMIN: [
@@ -25,6 +33,7 @@ const ROLE_OPERATION_PERMISSIONS: Record<string, readonly string[]> = {
     'commission.write',
     'financial.expenseWrite',
     'comanda.discount',
+    ...CLINIC_FULL,
   ],
   MANAGER: [
     ...COMANDA_FULL,
@@ -37,9 +46,15 @@ const ROLE_OPERATION_PERMISSIONS: Record<string, readonly string[]> = {
     'financial.expenseWrite',
     // Fase 12.1: fallback por papel; o gate real é useItemPermission('conceder-desconto', ...).
     'comanda.discount',
+    ...CLINIC_FULL,
   ],
   ATTENDANT: [...COMANDA_FULL, CLIENT_WRITE, 'credit.read'],
-  PROFESSIONAL: ['comanda.read', 'commissionRecord.read'],
+  PROFESSIONAL: [
+    'comanda.read',
+    'commissionRecord.read',
+    // Fase 14: registra a evolução e preenche a ficha, sem editar modelos.
+    ...CLINIC_WRITE,
+  ],
 };
 
 export function roleHasPermission(

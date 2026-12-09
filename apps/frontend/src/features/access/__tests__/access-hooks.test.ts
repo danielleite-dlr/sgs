@@ -9,6 +9,7 @@ import {
   useModuleEnabled,
 } from '../access-hooks';
 import { accessWithout } from './access-fixture';
+import { MODULE_IDS } from '../modules';
 import type { AccessItemData, MyAccessData } from '../access.api';
 
 function item(id: string, enabled: boolean, permissions: string[] = []): AccessItemData {
@@ -138,8 +139,8 @@ describe('módulos (fase 13)', () => {
     expect(renderHook(() => useModuleEnabled('comercial')).result.current).toBe(false);
   });
 
-  it('accessWithout liga os 8 módulos por padrão e aceita a lista', () => {
-    expect(accessWithout([], ['agenda']).enabledModules).toHaveLength(8);
+  it('accessWithout liga todos os módulos por padrão e aceita a lista', () => {
+    expect(accessWithout([], ['agenda']).enabledModules).toHaveLength(MODULE_IDS.length);
     expect(accessWithout([], ['agenda'], ['comanda']).enabledModules).toEqual(['comanda']);
   });
 

@@ -49,6 +49,9 @@ import {
   Kanban,
   MessageCircle,
   BellRing,
+  Stethoscope,
+  ClipboardList,
+  ListChecks,
   type LucideIcon,
 } from 'lucide-react';
 import { isPathEnabled } from '@/config/features';
@@ -361,6 +364,35 @@ const ALL_MENU: MenuItem[] = [
         to: '/contratos',
         icon: FileText,
         searchTerms: ['contrato'],
+      },
+    ],
+  },
+  // Fase 14: clínica de estética (módulos prontuario/anamnese).
+  {
+    id: 'clinica',
+    label: 'Clínica',
+    icon: Stethoscope,
+    children: [
+      {
+        id: 'prontuario',
+        label: 'Prontuários',
+        to: '/clinica/prontuarios',
+        icon: ClipboardList,
+        searchTerms: ['prontuario', 'evolucao', 'historico clinico', 'atendimento'],
+      },
+      {
+        id: 'anamnese-fichas',
+        label: 'Fichas de anamnese',
+        to: '/clinica/anamneses',
+        icon: FileText,
+        searchTerms: ['anamnese', 'ficha', 'avaliacao', 'questionario'],
+      },
+      {
+        id: 'anamnese-modelos',
+        label: 'Modelos de anamnese',
+        to: '/clinica/anamnese/modelos',
+        icon: ListChecks,
+        searchTerms: ['modelo anamnese', 'formulario', 'perguntas'],
       },
     ],
   },
