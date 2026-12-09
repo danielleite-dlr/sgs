@@ -148,7 +148,7 @@ describe('PaymentPanel', () => {
     expect(screen.getByTestId('comanda-close')).toBeEnabled();
   });
 
-  describe('data do fechamento (261124-k9b)', () => {
+  describe('datas do fechamento (261124-k9b, 261209-rec)', () => {
     const paid = {
       canClose: true,
       closeError: null,
@@ -165,10 +165,15 @@ describe('PaymentPanel', () => {
       });
       expect(screen.getByTestId('comanda-close-date')).toHaveValue('2026-11-20');
       expect(screen.getByTestId('comanda-close-date-hint')).toHaveTextContent(
-        'Caixa e comissão entram em 20/11/2026.',
+        'Faturamento e comissão entram em 20/11/2026.',
+      );
+      // Sem mexer, o recebimento acompanha o atendimento.
+      expect(screen.getByTestId('comanda-receive-date')).toHaveValue('2026-11-20');
+      expect(screen.getByTestId('comanda-receive-date-hint')).toHaveTextContent(
+        'Caixa entra em 20/11/2026.',
       );
       fireEvent.click(screen.getByTestId('comanda-close'));
-      await waitFor(() => expect(onClose).toHaveBeenCalledWith('2026-11-20'));
+      await waitFor(() => expect(onClose).toHaveBeenCalledWith('2026-11-20', '2026-11-20'));
     });
 
     it('pessoa troca a data manualmente', async () => {
@@ -179,8 +184,42 @@ describe('PaymentPanel', () => {
       fireEvent.change(screen.getByTestId('comanda-close-date'), {
         target: { value: '2026-11-21' },
       });
+      // O recebimento ainda não foi tocado: segue o atendimento.
+      expect(screen.getByTestId('comanda-receive-date')).toHaveValue('2026-11-21');
       fireEvent.click(screen.getByTestId('comanda-close'));
-      await waitFor(() => expect(onClose).toHaveBeenCalledWith('2026-11-21'));
+      await waitFor(() => expect(onClose).toHaveBeenCalledWith('2026-11-21', '2026-11-21'));
+    });
+
+    // Quick 261209-rec: atendimento de um dia, dinheiro que entrou em outro.
+    it('recebimento em outro dia vai separado do atendimento', async () => {
+      const onClose = vi.fn().mockResolvedValue(undefined);
+      renderPanel(makeComanda({ ...paid, serviceAt: local(2026, 11, 20).toISOString() }), {
+        onClose,
+      });
+      fireEvent.change(screen.getByTestId('comanda-receive-date'), {
+        target: { value: '2026-11-23' },
+      });
+      expect(screen.getByTestId('comanda-receive-date-hint')).toHaveTextContent(
+        'Caixa entra em 23/11/2026.',
+      );
+      // Trocar o atendimento não arrasta mais o recebimento já escolhido.
+      fireEvent.change(screen.getByTestId('comanda-close-date'), {
+        target: { value: '2026-11-19' },
+      });
+      expect(screen.getByTestId('comanda-receive-date')).toHaveValue('2026-11-23');
+      fireEvent.click(screen.getByTestId('comanda-close'));
+      await waitFor(() => expect(onClose).toHaveBeenCalledWith('2026-11-19', '2026-11-23'));
+    });
+
+    it('recebimento futuro bloqueia o fechamento', () => {
+      renderPanel(makeComanda(paid));
+      fireEvent.change(screen.getByTestId('comanda-receive-date'), {
+        target: { value: '2999-01-01' },
+      });
+      expect(screen.getByTestId('comanda-close')).toBeDisabled();
+      expect(screen.getByTestId('comanda-receive-date-hint')).toHaveTextContent(
+        'Escolha uma data de hoje ou anterior.',
+      );
     });
 
     it('data futura bloqueia o fechamento', () => {

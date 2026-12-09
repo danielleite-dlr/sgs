@@ -196,10 +196,10 @@ export function ComandaPage() {
     }
   }
 
-  async function handleClose(closedOn: string) {
+  async function handleClose(closedOn: string, receivedOn: string) {
     if (!comanda) return;
     try {
-      const res = await closeComanda({ variables: { id: comanda.id, closedOn } });
+      const res = await closeComanda({ variables: { id: comanda.id, closedOn, receivedOn } });
       const err = firstError(res.data?.closeComanda);
       if (err) {
         toast.error(err);

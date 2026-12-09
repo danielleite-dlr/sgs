@@ -229,8 +229,8 @@ export const RemoveComandaPaymentMutation = gql`
 
 export const CloseComandaMutation = gql`
   ${COMANDA_FIELDS}
-  mutation CloseComanda($id: UUID!, $closedOn: String) {
-    closeComanda(id: $id, closedOn: $closedOn) {
+  mutation CloseComanda($id: UUID!, $closedOn: String, $receivedOn: String) {
+    closeComanda(id: $id, closedOn: $closedOn, receivedOn: $receivedOn) {
       comanda {
         ...ComandaFields
       }

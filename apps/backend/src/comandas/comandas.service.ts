@@ -28,7 +28,7 @@ import {
 import { openComandaTx } from './comanda-open';
 import { linkableTrialContract, TRIAL_LINK_APPOINTMENT_SELECT } from './comanda-trial-link';
 import { closeComandaTx, reopenComandaTx } from './comanda-close';
-import { resolveCloseInstant } from './comanda-close-date';
+import { resolveCloseInstant, resolveReceiveInstant } from './comanda-close-date';
 import { orgTimezone } from '../financial/financial.service';
 import { StockError } from '../catalog/products/stock';
 import { CreditError } from '../financial/client-credit';
@@ -490,13 +490,21 @@ export class ComandasService {
     tenant: Pick<TenantContext, 'roleName' | 'memberId'>,
     id: string,
     closedOn?: string | null,
+    receivedOn?: string | null,
   ): Promise<ComandaPayload> {
     try {
       return await this.tenant.runWithTenant(
         orgId,
         async (tx) => {
-          const { at, backdated } = resolveCloseInstant(closedOn, await orgTimezone(tx, orgId));
-          await closeComandaTx(tx, orgId, tenant.memberId, id, at, { backdated });
+          const tz = await orgTimezone(tx, orgId);
+          const service = resolveCloseInstant(closedOn, tz);
+          const received = resolveReceiveInstant(receivedOn, tz, service);
+          const { at, backdated } = service;
+          await closeComandaTx(tx, orgId, tenant.memberId, id, at, {
+            backdated,
+            receivedAt: received.at,
+            receivedBackdated: received.backdated,
+          });
           return { comanda: scopeCommissions(await loadComandaView(tx, id), tenant), errors: [] };
         },
         CLOSE_TX_OPTIONS,

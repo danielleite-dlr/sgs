@@ -139,8 +139,9 @@ export class ComandasResolver {
     @CurrentTenant() tenant: TenantContext,
     @Args('id') id: string,
     @Args('closedOn') closedOn?: string | null,
+    @Args('receivedOn') receivedOn?: string | null,
   ) {
-    return this.comandas.close(tenant.organizationId, tenant, id, closedOn);
+    return this.comandas.close(tenant.organizationId, tenant, id, closedOn, receivedOn);
   }
 
   @Mutation('reopenComanda')

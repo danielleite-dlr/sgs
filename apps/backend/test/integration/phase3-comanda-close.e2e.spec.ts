@@ -152,9 +152,9 @@ describe('Phase 3 - fechamento da comanda (D-12)', () => {
   });
 
   describe('data do fechamento (261124-k9b)', () => {
-    const CLOSE_ON = `mutation($id: UUID!, $on: String) { closeComanda(id: $id, closedOn: $on) { comanda { id status closedAt serviceAt payments { paidAt } } errors { code message field } } }`;
-    const closeOn = (id: string, on: string | null) =>
-      gqlAs(w, w.tokens.attendant)(CLOSE_ON, { id, on });
+    const CLOSE_ON = `mutation($id: UUID!, $on: String, $rec: String) { closeComanda(id: $id, closedOn: $on, receivedOn: $rec) { comanda { id status closedAt serviceAt payments { paidAt } } errors { code message field } } }`;
+    const closeOn = (id: string, on: string | null, rec: string | null = null) =>
+      gqlAs(w, w.tokens.attendant)(CLOSE_ON, { id, on, rec });
 
     it('data passada: caixa, comissão, pagamentos e closed_at entram nesse dia', async () => {
       await createServiceRule(w, w.serviceId, '40');
@@ -174,6 +174,63 @@ describe('Phase 3 - fechamento da comanda (D-12)', () => {
       const recs = await adminPrisma.commissionRecord.findMany({ where: { comandaId } });
       expect(recs).toHaveLength(2);
       for (const c of recs) expect(c.calculatedAt.toISOString()).toBe(at);
+    });
+
+    // Quick 261209-rec: atendimento e recebimento em dias diferentes.
+    it('recebimento em outro dia: caixa e pagamentos lá, faturamento e comissão no atendimento', async () => {
+      await createServiceRule(w, w.serviceId, '40');
+      const { comandaId } = await buildFlow135(w);
+      const r = (await closeOn(comandaId, '2026-11-20', '2026-11-23')).data.closeComanda;
+      expect(r.errors).toEqual([]);
+      const servico = '2026-11-20T15:00:00.000Z'; // 12:00 em São Paulo
+      const caixa = '2026-11-23T15:00:00.000Z';
+      expect(new Date(r.comanda.closedAt).toISOString()).toBe(servico);
+      for (const p of r.comanda.payments) expect(new Date(p.paidAt).toISOString()).toBe(caixa);
+
+      const cash = await adminPrisma.cashMovement.findMany({
+        where: { comandaId, kind: { in: ['payment_in', 'change_out'] } },
+      });
+      expect(cash).toHaveLength(3);
+      for (const c of cash) expect(c.occurredAt.toISOString()).toBe(caixa);
+      const recs = await adminPrisma.commissionRecord.findMany({ where: { comandaId } });
+      expect(recs).toHaveLength(2);
+      for (const c of recs) expect(c.calculatedAt.toISOString()).toBe(servico);
+    });
+
+    it('recebimento hoje com atendimento retroativo: caixa agora, paid_at intacto', async () => {
+      const { comandaId } = await buildFlow135(w);
+      const before = await adminPrisma.comandaPayment.findMany({
+        where: { comandaId },
+        orderBy: { id: 'asc' },
+      });
+      const hoje = new Date().toISOString().slice(0, 10);
+      const t0 = Date.now();
+      const r = (await closeOn(comandaId, '2026-11-20', hoje)).data.closeComanda;
+      expect(r.errors).toEqual([]);
+      expect(new Date(r.comanda.closedAt).toISOString()).toBe('2026-11-20T15:00:00.000Z');
+      const after = await adminPrisma.comandaPayment.findMany({
+        where: { comandaId },
+        orderBy: { id: 'asc' },
+      });
+      expect(after.map((p) => p.paidAt.toISOString())).toEqual(
+        before.map((p) => p.paidAt.toISOString()),
+      );
+      const cash = await adminPrisma.cashMovement.findMany({
+        where: { comandaId, kind: 'payment_in' },
+      });
+      for (const c of cash) expect(Math.abs(c.occurredAt.getTime() - t0)).toBeLessThan(60_000);
+    });
+
+    it('recebimento futuro é recusado e nada muda', async () => {
+      const { comandaId } = await buildFlow135(w);
+      const r = (await closeOn(comandaId, null, '2999-01-01')).data.closeComanda;
+      expect(r.errors[0]).toMatchObject({ code: 'INVALID_RECEIVE_DATE', field: 'receivedOn' });
+      expect((await adminPrisma.comanda.findUnique({ where: { id: comandaId } }))!.status).toBe(
+        'open',
+      );
+      expect(
+        await adminPrisma.cashMovement.count({ where: { comandaId, kind: 'payment_in' } }),
+      ).toBe(0);
     });
 
     it('data futura é recusada e nada muda', async () => {

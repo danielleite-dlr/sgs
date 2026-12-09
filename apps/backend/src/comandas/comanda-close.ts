@@ -83,14 +83,25 @@ async function eventItemsWithIncludedTrial(
  * Idempotente: o FOR UPDATE + status 'open' faz o segundo fechamento falhar
  * com COMANDA_NOT_OPEN.
  */
+/**
+ * `now` = instante do atendimento (faturamento e comissão). `opts.receivedAt` =
+ * instante do recebimento (caixa e pagamentos); sem ele, o dinheiro segue o
+ * atendimento, como antes do split (quick 261209-rec).
+ */
 export async function closeComandaTx(
   tx: TenantPrismaClient,
   orgId: string,
   memberId: string,
   comandaId: string,
   now = new Date(),
-  opts: { backdated?: boolean } = {},
+  opts: {
+    backdated?: boolean;
+    receivedAt?: Date;
+    receivedBackdated?: boolean;
+  } = {},
 ): Promise<void> {
+  const receivedAt = opts.receivedAt ?? now;
+  const receivedBackdated = opts.receivedBackdated ?? opts.backdated ?? false;
   const comanda = await lockComanda(tx, comandaId);
   if (comanda.status !== 'open') {
     throw new ComandaError('COMANDA_NOT_OPEN', 'A comanda não está aberta.', 'id');
@@ -266,7 +277,7 @@ export async function closeComandaTx(
   records.push(...(await bridalAssistantAccrualsTx(tx, { orgId, comandaId, cycle, now })));
   await tx.commissionRecord.createMany({ data: records });
 
-  // Caixa
+  // Caixa: entra na data do recebimento, que pode não ser a do atendimento.
   for (const p of payments) {
     if (p.method === CLIENT_CREDIT_METHOD) continue;
     await recordCashMovement(tx, {
@@ -278,7 +289,7 @@ export async function closeComandaTx(
       clientId: comanda.client_id,
       cycle,
       memberId,
-      occurredAt: now,
+      occurredAt: receivedAt,
     });
   }
   if (totals.changeCents > 0) {
@@ -291,7 +302,7 @@ export async function closeComandaTx(
       clientId: comanda.client_id,
       cycle,
       memberId,
-      occurredAt: now,
+      occurredAt: receivedAt,
     });
   }
 
@@ -301,9 +312,10 @@ export async function closeComandaTx(
            close_cycle = ${cycle}, updated_at = now()
      WHERE id = ${comandaId}::uuid`;
 
-  // Fechamento retroativo (261124-k9b): o recebimento entra no dia escolhido, não no do lançamento.
-  if (opts.backdated) {
-    await tx.comandaPayment.updateMany({ where: { comandaId }, data: { paidAt: now } });
+  // Recebimento retroativo (261124-k9b, 261209-rec): o pagamento fica no dia
+  // escolhido, não no do lançamento. Data de hoje não mexe no paid_at.
+  if (receivedBackdated) {
+    await tx.comandaPayment.updateMany({ where: { comandaId }, data: { paidAt: receivedAt } });
   }
 
   await tx.appointment.updateMany({
