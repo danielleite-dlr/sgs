@@ -7,10 +7,12 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useAuthStore } from '@/infrastructure/stores/auth.store';
 import { PlatformAccessDialog } from '../components/PlatformAccessDialog';
 import { AdminGroupsTab } from '../components/AdminGroupsTab';
+import { AdminLogsTab } from '../components/AdminLogsTab';
 import { AdminClientsPage } from './AdminClientsPage';
 
 /**
- * AdminPage — painel de plataforma com as abas Clientes e Grupos (fase 13, D-12).
+ * AdminPage — painel de plataforma com as abas Clientes, Grupos (fase 13, D-12)
+ * e Logs (quick 261209-log).
  *
  * Fica fora do AppShell de propósito: o platform admin não pertence a
  * organização nenhuma, então a navegação do salão não faz sentido aqui.
@@ -59,12 +61,18 @@ export function AdminPage() {
             <TabsTrigger value="grupos" data-testid="admin-tab-grupos">
               Grupos
             </TabsTrigger>
+            <TabsTrigger value="logs" data-testid="admin-tab-logs">
+              Logs
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="clientes">
             <AdminClientsPage />
           </TabsContent>
           <TabsContent value="grupos">
             <AdminGroupsTab />
+          </TabsContent>
+          <TabsContent value="logs">
+            <AdminLogsTab />
           </TabsContent>
         </Tabs>
       </main>

@@ -13,6 +13,7 @@ describe('Catalog — Services', () => {
   let orgAId: string;
   let orgBId: string;
   let orgACategoryId: string;
+  let memberAId: string;
 
   let ServicesService: typeof import('../../src/catalog/services/services.service').ServicesService;
   let TenantContextService: typeof import('../../src/database/tenant-context.service').TenantContextService;
@@ -39,6 +40,15 @@ describe('Catalog — Services', () => {
     );
     await adminPrisma.$executeRawUnsafe(
       `DELETE FROM members WHERE display_name LIKE 'svc-test-%'`,
+    );
+    await adminPrisma.$executeRawUnsafe(
+      `DELETE FROM refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'svc-test-%')`,
+    );
+    await adminPrisma.$executeRawUnsafe(
+      `DELETE FROM audit_log WHERE organization_id IN (SELECT id FROM organizations WHERE legal_name LIKE 'svc-test-%')`,
+    );
+    await adminPrisma.$executeRawUnsafe(
+      `DELETE FROM users WHERE email LIKE 'svc-test-%'`,
     );
     await adminPrisma.$executeRawUnsafe(
       `DELETE FROM organizations WHERE legal_name LIKE 'svc-test-%'`,
@@ -80,6 +90,27 @@ describe('Catalog — Services', () => {
       },
     });
     orgACategoryId = cat.id;
+
+    // Ator das mutations auditadas (service.price.update)
+    const adminRole = await adminPrisma.role.findFirstOrThrow({
+      where: { name: 'ADMIN', isSystem: true },
+    });
+    const userA = await adminPrisma.user.create({
+      data: {
+        email: `svc-test-a-${Date.now()}@svc-test.com`,
+        passwordHash: 'placeholder',
+        fullName: 'svc-test Admin',
+      },
+    });
+    const memberA = await adminPrisma.member.create({
+      data: {
+        organizationId: orgAId,
+        userId: userA.id,
+        roleId: adminRole.id,
+        displayName: 'svc-test-A-admin',
+      },
+    });
+    memberAId = memberA.id;
   });
 
   afterAll(async () => {
@@ -94,6 +125,18 @@ describe('Catalog — Services', () => {
     );
     await adminPrisma.$executeRawUnsafe(
       `DELETE FROM categories WHERE name LIKE 'svc-test-%'`,
+    );
+    await adminPrisma.$executeRawUnsafe(
+      `DELETE FROM audit_log WHERE organization_id IN (SELECT id FROM organizations WHERE legal_name LIKE 'svc-test-%')`,
+    );
+    await adminPrisma.$executeRawUnsafe(
+      `DELETE FROM members WHERE display_name LIKE 'svc-test-%'`,
+    );
+    await adminPrisma.$executeRawUnsafe(
+      `DELETE FROM refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE email LIKE 'svc-test-%')`,
+    );
+    await adminPrisma.$executeRawUnsafe(
+      `DELETE FROM users WHERE email LIKE 'svc-test-%'`,
     );
     await adminPrisma.$executeRawUnsafe(
       `DELETE FROM organizations WHERE legal_name LIKE 'svc-test-%'`,
@@ -153,7 +196,7 @@ describe('Catalog — Services', () => {
     expect(created.service!.pricingVariants).toHaveLength(2);
 
     // Update replacing variants with single one
-    const updated = await svc.update(orgAId, {
+    const updated = await svc.update(orgAId, memberAId, {
       id: (created.service!.id as string),
       pricingVariants: [{ name: 'Padrão', durationMinutes: 60, price: '80.00' }],
     });

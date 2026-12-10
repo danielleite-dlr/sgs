@@ -54,7 +54,7 @@ export class ServicesResolver {
     @CurrentTenant() t: TenantContext,
     @Args('input') input: UpdateServiceInput,
   ) {
-    return this.svc.update(t.organizationId, input);
+    return this.svc.update(t.organizationId, t.memberId, input);
   }
 
   @Mutation('softDeleteService')

@@ -18,6 +18,19 @@ import {
   assertSlotFree,
 } from "./scheduling-guard";
 
+export interface MoveSnapshot {
+  professionalId: string;
+  startsAt: Date;
+  endsAt: Date;
+}
+
+/** Antes e depois, para a auditoria registrar o que mudou (quick 261209-log). */
+export interface MoveResult {
+  id: string;
+  before: MoveSnapshot;
+  after: MoveSnapshot;
+}
+
 const notFound = () =>
   new SchedulingError("NOT_FOUND", "Agendamento não encontrado.", "id");
 
@@ -43,7 +56,7 @@ export async function moveAppointmentTx(
     timelineOverride?: TimelineOverrideInput | null;
   },
   opts?: { fromTimeline?: boolean },
-): Promise<{ id: string }> {
+): Promise<MoveResult> {
   const peek = await tx.appointment.findFirst({
     where: { id: input.id },
     select: { professionalId: true },
@@ -178,5 +191,17 @@ export async function moveAppointmentTx(
       data: { professionalId: targetProfessionalId },
     });
   }
-  return { id: current.id };
+  return {
+    id: current.id,
+    before: {
+      professionalId: current.professionalId,
+      startsAt: current.startsAt,
+      endsAt: current.endsAt,
+    },
+    after: {
+      professionalId: targetProfessionalId,
+      startsAt: newStart,
+      endsAt: newEnd,
+    },
+  };
 }

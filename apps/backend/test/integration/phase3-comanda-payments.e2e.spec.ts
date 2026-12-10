@@ -161,4 +161,39 @@ describe('Phase 3 - pagamentos da comanda', () => {
     await adminPrisma.comanda.update({ where: { id: c }, data: { status: 'cancelled' } });
     expect((await pay(c, 'cash', '10.00')).errors[0].code).toBe('COMANDA_NOT_OPEN');
   });
+  describe('auditoria do dinheiro (quick 261209-log)', () => {
+    const auditoria = (action: string, entityId: string) =>
+      adminPrisma.auditLog.findMany({
+        where: { organizationId: w.orgId, action, entityId },
+        orderBy: { createdAt: 'desc' },
+      });
+
+    it('lançar pagamento deixa linha na auditoria com forma e valor', async () => {
+      const c = await comanda185();
+      const r = await pay(c, 'pix', '30.00');
+      expect(r.errors).toEqual([]);
+      const rows = await auditoria('comanda.payment.add', c);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].actorMemberId).toBe(w.members.attendant);
+      expect(rows[0].metadata).toMatchObject({ method: 'pix', amount: '30.00' });
+    });
+
+    it('remover pagamento também fica registrado, com o valor que saiu', async () => {
+      const c = await comanda185();
+      const added = await pay(c, 'cash', '20.00');
+      const paymentId = added.comanda!.payments[0].id;
+      const removed = (await att()(REMOVE_PAY, { c, p: paymentId })).data
+        .removeComandaPayment as Payload;
+      expect(removed.errors).toEqual([]);
+      const rows = await auditoria('comanda.payment.remove', c);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].metadata).toMatchObject({ method: 'cash', amount: '20.00', paymentId });
+    });
+
+    it('pagamento recusado não deixa linha de auditoria', async () => {
+      const c = await comanda185();
+      expect((await pay(c, 'pix', '0')).errors[0].code).toBe('INVALID_AMOUNT');
+      expect(await auditoria('comanda.payment.add', c)).toHaveLength(0);
+    });
+  });
 });

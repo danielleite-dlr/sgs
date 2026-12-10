@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { recordAudit } from '../common/audit-log';
 import { Prisma } from '@prisma/client';
 import { fromCents, parseMoneyInput, toCents } from '../common/money';
 import { TenantContextService } from '../database/tenant-context.service';
@@ -456,7 +457,7 @@ export class ComandasService {
         }
       }
       // Ledgers (cash/crédito) só são gravados no fechamento (03-07, D-12).
-      await tx.comandaPayment.create({
+      const created = await tx.comandaPayment.create({
         data: {
           organizationId: orgId,
           comandaId: comanda.id,
@@ -466,18 +467,34 @@ export class ComandasService {
           memberId,
         },
       });
+      // Auditoria (quick 261209-log): a entidade é a comanda, que é por onde se
+      // procura depois ("o que aconteceu nesta comanda").
+      await recordAudit(tx, {
+        orgId,
+        actorMemberId: memberId,
+        action: 'comanda.payment.add',
+        entityType: 'comanda',
+        entityId: comanda.id,
+        metadata: {
+          paymentId: created.id,
+          method: input.method,
+          amount: fromCents(cents),
+          paidAt: paidAt.toISOString(),
+        },
+      });
     });
   }
 
   removePayment(
     orgId: string,
+    memberId: string,
     comandaId: string,
     paymentId: string,
   ): Promise<ComandaPayload> {
     return this.mutate(orgId, comandaId, async (tx) => {
       const payment = await tx.comandaPayment.findFirst({
         where: { id: paymentId, comandaId },
-        select: { id: true },
+        select: { id: true, method: true, amount: true, paidAt: true },
       });
       if (!payment) {
         throw new ComandaError(
@@ -487,6 +504,20 @@ export class ComandasService {
         );
       }
       await tx.comandaPayment.delete({ where: { id: paymentId } });
+      // Tirar pagamento mexe em dinheiro: fica registrado com o valor que saiu.
+      await recordAudit(tx, {
+        orgId,
+        actorMemberId: memberId,
+        action: 'comanda.payment.remove',
+        entityType: 'comanda',
+        entityId: comandaId,
+        metadata: {
+          paymentId,
+          method: payment.method,
+          amount: fromCents(toCents(payment.amount)),
+          paidAt: payment.paidAt.toISOString(),
+        },
+      });
     });
   }
 

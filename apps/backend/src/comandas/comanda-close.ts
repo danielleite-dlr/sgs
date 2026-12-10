@@ -313,6 +313,22 @@ export async function closeComandaTx(
     where: { comandaId, status: { in: ['scheduled', 'confirmed', 'in_progress'] } },
     data: { status: 'completed' },
   });
+
+  // Auditoria (quick 261209-log): o fechamento é o momento em que o dinheiro
+  // entra no caixa. Até agora só a reabertura ficava registrada.
+  await recordAudit(tx, {
+    orgId,
+    actorMemberId: memberId,
+    action: 'comanda.close',
+    entityType: 'comanda',
+    entityId: comandaId,
+    metadata: {
+      code: comanda.code,
+      cycle,
+      total: fromCents(toCents(comanda.total)),
+      closedAt: now.toISOString(),
+    },
+  });
 }
 
 /**

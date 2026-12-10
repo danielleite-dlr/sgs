@@ -129,7 +129,12 @@ export class ComandasResolver {
     @Args('comandaId') comandaId: string,
     @Args('paymentId') paymentId: string,
   ) {
-    return this.comandas.removePayment(tenant.organizationId, comandaId, paymentId);
+    return this.comandas.removePayment(
+      tenant.organizationId,
+      tenant.memberId,
+      comandaId,
+      paymentId,
+    );
   }
 
   @Mutation('closeComanda')

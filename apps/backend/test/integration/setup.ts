@@ -7,6 +7,9 @@ process.env.CONTRACT_ALERTS_SCHEDULER ??= 'false';
 process.env.COMMERCIAL_REMINDERS_SCHEDULER ??= 'false';
 // Idem para o worker de push (a fila de push não deve consumir jobs durante as suítes).
 process.env.PUSH_NOTIFICATIONS_WORKER ??= 'false';
+// Retenção do platform_log (quick 261209-log): a limpeza diária não roda nas suítes — o
+// worker BullMQ mantém o processo vivo e a suíte não encerra.
+process.env.PLATFORM_LOG_RETENTION ??= 'false';
 
 /**
  * Privileged client uses DIRECT_URL (sgs_migrator, BYPASSRLS) for test setup/teardown only.

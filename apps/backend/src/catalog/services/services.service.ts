@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { recordAudit } from '../../common/audit-log';
 import { TenantContextService } from '../../database/tenant-context.service';
 import { CreateServiceInput, UpdateServiceInput } from './dto/service.input';
 
@@ -138,7 +139,7 @@ export class ServicesService {
    * replaces the entire variant set (delete all, recreate from input).
    * This is the fixed-composition approach per D-07.
    */
-  async update(orgId: string, input: UpdateServiceInput) {
+  async update(orgId: string, memberId: string, input: UpdateServiceInput) {
     return this.tenant.runWithTenant(orgId, async (tx) => {
       const existing = await tx.service.findFirst({
         where: { id: input.id, deletedAt: null },
@@ -172,6 +173,23 @@ export class ServicesService {
             input.defaultDurationMinutes ?? existing.defaultDurationMinutes,
         },
       });
+
+      // Auditoria (quick 261209-log): preço é o número que vira dinheiro, e
+      // mudança de preço aparece depois na comissão e no faturamento. Só grava
+      // quando o valor realmente mudou.
+      const antes = Number(existing.basePrice);
+      const depois =
+        input.basePrice === undefined ? antes : Number(input.basePrice);
+      if (Number.isFinite(depois) && depois !== antes) {
+        await recordAudit(tx, {
+          orgId,
+          actorMemberId: memberId,
+          action: 'service.price.update',
+          entityType: 'service',
+          entityId: input.id,
+          metadata: { nome: existing.name, de: antes, para: depois },
+        });
+      }
 
       // Atomically replace pricing variants if provided
       if (input.pricingVariants !== undefined) {

@@ -62,6 +62,7 @@ model Organization {
   cashMovements               CashMovement[]
   commissionRecords           CommissionRecord[]
   auditLogs                   AuditLog[]
+  platformLogs                PlatformLog[]
   contractSettings            ContractSettings?
   bridalGroups                BridalGroup[]
   packageTimelineSteps        PackageTimelineStep[]
@@ -149,6 +150,7 @@ model User {
   members                 Member[]
   refreshTokens           RefreshToken[]
   emailVerificationTokens EmailVerificationToken[]
+  platformLogs            PlatformLog[]
 
   @@map("users")
 }
@@ -902,6 +904,36 @@ model CommissionRecord {
   @@index([organizationId, memberId, calculatedAt], name: "ix_cr_org_member_calculated")
   @@index([comandaId], name: "ix_cr_comanda")
   @@map("commission_records")
+}
+
+/**
+ * Quick 261209-log: log de plataforma — exceção do backend, quebra na tela e
+ * evento de sessão. Sem RLS (a linha pode não ter organização, como no login
+ * falho); quem lê é só o painel de plataforma.
+ */
+model PlatformLog {
+  id             String   @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  kind           String   @db.VarChar(20)
+  organizationId String?  @map("organization_id") @db.Uuid
+  userId         String?  @map("user_id") @db.Uuid
+  actorEmail     String?  @map("actor_email") @db.VarChar(255)
+  code           String?  @db.VarChar(60)
+  operation      String?  @db.VarChar(120)
+  message        String   @db.Text
+  stack          String?  @db.Text
+  requestId      String?  @map("request_id") @db.VarChar(64)
+  url            String?  @db.Text
+  userAgent      String?  @map("user_agent") @db.VarChar(255)
+  metadata       Json     @default("{}") @db.JsonB
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  user         User?         @relation(fields: [userId], references: [id])
+
+  @@index([createdAt], name: "ix_platform_log_created")
+  @@index([kind, createdAt], name: "ix_platform_log_kind_created")
+  @@index([organizationId, createdAt], name: "ix_platform_log_org_created")
+  @@map("platform_log")
 }
 
 model AuditLog {

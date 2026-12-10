@@ -18,6 +18,7 @@ import {
   mapSchedulingError,
 } from "./scheduling-guard";
 import { cancelAppointmentTx } from "./appointment-cancel";
+import { recordAudit } from "../common/audit-log";
 import { moveAppointmentTx } from "./appointment-move";
 import { parseDurationMinutes } from "./appointment-duration";
 import type { TimelineOverrideInput } from "../bridal/timeline/timeline-guard";
@@ -283,6 +284,24 @@ export class AppointmentsService {
             include: APPOINTMENT_INCLUDE,
             orderBy: [{ startsAt: "asc" }, { createdAt: "asc" }],
           });
+          // Auditoria (quick 261209-log): uma linha por atendimento criado.
+          for (const row of rows) {
+            await recordAudit(tx, {
+              orgId,
+              actorMemberId: memberId,
+              action: "appointment.create",
+              entityType: "appointment",
+              entityId: row.id,
+              metadata: {
+                clientId: row.clientId,
+                professionalId: row.professionalId,
+                serviceId: row.serviceId,
+                startsAt: row.startsAt.toISOString(),
+                endsAt: row.endsAt.toISOString(),
+                comandaId: r.comandaId ?? null,
+              },
+            });
+          }
           return {
             appointments: rows.map((row) => present(row, modules)),
             comandaId: r.comandaId,
@@ -336,11 +355,33 @@ export class AppointmentsService {
         orgId,
         async (tx) => {
           const modules = await loadEnabledModulesTx(tx);
-          const { id } = await moveAppointmentTx(tx, orgId, memberId, {
-            id: input.id,
-            professionalId: input.professionalId,
-            startsAt: newStart,
-            timelineOverride: input.timelineOverride ?? null,
+          const { id, before, after } = await moveAppointmentTx(
+            tx,
+            orgId,
+            memberId,
+            {
+              id: input.id,
+              professionalId: input.professionalId,
+              startsAt: newStart,
+              timelineOverride: input.timelineOverride ?? null,
+            },
+          );
+          await recordAudit(tx, {
+            orgId,
+            actorMemberId: memberId,
+            action: "appointment.move",
+            entityType: "appointment",
+            entityId: id,
+            metadata: {
+              de: {
+                professionalId: before.professionalId,
+                startsAt: before.startsAt.toISOString(),
+              },
+              para: {
+                professionalId: after.professionalId,
+                startsAt: after.startsAt.toISOString(),
+              },
+            },
           });
           const updated = await tx.appointment.findFirst({
             where: { id },
@@ -379,10 +420,23 @@ export class AppointmentsService {
         orgId,
         async (tx) => {
           const modules = await loadEnabledModulesTx(tx);
-          const { id } = await moveAppointmentTx(tx, orgId, memberId, {
+          const { id, before } = await moveAppointmentTx(tx, orgId, memberId, {
             id: input.id,
             durationMinutes,
             timelineOverride: input.timelineOverride ?? null,
+          });
+          await recordAudit(tx, {
+            orgId,
+            actorMemberId: memberId,
+            action: "appointment.duration",
+            entityType: "appointment",
+            entityId: id,
+            metadata: {
+              deMinutos: Math.round(
+                (before.endsAt.getTime() - before.startsAt.getTime()) / 60000,
+              ),
+              paraMinutos: durationMinutes,
+            },
           });
           const updated = await tx.appointment.findFirst({
             where: { id },
@@ -485,6 +539,15 @@ export class AppointmentsService {
           memberId,
           reason,
           reasonTag: tag,
+        });
+        await recordAudit(tx, {
+          orgId,
+          actorMemberId: memberId,
+          action: "appointment.cancel",
+          entityType: "appointment",
+          entityId: input.id,
+          reason,
+          metadata: { reasonTag: tag ?? null },
         });
         const updated = await tx.appointment.findFirst({
           where: { id: input.id },

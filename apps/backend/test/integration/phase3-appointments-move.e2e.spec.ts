@@ -239,4 +239,60 @@ describe('Phase 3 - criar e mover agendamentos', () => {
       expect(r.errors[0].code).toBe('NOT_FOUND');
     });
   });
+  describe('auditoria da agenda (quick 261209-log)', () => {
+    const auditoria = (action: string, entityId: string) =>
+      adminPrisma.auditLog.findMany({
+        where: { organizationId: w.orgId, action, entityId },
+      });
+
+    afterEach(async () => {
+      await adminPrisma.auditLog.deleteMany({
+        where: {
+          organizationId: w.orgId,
+          action: { in: ['appointment.create', 'appointment.move', 'appointment.duration', 'appointment.cancel'] },
+        },
+      });
+    });
+
+    it('criar agendamento deixa linha com quem, quando e para quem', async () => {
+      const r = await create('2030-06-01T10:00:00Z', '2030-06-01T11:00:00Z');
+      expect(r.errors).toEqual([]);
+      const rows = await auditoria('appointment.create', r.appointment.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].actorMemberId).toBe(w.members.attendant);
+      expect(rows[0].metadata).toMatchObject({
+        clientId: w.clientId,
+        professionalId: w.members.proA,
+        startsAt: '2030-06-01T10:00:00.000Z',
+      });
+    });
+
+    it('mover registra de onde para onde', async () => {
+      const a = await seed('2030-06-02T10:00:00Z', '2030-06-02T11:00:00Z');
+      await move(a.id, w.members.proB, '2030-06-02T14:00:00Z');
+      const rows = await auditoria('appointment.move', a.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].metadata).toMatchObject({
+        de: { professionalId: w.members.proA, startsAt: '2030-06-02T10:00:00.000Z' },
+        para: { professionalId: w.members.proB, startsAt: '2030-06-02T14:00:00.000Z' },
+      });
+    });
+
+    it('ajustar a duração registra de quantos para quantos minutos', async () => {
+      const a = await seed('2030-06-03T10:00:00Z', '2030-06-03T11:00:00Z');
+      await setDuration(a.id, 40);
+      const rows = await auditoria('appointment.duration', a.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].metadata).toMatchObject({ deMinutos: 60, paraMinutos: 40 });
+    });
+
+    it('operação recusada não deixa linha (a auditoria faz rollback junto)', async () => {
+      const a = await seed('2030-06-04T10:00:00Z', '2030-06-04T11:00:00Z');
+      expect((await setDuration(a.id, 4)).errors[0].code).toBe('INVALID_DURATION');
+      expect(await auditoria('appointment.duration', a.id)).toHaveLength(0);
+      await seed('2030-06-04T11:30:00Z', '2030-06-04T12:30:00Z');
+      expect((await setDuration(a.id, 120)).errors[0].code).toBe('SLOT_TAKEN');
+      expect(await auditoria('appointment.duration', a.id)).toHaveLength(0);
+    });
+  });
 });

@@ -4,6 +4,7 @@ import { HealthModule } from './health/health.module';
 import { AppConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
 import { GraphqlModule } from './graphql/graphql.module';
+import { ObservabilityModule } from './observability/observability.module';
 import { QueueModule } from './queue/queue.module';
 import { EmailModule } from './email/email.module';
 import { AuthModule } from './auth/auth.module';
@@ -47,6 +48,7 @@ import configuration from './config/configuration';
     }),
     AppConfigModule,
     DatabaseModule,
+    ObservabilityModule,
     GraphqlModule,
     QueueModule,
     EmailModule,

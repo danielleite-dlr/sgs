@@ -9,6 +9,12 @@ extend type Query {
   adminGroups: [AdminGroup!]!
   "Pré-visualiza uma mudança de módulos: empresas afetadas e o que fica oculto."
   adminModuleChangePreview(input: AdminModuleChangePreviewInput!): AdminModulePreview!
+  "Atividade dos salões (audit_log), do mais recente para o mais antigo."
+  adminActivityLog(filter: AdminLogFilter): AdminActivityPage!
+  "Erros do servidor, quebras na tela e eventos de login (platform_log)."
+  adminSystemLog(filter: AdminSystemLogFilter): AdminSystemPage!
+  "Ações distintas já registradas, para montar o filtro da tela."
+  adminActivityActions: [String!]!
 }
 
 extend type Mutation {
@@ -208,4 +214,78 @@ input AdminSetOrganizationModuleInput {
   organizationId: UUID!
   moduleId: String!
   enabled: Boolean
+}
+
+# ===== Quick 261209-log: logs no painel de plataforma =====
+
+"""
+Janela de leitura dos logs. `from`/`to` são instantes (o `to` é exclusivo);
+`limit` é cortado em 200 no banco para a tela não pedir a tabela inteira.
+"""
+input AdminLogFilter {
+  organizationId: UUID
+  from: DateTime
+  to: DateTime
+  "Ação exata, como aparece em adminActivityActions."
+  action: String
+  "Busca em ação, tipo de entidade e motivo."
+  search: String
+  limit: Int
+  offset: Int
+}
+
+"kind: server_error | client_error | auth."
+input AdminSystemLogFilter {
+  organizationId: UUID
+  from: DateTime
+  to: DateTime
+  kind: String
+  "Busca em mensagem, código e operação."
+  search: String
+  limit: Int
+  offset: Int
+}
+
+type AdminActivityEntry {
+  id: UUID!
+  createdAt: DateTime!
+  organizationId: UUID
+  organizationName: String
+  actorMemberId: UUID
+  actorName: String
+  action: String!
+  entityType: String!
+  entityId: UUID!
+  reason: String
+  "Detalhes da operação, em JSON."
+  metadata: JSON!
+}
+
+type AdminActivityPage {
+  entries: [AdminActivityEntry!]!
+  "Total com os filtros aplicados, para a paginação."
+  total: Int!
+}
+
+type AdminSystemEntry {
+  id: UUID!
+  createdAt: DateTime!
+  kind: String!
+  organizationId: UUID
+  organizationName: String
+  userId: UUID
+  actorEmail: String
+  code: String
+  operation: String
+  message: String!
+  stack: String
+  requestId: String
+  url: String
+  userAgent: String
+  metadata: JSON!
+}
+
+type AdminSystemPage {
+  entries: [AdminSystemEntry!]!
+  total: Int!
 }

@@ -100,7 +100,11 @@ describe('Phase 3 - reabertura da comanda (D-08)', () => {
     expect(sum(cash)).toBe(0);
 
     expect((await adminPrisma.appointment.findUnique({ where: { id: appointmentId } }))!.status).toBe('in_progress');
-    const audit = await adminPrisma.auditLog.findMany({ where: { entityId: comandaId } });
+    // Filtra por ação: desde o quick 261209-log a comanda também audita pagamento
+    // lançado e fechamento, então contar todas as linhas não diz nada sobre a reabertura.
+    const audit = await adminPrisma.auditLog.findMany({
+      where: { entityId: comandaId, action: 'comanda.reopen' },
+    });
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({ action: 'comanda.reopen', reason: 'Erro de fechamento' });
   });
@@ -160,6 +164,12 @@ describe('Phase 3 - reabertura da comanda (D-08)', () => {
     expect(results.filter((r) => r.errors.length === 0)).toHaveLength(1);
     expect(results.find((r) => r.errors.length > 0)!.errors[0].code).toBe('COMANDA_NOT_CLOSED');
     expect(await adminPrisma.commissionRecord.count({ where: { comandaId, kind: 'reversal' } })).toBe(2);
-    expect(await adminPrisma.auditLog.count({ where: { entityId: comandaId } })).toBe(1);
+    // Só uma reabertura venceu, então só uma linha de reabertura (as de pagamento e
+    // fechamento vêm do caminho normal e não entram nesta conta).
+    expect(
+      await adminPrisma.auditLog.count({
+        where: { entityId: comandaId, action: 'comanda.reopen' },
+      }),
+    ).toBe(1);
   });
 });

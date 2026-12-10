@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { PlatformLogService } from '../observability/platform-log.service';
 import { isUuid } from '../database/tenant-context.service';
 import { PasswordService } from './password.service';
 import { TokenService } from './token.service';
@@ -44,7 +45,30 @@ export class AuthService {
     private readonly tokens: TokenService,
     private readonly verify: EmailVerificationService,
     private readonly email: EmailService,
+    private readonly platformLog: PlatformLogService,
   ) {}
+
+  /**
+   * Quick 261209-log: evento de sessão no platform_log, não no audit_log.
+   * No login a pessoa ainda não escolheu salão (issueSession devolve a lista de
+   * memberships) e audit_log.organization_id é NOT NULL — login falho então nem
+   * teria organização. O e-mail tentado fica: é log de acesso do próprio sistema.
+   */
+  private recordAuth(
+    code: string,
+    email: string,
+    userId: string | null,
+    message: string,
+  ): void {
+    this.platformLog.record({
+      kind: 'auth',
+      code,
+      operation: 'login',
+      message,
+      actorEmail: email,
+      userId,
+    });
+  }
 
   async verifyEmail(
     token: string,
@@ -103,6 +127,12 @@ export class AuthService {
     });
     // Return same error for non-existent email to prevent user enumeration
     if (!user) {
+      this.recordAuth(
+        'LOGIN_UNKNOWN_EMAIL',
+        email,
+        null,
+        'Tentativa de login com e-mail que não existe.',
+      );
       return this.errorPayload({
         code: 'INVALID_CREDENTIALS',
         message: 'E-mail ou senha incorretos.',
@@ -111,6 +141,7 @@ export class AuthService {
 
     const ok = await this.password.verify(user.passwordHash, plaintextPassword);
     if (!ok) {
+      this.recordAuth('LOGIN_WRONG_PASSWORD', email, user.id, 'Senha incorreta no login.');
       return this.errorPayload({
         code: 'INVALID_CREDENTIALS',
         message: 'E-mail ou senha incorretos.',
@@ -120,6 +151,12 @@ export class AuthService {
     // Com a flag ligada, contas criadas antes dela (emailVerifiedAt nulo)
     // também entram — senão ficariam presas sem e-mail para se verificar.
     if (!user.emailVerifiedAt && !this.skipEmailVerification) {
+      this.recordAuth(
+        'ACCOUNT_UNVERIFIED',
+        email,
+        user.id,
+        'Login barrado: e-mail ainda não verificado.',
+      );
       return this.errorPayload({
         code: 'ACCOUNT_UNVERIFIED',
         message: 'Verifique seu e-mail antes de entrar.',
@@ -131,6 +168,12 @@ export class AuthService {
       !user.isPlatformAdmin &&
       onlyAssistantMemberships(await this.loadMemberships(user.id))
     ) {
+      this.recordAuth(
+        'ASSISTANT_NO_LOGIN',
+        email,
+        user.id,
+        'Login barrado: a pessoa só é Assistente.',
+      );
       return this.errorPayload({
         code: 'ASSISTANT_NO_LOGIN',
         message: ASSISTANT_NO_LOGIN_MESSAGE,
@@ -157,6 +200,12 @@ export class AuthService {
       memberships.length > 0 &&
       memberships.every((m) => m.organizationStatus !== 'active')
     ) {
+      this.recordAuth(
+        'ORGANIZATION_SUSPENDED',
+        email,
+        user.id,
+        'Login barrado: salão suspenso.',
+      );
       return this.errorPayload({
         code: 'ORGANIZATION_SUSPENDED',
         message: 'Acesso suspenso. Fale com o suporte.',
@@ -167,6 +216,15 @@ export class AuthService {
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
     });
+
+    this.recordAuth(
+      'LOGIN_OK',
+      email,
+      user.id,
+      memberships.length === 1
+        ? `Entrou em ${memberships[0].organizationName ?? 'um salão'}.`
+        : `Entrou (${memberships.length} salões no acesso).`,
+    );
 
     return payload;
   }

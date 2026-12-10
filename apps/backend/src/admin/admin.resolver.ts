@@ -2,6 +2,7 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { ForbiddenException, UseGuards } from '@nestjs/common';
 import { AdminService } from './admin.service';
 import { AdminGroupsService } from './admin-groups.service';
+import { AdminLogsService, type AdminLogFilter } from './admin-logs.service';
 import { PlatformAdminGuard } from '../authz/guards/platform-admin.guard';
 import { PlatformAdmin } from '../authz/decorators/platform-admin.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -23,12 +24,36 @@ export class AdminResolver {
   constructor(
     private readonly admin: AdminService,
     private readonly groups: AdminGroupsService,
+    private readonly logs: AdminLogsService,
     private readonly prisma: PrismaService,
   ) {}
 
   @Query('adminClients')
   adminClients(@CurrentUser() user: JwtAccessPayload) {
     return this.admin.listClients(user.sub);
+  }
+
+  /**
+   * Quick 261209-log: logs do painel. A classe toda já está sob
+   * PlatformAdminGuard; a atividade ainda passa pela checagem no banco, dentro
+   * da função SECURITY DEFINER.
+   */
+  @Query('adminActivityLog')
+  adminActivityLog(
+    @CurrentUser() user: JwtAccessPayload,
+    @Args('filter') filter?: AdminLogFilter,
+  ) {
+    return this.logs.activity(user.sub, filter ?? {});
+  }
+
+  @Query('adminActivityActions')
+  adminActivityActions(@CurrentUser() user: JwtAccessPayload) {
+    return this.logs.actions(user.sub);
+  }
+
+  @Query('adminSystemLog')
+  adminSystemLog(@Args('filter') filter?: AdminLogFilter) {
+    return this.logs.system(filter ?? {});
   }
 
   @Mutation('adminCreateClient')
