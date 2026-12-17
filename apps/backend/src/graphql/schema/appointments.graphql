@@ -25,6 +25,8 @@ extend type Mutation {
   updateAppointmentDuration(
     input: UpdateAppointmentDurationInput!
   ): AppointmentPayload!
+  "Muda o dia de um atendimento já agendado, mantendo hora e profissional."
+  changeAppointmentDate(input: ChangeAppointmentDateInput!): AppointmentPayload!
   updateAppointmentStatus(input: UpdateAppointmentStatusInput!): AppointmentPayload!
   "Todo cancelamento exige motivo; reasonTag 'no_show' grava o status no_show."
   cancelAppointment(input: CancelAppointmentInput!): AppointmentPayload!
@@ -92,6 +94,14 @@ input MoveAppointmentInput {
   startsAt: DateTime!
   "Forçar o horário fora do cronograma da noiva; só Gerente/Administrador (auditado)."
   timelineOverride: TimelineOverrideInput
+}
+
+input ChangeAppointmentDateInput {
+  id: UUID!
+  "Dia de destino (AAAA-MM-DD) no fuso da empresa; a hora e o profissional não mudam."
+  date: String!
+  "Leva junto os outros atendimentos da mesma comanda naquele dia. Padrão: true."
+  wholeVisit: Boolean
 }
 
 "durationMinutes de 5 a 720 (12h); qualquer inteiro serve, não precisa ser múltiplo da grade."

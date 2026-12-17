@@ -109,6 +109,23 @@ export const UpdateAppointmentDurationMutation = gql`
   ${APPOINTMENT_FIELDS}
 `;
 
+/** Quick 261217-dat: muda o dia do atendimento mantendo hora e profissional. */
+export const ChangeAppointmentDateMutation = gql`
+  mutation ChangeAppointmentDate($input: ChangeAppointmentDateInput!) {
+    changeAppointmentDate(input: $input) {
+      appointment {
+        ...AppointmentFields
+      }
+      errors {
+        code
+        message
+        field
+      }
+    }
+  }
+  ${APPOINTMENT_FIELDS}
+`;
+
 export const TimeBlocksQuery = gql`
   query TimeBlocks($startsAt: DateTime!, $endsAt: DateTime!, $professionalId: UUID) {
     timeBlocks(startsAt: $startsAt, endsAt: $endsAt, professionalId: $professionalId) {
@@ -193,6 +210,12 @@ export interface MoveAppointmentResult {
 }
 export interface UpdateAppointmentDurationResult {
   updateAppointmentDuration: {
+    appointment: AppointmentData | null;
+    errors: AppointmentUserError[];
+  };
+}
+export interface ChangeAppointmentDateResult {
+  changeAppointmentDate: {
     appointment: AppointmentData | null;
     errors: AppointmentUserError[];
   };

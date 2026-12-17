@@ -13,7 +13,7 @@ export function localDate(instant: Date, tz: string): string {
 }
 
 /** Diferença (ms) entre o relógio local do fuso e o UTC naquele instante. */
-function tzOffsetMs(instant: Date, tz: string): number {
+export function tzOffsetMs(instant: Date, tz: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: tz,
     hourCycle: 'h23',

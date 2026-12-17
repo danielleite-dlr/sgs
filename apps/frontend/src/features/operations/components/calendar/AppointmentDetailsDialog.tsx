@@ -6,13 +6,18 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { DateField } from '@/components/ui/date-field';
+import { brDateToIso, isoToBrDate } from '@/lib/date-br';
+import { toIsoLocal } from '@/lib/month-grid';
 import { isPathEnabled } from '@/config/features';
 import { useModuleEnabled } from '@/features/access/access-hooks';
 import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import {
+  ChangeAppointmentDateMutation,
   UpdateAppointmentDurationMutation,
   UpdateAppointmentStatusMutation,
   type AppointmentData,
+  type ChangeAppointmentDateResult,
   type UpdateAppointmentDurationResult,
   type UpdateAppointmentStatusResult,
 } from '../../api/appointments.api';
@@ -68,6 +73,16 @@ export function AppointmentDetailsDialog({
   useEffect(() => {
     setMinutesText(String(currentMinutes));
   }, [appointment?.id, currentMinutes]);
+  // Quick 261217-dat: mudar o dia sem cancelar e recriar (a hora e a profissional ficam).
+  const currentDateIso = appointment ? toIsoLocal(new Date(appointment.startsAt)) : '';
+  const [dateBr, setDateBr] = useState(() => (currentDateIso ? isoToBrDate(currentDateIso) : ''));
+  const [wholeVisit, setWholeVisit] = useState(true);
+  const [saveDate, { loading: savingDate }] =
+    useMutation<ChangeAppointmentDateResult>(ChangeAppointmentDateMutation);
+  useEffect(() => {
+    if (currentDateIso) setDateBr(isoToBrDate(currentDateIso));
+    setWholeVisit(true);
+  }, [appointment?.id, currentDateIso]);
   // Fase 13 (D-16, D-20): partes de módulo desligado somem sem aviso.
   const comandaOn = useModuleEnabled('comanda');
   const eventosOn = useModuleEnabled('eventos');
@@ -80,6 +95,9 @@ export function AppointmentDetailsDialog({
   const durationEditable = canWrite && canAdjustDuration(status);
   const canSaveDuration =
     chosenMinutes !== null && chosenMinutes !== currentMinutes && !savingDuration;
+  const chosenDate = brDateToIso(dateBr);
+  const canSaveDate = chosenDate !== null && chosenDate !== currentDateIso && !savingDate;
+  const visitChoice = comandaOn && Boolean(appointment.comandaId);
   const hasDeposit = comandaOn && Number(appointment.depositAmount) > 0;
   const canConfirm = status === 'scheduled';
   const canStart = status === 'scheduled' || status === 'confirmed';
@@ -126,6 +144,28 @@ export function AppointmentDetailsDialog({
       onChanged();
     } catch {
       toast.error('Não foi possível ajustar a duração. Tente novamente.');
+    }
+  }
+
+  async function changeDate() {
+    if (!appointment || chosenDate === null) return;
+    try {
+      const res = await saveDate({
+        variables: {
+          input: { id: appointment.id, date: chosenDate, wholeVisit: visitChoice && wholeVisit },
+        },
+      });
+      const errors = res.data?.changeAppointmentDate.errors ?? [];
+      if (errors.length > 0) {
+        // Horário ocupado no dia novo, comanda fechada ou com pagamento: painel aberto.
+        toast.error(errors[0].message);
+        return;
+      }
+      toast.success(`Atendimento movido para ${isoToBrDate(chosenDate)}.`);
+      onChanged();
+      onOpenChange(false);
+    } catch {
+      toast.error('Não foi possível mudar a data. Tente novamente.');
     }
   }
 
@@ -220,6 +260,50 @@ export function AppointmentDetailsDialog({
                 {chosenMinutes === null
                   ? 'Informe de 5 a 720 minutos.'
                   : `Termina às ${formatHM(endFromDuration(appointment.startsAt, chosenMinutes))}.`}
+              </p>
+            </div>
+          )}
+          {durationEditable && (
+            <div
+              data-testid="appointment-date-edit"
+              className="rounded-md border border-neutral-200 p-sm space-y-xs"
+            >
+              <Label className="text-sm text-neutral-700" htmlFor="appointment-date">
+                Mudar a data
+              </Label>
+              <div className="flex flex-wrap items-end gap-xs">
+                <DateField
+                  id="appointment-date"
+                  data-testid="appointment-date"
+                  pickerTestId="appointment-date-picker"
+                  value={dateBr}
+                  onChange={setDateBr}
+                  inputClassName="w-[130px]"
+                />
+                <Button
+                  size="sm"
+                  data-testid="appointment-date-save"
+                  disabled={!canSaveDate}
+                  onClick={() => void changeDate()}
+                >
+                  Salvar data
+                </Button>
+              </div>
+              {visitChoice && (
+                <label className="flex items-center gap-xs text-sm text-neutral-700">
+                  <input
+                    type="checkbox"
+                    data-testid="appointment-date-whole-visit"
+                    checked={wholeVisit}
+                    onChange={(e) => setWholeVisit(e.target.checked)}
+                  />
+                  Levar os outros atendimentos desta comanda no mesmo dia
+                </label>
+              )}
+              <p className="text-sm text-neutral-600" data-testid="appointment-date-hint">
+                {chosenDate === null
+                  ? 'Informe a data no formato dd/mm/aaaa.'
+                  : `Continua às ${formatHM(start)}, com ${appointment.professional.displayName}.`}
               </p>
             </div>
           )}

@@ -105,6 +105,21 @@ export class AppointmentsResolver {
     );
   }
 
+  @Mutation("changeAppointmentDate")
+  @RequireAccess('agenda')
+  @RequirePermission(PERMISSIONS.APPOINTMENT_WRITE)
+  changeDate(
+    @CurrentTenant() tenant: TenantContext,
+    @Args("input")
+    input: { id: string; date: string; wholeVisit?: boolean | null },
+  ) {
+    return this.appointments.changeDate(
+      tenant.organizationId,
+      tenant.memberId,
+      input,
+    );
+  }
+
   @Mutation("updateAppointmentStatus")
   @RequireAccess('agenda')
   @RequirePermission(PERMISSIONS.APPOINTMENT_WRITE)

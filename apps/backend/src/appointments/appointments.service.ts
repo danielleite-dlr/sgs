@@ -21,6 +21,10 @@ import { cancelAppointmentTx } from "./appointment-cancel";
 import { recordAudit } from "../common/audit-log";
 import { moveAppointmentTx } from "./appointment-move";
 import { parseDurationMinutes } from "./appointment-duration";
+import { sameLocalTimeOn } from "./appointment-date";
+import { MOVABLE_STATUSES } from "./appointment-status";
+import { localDate } from "../comandas/comanda-close-date";
+import { rebindComandaForDayTx } from "../comandas/comanda-rebind";
 import type { TimelineOverrideInput } from "../bridal/timeline/timeline-guard";
 import { createVisitTx, type CreateVisitInput } from "./visits";
 import { findBridalAutoLinkTx } from "../bridal/bridal-autolink";
@@ -385,6 +389,109 @@ export class AppointmentsService {
           });
           const updated = await tx.appointment.findFirst({
             where: { id },
+            include: APPOINTMENT_INCLUDE,
+          });
+          if (!updated) throw notFound();
+          return ok(updated, modules);
+        },
+        SCHEDULE_TX_OPTIONS,
+      )
+      .catch(fail);
+  }
+
+  /**
+   * Quick 261217-dat: muda o DIA do atendimento, mantendo hora e profissional. Passa
+   * pelo mesmo `moveAppointmentTx` do arrasto, então herda slot livre, status movível,
+   * cronograma da noiva e a trava por profissional.
+   *
+   * `wholeVisit` (padrão) leva junto os outros atendimentos movíveis da mesma comanda
+   * naquele dia: é assim que a comanda viaja inteira, com o mesmo código. Sem ele, o
+   * atendimento sai da comanda e entra na do dia de destino (`rebindComandaForDayTx`).
+   */
+  async changeDate(
+    orgId: string,
+    memberId: string,
+    input: { id: string; date: string; wholeVisit?: boolean | null },
+  ): Promise<AppointmentPayload> {
+    return this.tenant
+      .runWithTenant(
+        orgId,
+        async (tx) => {
+          const modules = await loadEnabledModulesTx(tx);
+          const org = await tx.organization.findUnique({
+            where: { id: orgId },
+            select: { timezone: true },
+          });
+          const tz = org?.timezone ?? "America/Sao_Paulo";
+          const current = await tx.appointment.findFirst({
+            where: { id: input.id },
+          });
+          if (!current) throw notFound();
+
+          // Valida a data antes de qualquer escrita (lança INVALID_DATE).
+          const newStart = sameLocalTimeOn(current.startsAt, input.date, tz);
+          const fromDay = localDate(current.startsAt, tz);
+          const toDay = localDate(newStart, tz);
+          if (fromDay === toDay) {
+            const same = await tx.appointment.findFirst({
+              where: { id: current.id },
+              include: APPOINTMENT_INCLUDE,
+            });
+            if (!same) throw notFound();
+            return ok(same, modules);
+          }
+
+          const siblings =
+            (input.wholeVisit ?? true) && current.comandaId
+              ? await tx.appointment.findMany({
+                  where: {
+                    comandaId: current.comandaId,
+                    id: { not: current.id },
+                    status: { in: [...MOVABLE_STATUSES] },
+                  },
+                })
+              : [];
+          const moving = [
+            current,
+            ...siblings.filter((s) => localDate(s.startsAt, tz) === fromDay),
+          ];
+          const movingIds = moving.map((m) => m.id);
+
+          for (const ap of moving) {
+            const start = sameLocalTimeOn(ap.startsAt, input.date, tz);
+            if (ap.comandaId) {
+              await rebindComandaForDayTx(tx, {
+                orgId,
+                memberId,
+                appointmentId: ap.id,
+                clientId: ap.clientId,
+                comandaId: ap.comandaId,
+                newStart: start,
+                movingIds,
+              });
+            }
+            const { id, before, after } = await moveAppointmentTx(
+              tx,
+              orgId,
+              memberId,
+              { id: ap.id, startsAt: start },
+            );
+            await recordAudit(tx, {
+              orgId,
+              actorMemberId: memberId,
+              action: "appointment.date",
+              entityType: "appointment",
+              entityId: id,
+              metadata: {
+                de: before.startsAt.toISOString(),
+                para: after.startsAt.toISOString(),
+                junto: movingIds.length > 1,
+              },
+            });
+          }
+
+          const updated = await tx.appointment.findFirst({
+            where: { id: current.id },
             include: APPOINTMENT_INCLUDE,
           });
           if (!updated) throw notFound();
