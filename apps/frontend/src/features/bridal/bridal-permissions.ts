@@ -7,6 +7,7 @@
  * não tem permissão alguma.
  */
 import { useAuthStore } from '@/infrastructure/stores/auth.store';
+import { itemPermissionIn } from '@/features/access/access-hooks';
 
 const ATTENDANT_PERMISSIONS = ['bridal.read', 'bridal.write', 'contract.read', 'contract.payment'];
 
@@ -34,6 +35,23 @@ export function roleHasBridalPermission(
 ): boolean {
   if (roleName == null) return false;
   return BRIDAL_ROLE_PERMISSIONS[roleName]?.includes(permission) ?? false;
+}
+
+/**
+ * Criar/editar contrato (quick 261217-cct): `contract.write` passou a morar no item
+ * de ação 'criar-contrato'. Com `myAccess` carregado vale o item — a união das
+ * permissões mostraria o botão para quem teve o item desligado, e a API recusaria.
+ * Sem `myAccess` ainda, segue o espelho por papel, como as demais telas.
+ */
+export function useCanWriteContract(): boolean {
+  const access = useAuthStore((s) => s.access);
+  const permissions = useAuthStore((s) => s.permissions);
+  const roleName = useAuthStore((s) => s.roleName);
+  if (access) return itemPermissionIn(access, 'criar-contrato', 'contract.write');
+  return (
+    permissions.includes('contract.write') ||
+    roleHasBridalPermission(roleName, 'contract.write')
+  );
 }
 
 /** Permissão efetiva (myAccess); sem myAccess, cai no espelho por papel. */

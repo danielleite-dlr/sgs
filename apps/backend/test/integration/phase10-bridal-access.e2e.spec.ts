@@ -13,6 +13,8 @@ const GROUPS = `query { bridalGroups { id } }`;
 const CONTRACTS = `query { contracts { id } }`;
 const UPDATE_SETTINGS = `mutation { updateContractSettings(input: { balanceDueDaysBefore: 7 }) { __typename } }`;
 const GROUP_RATE = `query($id: UUID!) { bridalGroup(id: $id) { id assistantDailyRate } }`;
+const GEN_LINK = `mutation($id: UUID!) { generateContractLink(id: $id) { url errors { code } } }`;
+const MISSING_CONTRACT = '00000000-0000-4000-8000-000000000001';
 
 type GqlErrors = { message: string; extensions?: Record<string, unknown> }[];
 const code = (res: { errors?: GqlErrors }) => res.errors?.[0]?.extensions?.code;
@@ -68,6 +70,32 @@ describe('10 — acesso por item: noivas e contratos', () => {
     await setOverrideRow(w, w.members.manager, 'contratos', false);
     const res = await gqlAs(w, w.tokens.manager)(UPDATE_SETTINGS);
     expect(code(res)).toBe('ACCESS_DENIED');
+  });
+
+  // Quick 261217-cct: criar/editar contrato é o item 'criar-contrato'.
+  it('Atendente só cria contrato com criar-contrato ganho', async () => {
+    const asAtt = gqlAs(w, w.tokens.attendant);
+    // Lê a lista pelo item 'contratos' (ligado por padrão)…
+    expect((await asAtt(CONTRACTS)).errors).toBeUndefined();
+    // …mas a escrita para no porteiro do item de ação.
+    expect(code(await asAtt(GEN_LINK, { id: MISSING_CONTRACT }))).toBe(
+      'ACCESS_DENIED',
+    );
+
+    await setOverrideRow(w, w.members.attendant, 'criar-contrato', true);
+    const ok = await asAtt(GEN_LINK, { id: MISSING_CONTRACT });
+    expect(ok.errors).toBeUndefined();
+    // Passou do guard: o erro agora é de regra de negócio, não de acesso.
+    expect(ok.data?.generateContractLink?.errors?.[0]?.code).toBe('NOT_FOUND');
+  });
+
+  it('Gerente com criar-contrato desligado não cria, mas segue lendo', async () => {
+    const asManager = gqlAs(w, w.tokens.manager);
+    await setOverrideRow(w, w.members.manager, 'criar-contrato', false);
+    expect((await asManager(CONTRACTS)).errors).toBeUndefined();
+    expect(code(await asManager(GEN_LINK, { id: MISSING_CONTRACT }))).toBe(
+      'ACCESS_DENIED',
+    );
   });
 
   it('assistantDailyRate: Atendente null, com fin-controle ganho vem o valor, Gerente vê', async () => {

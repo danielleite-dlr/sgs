@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import { toDisplayName } from '@/lib/format-name';
 import { matchesNameOrPhone } from '@/lib/search-text';
-import { useBridalPermission } from '../bridal-permissions';
+import { useBridalPermission, useCanWriteContract } from '../bridal-permissions';
 import { ContractsQuery, type ContractsResult } from '../api/contracts.api';
 import { CONTRACT_STATUS_LABEL, derivedBadges, formatDateOnly } from '../lib/contract-labels';
 import { ContractFormDialog } from '../components/ContractFormDialog';
@@ -37,7 +37,7 @@ const FILTERS = [
 
 export function ContractsPage() {
   const canRead = useBridalPermission('contract.read');
-  const canWrite = useBridalPermission('contract.write');
+  const canWrite = useCanWriteContract();
   const canSettings = useBridalPermission('contract.settings');
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();

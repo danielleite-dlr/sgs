@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import { paymentMethodLabel } from '@/features/operations/lib/operations-labels';
-import { useBridalPermission } from '../bridal-permissions';
+import { useBridalPermission, useCanWriteContract } from '../bridal-permissions';
 import {
   ContractPdfQuery,
   ContractQuery,
@@ -58,7 +58,7 @@ function CardRow({ label, children, money }: { label: string; children: ReactNod
 export function ContractDetailPage() {
   const { id } = useParams<{ id: string }>();
   const canRead = useBridalPermission('contract.read');
-  const canWrite = useBridalPermission('contract.write');
+  const canWrite = useCanWriteContract();
   const canPay = useBridalPermission('contract.payment');
   const canCancel = useBridalPermission('contract.cancel');
   const client = useApolloClient();

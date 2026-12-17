@@ -15,7 +15,7 @@ import {
   type BridalGroupResult,
   type DeleteBridalGroupPermanentlyResult,
 } from '../api/bridal.api';
-import { useBridalPermission } from '../bridal-permissions';
+import { useBridalPermission, useCanWriteContract } from '../bridal-permissions';
 import { AiSuggestionPanel } from '../components/AiSuggestionPanel';
 import { BridalAssistantCard } from '../components/BridalAssistantCard';
 import { BridalTrialCard } from '../components/BridalTrialCard';
@@ -44,7 +44,7 @@ export function BridalGroupDetailPage() {
   const { id } = useParams<{ id: string }>();
   const canWrite = useBridalPermission('bridal.write');
   const canCancel = useBridalPermission('contract.cancel');
-  const canContract = useBridalPermission('contract.write');
+  const canContract = useCanWriteContract();
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);

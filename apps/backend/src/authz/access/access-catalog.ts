@@ -225,13 +225,25 @@ export const ACCESS_ITEMS: readonly AccessItemDef[] = [
     group: 'eventos',
     groupLabel: 'Eventos',
     requires: [P.CONTRACT_READ],
+    // Quick 261217-cct: criar/editar saiu daqui e virou o item 'criar-contrato'.
     managerPermissions: [
       P.CONTRACT_READ,
-      P.CONTRACT_WRITE,
       P.CONTRACT_PAYMENT,
       P.CONTRACT_CANCEL,
       P.BRIDAL_READ,
     ],
+    grantable: true,
+  },
+  // Quick 261217-cct: item de AÇÃO, não é folha do menu (como 'conceder-desconto').
+  // Atendente tem contract.read, então 'contratos' já nasce ligado e nunca podia ser
+  // ganho; sem este item não havia como o Admin liberar a criação de contrato.
+  {
+    id: 'criar-contrato',
+    label: 'Criar e editar contrato',
+    group: 'eventos',
+    groupLabel: 'Eventos',
+    requires: [P.CONTRACT_WRITE],
+    managerPermissions: [P.CONTRACT_WRITE],
     grantable: true,
   },
   {
@@ -351,7 +363,10 @@ export const ALWAYS_ON_MENU_IDS = ['home'] as const;
 export const DERIVED_MENU_IDS: readonly string[] = ['comercial-whatsapp'];
 
 /** Itens de ação (fase 12.1): estão no catálogo de acesso mas não são folhas do menu. */
-export const NON_MENU_ACCESS_IDS: readonly string[] = ['conceder-desconto'];
+export const NON_MENU_ACCESS_IDS: readonly string[] = [
+  'conceder-desconto',
+  'criar-contrato',
+];
 
 /** Folhas do menu com a flag desligada (placeholders): ficam fora do catálogo. */
 export const PLACEHOLDER_MENU_IDS: readonly string[] = [

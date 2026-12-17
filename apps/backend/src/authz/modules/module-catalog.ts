@@ -130,7 +130,7 @@ export const MODULES: readonly ModuleDef[] = [
   {
     id: "contratos",
     label: "Contratos",
-    items: ["contratos"],
+    items: ["contratos", "criar-contrato"],
     placeholderMenuIds: [],
     derivedMenuIds: [],
     permissions: [

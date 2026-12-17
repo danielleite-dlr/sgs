@@ -38,7 +38,7 @@ describe('10 — catálogo de itens de acesso', () => {
   it('ids são únicos', () => {
     const ids = ACCESS_ITEMS.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(27);
+    expect(ids).toHaveLength(28);
   });
 
   it('12.1 — conceder-desconto é item de ação do grupo Agenda (D-03)', () => {
@@ -49,7 +49,24 @@ describe('10 — catálogo de itens de acesso', () => {
       requires: ['comanda.discount'],
       managerPermissions: ['comanda.discount'],
     });
-    expect([...NON_MENU_ACCESS_IDS]).toEqual(['conceder-desconto']);
+    expect([...NON_MENU_ACCESS_IDS]).toEqual([
+      'conceder-desconto',
+      'criar-contrato',
+    ]);
+  });
+
+  it('261217-cct — criar-contrato é item de ação do grupo Eventos', () => {
+    expect(ACCESS_ITEMS.find((i) => i.id === 'criar-contrato')).toMatchObject({
+      group: 'eventos',
+      grantable: true,
+      requires: ['contract.write'],
+      managerPermissions: ['contract.write'],
+    });
+    // Quem ganha "Contratos" lê, recebe pagamento e cancela, mas não cria:
+    // criar/editar mora só no item de ação (senão a UI mostraria o botão à toa).
+    expect(
+      ACCESS_ITEMS.find((i) => i.id === 'contratos')!.managerPermissions,
+    ).not.toContain('contract.write');
   });
 
   it('requires não vazio e contido em managerPermissions', () => {

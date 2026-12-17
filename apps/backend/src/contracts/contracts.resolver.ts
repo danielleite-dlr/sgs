@@ -54,14 +54,14 @@ export class ContractsResolver {
   }
 
   @Mutation('createContract')
-  @RequireAccess('NOIVAS_CONTRATOS')
+  @RequireAccess('criar-contrato')
   @RequirePermission(PERMISSIONS.CONTRACT_WRITE)
   create(@CurrentTenant() tenant: TenantContext, @Args('input') input: CreateContractInput) {
     return this.contracts.create(tenant.organizationId, tenant.memberId, input);
   }
 
   @Mutation('updateContract')
-  @RequireAccess('NOIVAS_CONTRATOS')
+  @RequireAccess('criar-contrato')
   @RequirePermission(PERMISSIONS.CONTRACT_WRITE)
   update(
     @CurrentTenant() tenant: TenantContext,
@@ -72,7 +72,7 @@ export class ContractsResolver {
   }
 
   @Mutation('generateContractLink')
-  @RequireAccess('NOIVAS_CONTRATOS')
+  @RequireAccess('criar-contrato')
   @RequirePermission(PERMISSIONS.CONTRACT_WRITE)
   generateLink(@CurrentTenant() tenant: TenantContext, @Args('id') id: string) {
     return this.contracts.generateLink(tenant.organizationId, tenant.memberId, id);

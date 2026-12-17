@@ -30,7 +30,7 @@ export class ContractPreviewResolver {
   ) {}
 
   @Query('contractPreviewPdf')
-  @RequireAccess('NOIVAS_CONTRATOS')
+  @RequireAccess('criar-contrato')
   @RequirePermission(PERMISSIONS.CONTRACT_WRITE)
   async contractPreviewPdf(
     @CurrentTenant() tenant: TenantContext,

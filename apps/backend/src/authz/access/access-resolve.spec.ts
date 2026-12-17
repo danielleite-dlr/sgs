@@ -31,6 +31,7 @@ const ALL_IDS = [
   'fin-regras-comissao',
   'noivas',
   'contratos',
+  'criar-contrato',
   'comercial-painel',
   'comercial-leads',
   'comercial-pipeline',
@@ -89,7 +90,7 @@ function access(role: Role, overrides: Override[] = []) {
 }
 
 describe('10 — resolveAccess', () => {
-  it('o catálogo tem os 27 ids da matriz', () => {
+  it('o catálogo tem os 28 ids da matriz', () => {
     expect(ACCESS_ITEMS.map((i) => i.id).sort()).toEqual([...ALL_IDS].sort());
   });
 
@@ -106,9 +107,9 @@ describe('10 — resolveAccess', () => {
     expect(item.source).toBe('DEFAULT');
   });
 
-  it('contagens da matriz: 27, 27, 15 e 11', () => {
-    expect(EXPECTED_DEFAULTS.ADMIN).toHaveLength(27);
-    expect(EXPECTED_DEFAULTS.MANAGER).toHaveLength(27);
+  it('contagens da matriz: 28, 28, 15 e 11', () => {
+    expect(EXPECTED_DEFAULTS.ADMIN).toHaveLength(28);
+    expect(EXPECTED_DEFAULTS.MANAGER).toHaveLength(28);
     expect(EXPECTED_DEFAULTS.ATTENDANT).toHaveLength(15);
     expect(EXPECTED_DEFAULTS.PROFESSIONAL).toHaveLength(11);
   });
@@ -199,7 +200,7 @@ describe('10 — resolveAccess', () => {
   it('override com id desconhecido é ignorado', () => {
     const a = access('ATTENDANT', [{ itemId: 'xyz', enabled: true }]);
     expect(a.items.has('xyz')).toBe(false);
-    expect(a.items.size).toBe(27);
+    expect(a.items.size).toBe(28);
   });
 
   it('12.1 — ATTENDANT ganha conceder-desconto por ajuste (D-03)', () => {
@@ -220,6 +221,45 @@ describe('10 — resolveAccess', () => {
         ['comanda.discount'],
       ).ok,
     ).toBe(false);
+  });
+
+  it('261217-cct — ATTENDANT ganha criar-contrato por ajuste', () => {
+    const a = access('ATTENDANT', [{ itemId: 'criar-contrato', enabled: true }]);
+    expect(a.items.get('criar-contrato')).toMatchObject({
+      enabled: true,
+      source: 'GRANTED',
+    });
+    expect(checkAccess(a, ['criar-contrato'], ['contract.write']).ok).toBe(true);
+    // Sem o ajuste segue como antes: lê e recebe pagamento, não cria.
+    const base = access('ATTENDANT');
+    expect(base.items.get('criar-contrato')!.enabled).toBe(false);
+    expect(checkAccess(base, ['criar-contrato'], ['contract.write']).ok).toBe(
+      false,
+    );
+    expect(checkAccess(base, ['NOIVAS_CONTRATOS'], ['contract.read']).ok).toBe(
+      true,
+    );
+  });
+
+  it('261217-cct — ganhar Contratos não dá mais criar/editar', () => {
+    const a = access('PROFESSIONAL', [{ itemId: 'contratos', enabled: true }]);
+    expect(a.items.get('contratos')!.permissions.has('contract.read')).toBe(
+      true,
+    );
+    expect(a.permissions.has('contract.write')).toBe(false);
+    expect(checkAccess(a, ['criar-contrato'], ['contract.write']).ok).toBe(
+      false,
+    );
+  });
+
+  it('261217-cct — MANAGER com criar-contrato desligado não cria', () => {
+    const a = access('MANAGER', [{ itemId: 'criar-contrato', enabled: false }]);
+    expect(a.permissions.has('contract.write')).toBe(true);
+    expect(checkAccess(a, ['criar-contrato'], ['contract.write'])).toEqual({
+      ok: false,
+      reason: 'ITEM_DISABLED',
+      missing: ['contract.write'],
+    });
   });
 
   it('12.1 — MANAGER com conceder-desconto desligado não concede (Armadilha 1)', () => {

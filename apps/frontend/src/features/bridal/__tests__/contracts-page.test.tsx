@@ -89,7 +89,7 @@ const groupMock = (packageId: string | null = null): MockedResponse => ({
 
 describe('ContractsPage', () => {
   beforeEach(() => {
-    useAuthStore.setState({ roleName: 'MANAGER', permissions: [] });
+    useAuthStore.setState({ roleName: 'MANAGER', permissions: [], access: null });
   });
 
   it('lista mostra badges Vencido e Entrada pendente', async () => {
@@ -291,6 +291,56 @@ describe('ContractsPage', () => {
     await screen.findByText('Nenhum contrato encontrado.');
     expect(screen.queryByTestId('new-contract')).not.toBeInTheDocument();
   });
+
+  // Quick 261217-cct: com myAccess carregado, quem manda é o item 'criar-contrato'.
+  it.each([
+    ['desligado', false, false],
+    ['ganho', true, true],
+  ])(
+    'Atendente com criar-contrato %s: botão aparece=%s',
+    async (_rotulo, itemOn, esperado) => {
+      useAuthStore.setState({
+        roleName: 'ATTENDANT',
+        permissions: ['contract.read'],
+        access: {
+          memberId: 'm1',
+          roleName: 'ATTENDANT',
+          canManageAccess: false,
+          // A união traz contract.write do item ganho; a tela não pode olhar só para ela.
+          permissions: itemOn ? ['contract.read', 'contract.write'] : ['contract.read'],
+          items: [
+            {
+              id: 'contratos',
+              label: 'Contratos',
+              group: 'eventos',
+              groupLabel: 'Eventos',
+              enabled: true,
+              defaultEnabled: true,
+              source: 'DEFAULT',
+              adjustable: true,
+              lockReason: null,
+              permissions: ['contract.read', 'contract.payment'],
+            },
+            {
+              id: 'criar-contrato',
+              label: 'Criar e editar contrato',
+              group: 'eventos',
+              groupLabel: 'Eventos',
+              enabled: itemOn,
+              defaultEnabled: false,
+              source: itemOn ? 'GRANTED' : 'DEFAULT',
+              adjustable: true,
+              lockReason: null,
+              permissions: itemOn ? ['contract.read', 'contract.write'] : [],
+            },
+          ],
+        },
+      });
+      renderPage([listMock({}, [])]);
+      await screen.findByText('Nenhum contrato encontrado.');
+      expect(!!screen.queryByTestId('new-contract')).toBe(esperado);
+    },
+  );
 
   it('aba Configurações fica oculta para MANAGER', async () => {
     renderPage([listMock({}, [])]);
