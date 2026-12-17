@@ -387,6 +387,7 @@ Recent decisions affecting current work:
 | 261209-agd | Agenda abre duas horas antes do primeiro atendimento do dia (em vez de parada nas 07:00) | 2026-12-09 | 7a75342 | [261209-agd-agenda-abre-no-primeiro-atendimento-do-dia](./quick/261209-agd-agenda-abre-no-primeiro-atendimento-do-dia/) |
 | 261209-dur | Ajustar a duração de um atendimento já agendado (atalhos 30/40/45/60/90 no painel; Admin, Gerente e Atendente) | 2026-12-09 | 8a9bdc0 | [261209-dur-ajustar-duracao-do-atendimento](./quick/261209-dur-ajustar-duracao-do-atendimento/) |
 | 261209-log | Tela de logs no painel de plataforma: atividade (audit_log ampliado) e sistema (platform_log com erros do backend, quebras da tela e login) | 2026-12-09 | c40afa3 | [261209-log-tela-de-logs-no-painel-de-plataforma](./quick/261209-log-tela-de-logs-no-painel-de-plataforma/) |
+| 261217-cct | Criar/editar contrato vira item de acesso por pessoa (Eventos › "Criar e editar contrato"); Atendente com Contratos ligado por padrão não criava e não havia como conceder | 2026-12-17 | d1bd36c | [261217-cct-criar-contrato-por-pessoa](./quick/261217-cct-criar-contrato-por-pessoa/) |
 
 ## Session Continuity
 
