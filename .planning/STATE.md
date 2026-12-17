@@ -389,7 +389,7 @@ Recent decisions affecting current work:
 | 261209-log | Tela de logs no painel de plataforma: atividade (audit_log ampliado) e sistema (platform_log com erros do backend, quebras da tela e login) | 2026-12-09 | c40afa3 | [261209-log-tela-de-logs-no-painel-de-plataforma](./quick/261209-log-tela-de-logs-no-painel-de-plataforma/) |
 | 261217-cct | Criar/editar contrato vira item de acesso por pessoa (Eventos › "Criar e editar contrato"); Atendente com Contratos ligado por padrão não criava e não havia como conceder | 2026-12-17 | d1bd36c | [261217-cct-criar-contrato-por-pessoa](./quick/261217-cct-criar-contrato-por-pessoa/) |
 | 261217-gsc | Alerta `bridal_group_without_contract` (grupo ativo, evento dentro de N dias, sem contrato) com dispensa por grupo "contrato fora do sistema" + motivo; createContract limpa a dispensa | 2026-12-17 | 39829bf | [261217-gsc-grupo-sem-contrato-alerta-e-flag](./quick/261217-gsc-grupo-sem-contrato-alerta-e-flag/) |
-| 261217-exc | Excluir comanda (soft delete: vira cancelada com motivo e log); só comanda aberta, sem pagamento e sem agendamento ativo; permissão comanda.delete para Admin e Gerente | 2026-12-17 | — | [261217-exc-excluir-comanda](./quick/261217-exc-excluir-comanda/) |
+| 261217-exc | Excluir comanda (soft delete: vira cancelada com motivo e log); só comanda aberta, sem pagamento e sem agendamento ativo; permissão comanda.delete para Admin e Gerente | 2026-12-17 | 399b89d | [261217-exc-excluir-comanda](./quick/261217-exc-excluir-comanda/) |
 
 ## Session Continuity
 
