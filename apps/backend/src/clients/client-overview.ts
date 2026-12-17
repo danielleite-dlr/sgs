@@ -290,12 +290,13 @@ export async function loadClientHistory(
   }
 
   if ((kind === 'all' || kind === 'comanda') && modules.has('comanda')) {
+    // 261217-exc: só comandas FECHADAS na linha do tempo. A aberta vive no bloco
+    // "Comandas abertas" do topo da aba; estar nos dois lugares fazia a mesma comanda
+    // ser contada duas vezes na mesma tela (o bloco do 261124-pkz não exclui a lista).
     const where: Prisma.ComandaWhereInput = {
       clientId,
-      OR: [
-        { status: 'closed', closedAt: range() ?? { not: null } },
-        { status: 'open', openedAt: range() },
-      ],
+      status: 'closed',
+      closedAt: range() ?? { not: null },
       ...(filters.professionalId
         ? { items: { some: { professionalId: filters.professionalId } } }
         : {}),
@@ -310,23 +311,17 @@ export async function loadClientHistory(
           },
           orderBy: { createdAt: 'asc' },
         },
-        appointments: {
-          select: { startsAt: true },
-          orderBy: { startsAt: 'asc' },
-          take: 1,
-        },
       },
-      orderBy: [{ closedAt: { sort: 'desc', nulls: 'last' } }, { openedAt: 'desc' }],
+      orderBy: [{ closedAt: 'desc' }, { openedAt: 'desc' }],
       take: HISTORY_LIMIT,
     });
     for (const c of comandas) {
       const { serviceNames: names, professionalNames: pros } = comandaNames(c.items);
-      const isOpen = c.status === 'open';
       rows.push({
         id: c.id,
-        occurredAt: isOpen ? (c.appointments[0]?.startsAt ?? c.openedAt) : (c.closedAt as Date),
+        occurredAt: c.closedAt as Date,
         kind: 'comanda',
-        description: `Comanda ${c.code}${isOpen ? ' (aberta)' : ''}${names.length ? ` — ${names.join(', ')}` : ''}`,
+        description: `Comanda ${c.code}${names.length ? ` — ${names.join(', ')}` : ''}`,
         amount: fromCents(toCents(c.total)),
         professionalName: pros.length ? pros.join(', ') : null,
         entityType: 'comanda',

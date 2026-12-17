@@ -94,6 +94,7 @@ export async function closeComandaTx(
   memberId: string,
   comandaId: string,
   now = new Date(),
+  tz = 'America/Sao_Paulo',
 ): Promise<void> {
   const comanda = await lockComanda(tx, comandaId);
   if (comanda.status !== 'open') {
@@ -309,10 +310,17 @@ export async function closeComandaTx(
            close_cycle = ${cycle}, updated_at = now()
      WHERE id = ${comandaId}::uuid`;
 
-  await tx.appointment.updateMany({
-    where: { comandaId, status: { in: ['scheduled', 'confirmed', 'in_progress'] } },
-    data: { status: 'completed' },
-  });
+  // Só conclui o que já aconteceu: atendimento de um dia POSTERIOR ao fechamento fica
+  // como está (261217-exc). Fechar hoje uma comanda de serviço de março não realiza o
+  // atendimento de março — virava "último atendimento" no futuro e contava na ficha.
+  // A comparação é por DIA local da org: fechar às 14h com atendimento às 14h30 do mesmo
+  // dia continua concluindo, que é o caso normal do balcão.
+  await tx.$executeRaw`
+    UPDATE appointments
+       SET status = 'completed', updated_at = now()
+     WHERE comanda_id = ${comandaId}::uuid
+       AND status IN ('scheduled', 'confirmed', 'in_progress')
+       AND (starts_at AT TIME ZONE ${tz})::date <= (${now}::timestamptz AT TIME ZONE ${tz})::date`;
 
   // Auditoria (quick 261209-log): o fechamento é o momento em que o dinheiro
   // entra no caixa. Até agora só a reabertura ficava registrada.

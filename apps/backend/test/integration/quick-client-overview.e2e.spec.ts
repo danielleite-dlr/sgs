@@ -190,7 +190,7 @@ describe('Quick c360 - ficha da cliente (clientOverview / clientHistory)', () =>
     expect(ids(comp)).toEqual([]);
   });
 
-  it('comanda aberta: overview e historico mostram; cancelada nao aparece', async () => {
+  it('comanda aberta: só no bloco do topo, fora da linha do tempo; cancelada nao aparece', async () => {
     const b = await bride();
     const past = await mkAppt(b.brideClientId, -DAY, { status: 'in_progress' });
     const mkComanda = (status: string, extra: Record<string, unknown>) =>
@@ -245,14 +245,10 @@ describe('Quick c360 - ficha da cliente (clientOverview / clientHistory)', () =>
       occurredAt: string;
     };
     const items = h.data.clientHistory as Row[];
-    const com = items.filter((i) => i.kind === 'comanda');
-    expect(com).toHaveLength(1);
-    expect(com[0].description).toContain('(aberta)');
-    expect(com[0]).toMatchObject({
-      entityType: 'comanda',
-      amount: '80.00',
-      occurredAt: past.startsAt.toISOString(),
-    });
+    // 261217-exc: a comanda aberta já está no bloco "Comandas abertas"; repeti-la na
+    // linha do tempo fazia a mesma comanda ser contada duas vezes na mesma tela.
+    expect(items.filter((i) => i.kind === 'comanda')).toEqual([]);
+    // O atendimento em aberto continua na linha do tempo (261124-pkz).
     expect(items.find((i) => i.kind === 'appointment')?.description).toContain(
       'Atendimento em aberto',
     );

@@ -35,6 +35,19 @@ function formatOpenedAt(iso: string): string {
   return `${dd}/${mm} ${hh}:${mi}`;
 }
 
+/**
+ * Dia do atendimento da comanda (261217-exc). A lista filtra por quando a comanda foi
+ * ABERTA, então uma comanda de serviço de outro dia aparece no período de hoje; sem esta
+ * coluna, duas comandas da mesma cliente pareciam ser do mesmo dia.
+ */
+function formatServiceAt(iso: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}/${d.getFullYear()}`;
+}
+
 export function ComandaListPage() {
   const { t } = useTranslation();
   const canWrite = useHasPermission('comanda.write');
@@ -106,6 +119,7 @@ export function ComandaListPage() {
                     <th className="p-sm whitespace-nowrap">Código</th>
                     <th className="p-sm whitespace-nowrap">Cliente</th>
                     <th className="p-sm whitespace-nowrap">Aberta em</th>
+                    <th className="p-sm whitespace-nowrap">Atendimento</th>
                     <th className="p-sm whitespace-nowrap">Status</th>
                     <th className="p-sm whitespace-nowrap text-right">Total</th>
                     <th className="p-sm whitespace-nowrap text-right">Pago</th>
@@ -128,6 +142,12 @@ export function ComandaListPage() {
                       </td>
                       <td className="p-sm">{toDisplayName(c.client.fullName)}</td>
                       <td className="p-sm whitespace-nowrap">{formatOpenedAt(c.openedAt)}</td>
+                      <td
+                        className="p-sm whitespace-nowrap tabular-nums"
+                        data-testid={`comanda-row-service-at-${c.id}`}
+                      >
+                        {formatServiceAt(c.serviceAt)}
+                      </td>
                       <td className="p-sm">
                         <Badge variant="outline" className="text-xs">
                           {COMANDA_STATUS_LABELS[c.status] ?? c.status}

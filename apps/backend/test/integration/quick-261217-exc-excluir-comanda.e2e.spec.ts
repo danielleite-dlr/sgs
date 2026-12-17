@@ -263,6 +263,40 @@ describe('quick 261217-exc - excluir comanda', () => {
     expect(appt.cancelledAt!.toISOString()).toBe(cancelledAt.toISOString());
   });
 
+  it('fechar não conclui atendimento de outro dia, mas conclui o do próprio dia', async () => {
+    const comandaId = await openWithItem();
+    // Um atendimento hoje mais tarde e outro daqui a três meses, na mesma comanda.
+    const hoje = await linkAppointment(comandaId, 'scheduled', 120);
+    const marco = await adminPrisma.appointment.create({
+      data: {
+        organizationId: w.orgId,
+        professionalId: w.members.proB,
+        clientId: w.clientId,
+        serviceId: w.serviceBId,
+        startsAt: new Date(Date.now() + 90 * 86_400_000),
+        endsAt: new Date(Date.now() + 90 * 86_400_000 + 3_600_000),
+        status: 'scheduled',
+        comandaId,
+      },
+      select: { id: true },
+    });
+
+    const att = gqlAs(w, w.tokens.attendant);
+    expect(
+      ((await att(ADD_PAY, { i: { comandaId, method: 'pix', amount: '100.00' } })).data
+        .addComandaPayment as Payload).errors,
+    ).toEqual([]);
+    expect(((await att(CLOSE, { id: comandaId })).data.closeComanda as Payload).errors).toEqual([]);
+
+    expect((await adminPrisma.appointment.findUnique({ where: { id: hoje } }))!.status).toBe(
+      'completed',
+    );
+    // O de março não aconteceu: fechar a comanda hoje não pode realizá-lo (261217-exc).
+    expect((await adminPrisma.appointment.findUnique({ where: { id: marco.id } }))!.status).toBe(
+      'scheduled',
+    );
+  });
+
   it('comanda fechada pede reabertura e não entra no faturamento depois de excluída', async () => {
     const comandaId = await openWithItem();
     const att = gqlAs(w, w.tokens.attendant);

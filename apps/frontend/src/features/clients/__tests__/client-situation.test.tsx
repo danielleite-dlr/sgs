@@ -206,24 +206,31 @@ describe('ClientHistoryTab', () => {
     await waitFor(() => expect(screen.queryByText('Sem histórico ainda')).toBeNull());
   });
 
-  it('linha de comanda aberta na lista renderiza com link', async () => {
+  // 261217-exc: a comanda aberta aparece UMA vez na tela — no bloco do topo. A linha do
+  // tempo traz só as fechadas; antes a mesma comanda saía nos dois lugares e parecia duas.
+  it('comanda aberta aparece só no bloco, e não se repete na lista', async () => {
     renderTab(
       [
         item({
-          id: 'cm9',
-          occurredAt: '2026-11-23T15:00:00.000Z',
+          id: 'cm1',
+          occurredAt: '2026-11-20T15:00:00.000Z',
           kind: 'comanda',
-          description: 'Comanda C-2026-099 (aberta) — Escova',
-          amount: '80.00',
+          description: 'Comanda C-2026-010 — Escova',
+          amount: '120.00',
           entityType: 'comanda',
-          entityId: 'cm9',
+          entityId: 'cm1',
         }),
       ],
       [openComanda],
     );
-    const rows = await screen.findAllByTestId('client-history-item');
-    expect(rows[0]).toHaveTextContent('(aberta)');
-    expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', '/comanda/cm9');
+    const block = await screen.findByTestId('client-open-comandas');
+    expect(within(block).getByText(/C-2026-099/)).toBeInTheDocument();
+
+    const rows = screen.getAllByTestId('client-history-item');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('Comanda C-2026-010');
+    expect(screen.queryByText(/\(aberta\)/)).toBeNull();
+    expect(screen.getAllByText(/C-2026-099/)).toHaveLength(1);
   });
 
   it('sem comandas abertas o bloco não aparece', async () => {

@@ -534,8 +534,9 @@ export class ComandasService {
       return await this.tenant.runWithTenant(
         orgId,
         async (tx) => {
-          const { at } = resolveCloseInstant(closedOn, await orgTimezone(tx, orgId));
-          await closeComandaTx(tx, orgId, tenant.memberId, id, at);
+          const tz = await orgTimezone(tx, orgId);
+          const { at } = resolveCloseInstant(closedOn, tz);
+          await closeComandaTx(tx, orgId, tenant.memberId, id, at, tz);
           return { comanda: scopeCommissions(await loadComandaView(tx, id), tenant), errors: [] };
         },
         CLOSE_TX_OPTIONS,

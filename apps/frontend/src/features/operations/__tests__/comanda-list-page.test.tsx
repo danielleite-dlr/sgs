@@ -64,4 +64,27 @@ describe('ComandaListPage (UX-07)', () => {
     expect(card).toHaveClass('w-full', 'max-w-none');
     expect(card).not.toHaveClass('max-w-[400px]');
   });
+
+  // 261217-exc: a lista filtra por quando a comanda foi ABERTA, então comanda de serviço
+  // de outro dia cai no período de hoje. A coluna "Atendimento" distingue as duas.
+  it('mostra a data do atendimento, separada de quando a comanda foi aberta', async () => {
+    renderList([
+      makeComanda({
+        openedAt: '2026-12-17T16:51:00.000Z',
+        serviceAt: '2027-03-06T16:00:00.000Z',
+      }),
+    ]);
+    expect(await screen.findByTestId('comanda-row-service-at-cm1')).toHaveTextContent(
+      '06/03/2027',
+    );
+    expect(screen.getByTestId('comanda-row-cm1')).toHaveTextContent('17/12');
+    expect(
+      screen.getByRole('columnheader', { name: 'Atendimento' }),
+    ).toBeInTheDocument();
+  });
+
+  it('comanda sem atendimento mostra traço', async () => {
+    renderList([makeComanda({ serviceAt: null })]);
+    expect(await screen.findByTestId('comanda-row-service-at-cm1')).toHaveTextContent('—');
+  });
 });

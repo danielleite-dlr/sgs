@@ -55,6 +55,27 @@ Permissão nova `comanda.delete`, padrão de Administrador e Gerente (mesmo nív
 - verify: specs unitário e de integração do quick + `phase3-appointments-lifecycle`,
   `phase3-visit`, `phase3-deposit-cancel`, `quick-261124-owd`, `phase4-bridal-schedule`.
 
+### T6 (3ª rodada) — a comanda aparecia em dobro e sem data do atendimento
+Caso real da Dulcilene Maria (staging): duas comandas no mesmo dia da lista, uma com
+"Penteado social" (atendimento 17/12/2026) e outra com "Make & Penteado" (atendimento
+06/03/2027), e a ficha parecendo ter mais comandas do que o banco tem.
+
+- **Ficha:** `client-overview.ts` tira as comandas ABERTAS da linha do tempo; elas ficam só
+  no bloco "Comandas abertas" do topo (o bloco do 261124-pkz não excluía a lista, então a
+  mesma comanda contava duas vezes na mesma tela).
+- **Lista de comandas:** coluna "Atendimento" com `serviceAt` (já vinha na API, a tela não
+  usava). A lista filtra por `opened_at`, então comanda de serviço futuro cai no período de
+  hoje sem nada que a distinga.
+- **Fechamento:** `closeComandaTx` só conclui agendamento cujo DIA local seja <= o dia do
+  fechamento. Fechar hoje uma comanda de serviço de março marcava o atendimento de março como
+  concluído: virava "último atendimento" no futuro e entrava na contagem da ficha. Compara por
+  dia (não por instante) para que fechar às 14h com atendimento às 14h30 do mesmo dia siga
+  concluindo, que é o caso do balcão.
+- verify: `quick-client-overview`, `quick-261217-exc`, `phase3-comanda-{close,reopen}`,
+  `phase3-appointments-lifecycle`, `phase13-core-leaks-{ficha,agenda}`, `phase5-forecast`,
+  `phase3-commission-records`, `phase{3,4}-financial-dashboard`, `phase4-bridal-schedule`,
+  `phase91-bridal-assistant-ciclo` + vitest de `clients` e `operations`.
+
 ### T2 — `deleteComandaTx` + serviço + resolver + SDL
 - `src/comandas/comanda-delete.ts`: `deleteComandaTx` (lock FOR UPDATE, guardas da tabela
   acima, UPDATE do status, `recordAudit` `comanda.delete`).

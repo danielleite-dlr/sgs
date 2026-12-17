@@ -53,10 +53,46 @@ em `audit_log` (`comanda.delete`). Nada sai do banco.
    consultas de dinheiro filtram por status (`closed` no faturamento/ficha, `open` na previsão
    e no reaproveitamento de comanda), então a comanda excluída some sozinha dos relatórios.
 
+## 3ª rodada — a comanda em dobro e a data do atendimento
+
+Investigação de um caso real no staging (Dulcilene Maria): a ficha parecia mostrar mais
+comandas do que existiam e duas comandas apareciam juntas na lista de hoje. O banco tinha
+duas comandas, corretas — uma de serviço de 17/12/2026 e outra de 06/03/2027. Três ajustes
+saíram daí.
+
+7. **Comanda aberta sai da linha do tempo da ficha.** O bloco "Comandas abertas" (261124-pkz)
+   e a lista do histórico mostravam a MESMA comanda aberta, na mesma tela: duas entradas para
+   um registro. Agora a linha do tempo traz só comandas fechadas; a aberta fica no bloco, que
+   é onde se age sobre ela. O "Atendimento em aberto" continua na lista — esse não duplica.
+8. **Coluna "Atendimento" na lista de comandas.** A lista filtra por `opened_at` (quando a
+   comanda foi aberta), então uma comanda de serviço futuro aparece no período de hoje. O
+   campo `serviceAt` já vinha na API desde o 261124-k9b e a tela não usava. Comanda sem
+   agendamento mostra "—".
+9. **Fechar não conclui atendimento de outro dia.** `closeComandaTx` marcava TODOS os
+   agendamentos da comanda como `completed`, sem olhar a data: fechar hoje uma comanda de
+   serviço de março marcava o atendimento de março como realizado — a ficha mostrava "último
+   atendimento" numa data futura e contava um atendimento que não aconteceu. Agora só conclui
+   quem tem DIA local <= o dia do fechamento. A comparação é por dia, não por instante, de
+   propósito: fechar às 14h um atendimento das 14h30 do mesmo dia é o caso normal do balcão e
+   segue concluindo. O `tz` da organização passou a ser argumento de `closeComandaTx`.
+
+   Contrapartida assumida: agendamento de dia posterior numa comanda já fechada fica como
+   `scheduled` e não tem como ser concluído sem reabrir e fechar a comanda de novo. É o preço
+   de não registrar atendimento que não aconteceu, e cai no mesmo estado "atendimento passado
+   em aberto" que a ficha já sabe mostrar.
+
 ## Verificação
 
 - `npx jest --config jest.config.ts` — 88 suítes, 1072 testes, todos passando (11 do
   `comanda-delete.spec.ts`).
+- 3ª rodada: `quick-client-overview` (comanda aberta fora da linha do tempo),
+  `quick-261217-exc` (fechar conclui o do dia e não o de março), vitest
+  `comanda-list-page` (coluna Atendimento, e "—" sem agendamento) e `client-situation`
+  (a comanda aberta aparece uma vez só na tela). Regressão do fechamento:
+  `phase3-comanda-{close,reopen}`, `phase3-appointments-lifecycle`,
+  `phase13-core-leaks-{ficha,agenda}`, `phase5-forecast`, `phase3-commission-records`,
+  `phase{3,4}-financial-dashboard`, `phase4-bridal-schedule`,
+  `phase91-bridal-assistant-ciclo` — 110 testes verdes.
 - `npx jest --config jest-integration.config.ts --runInBand quick-261217-exc-excluir-comanda` —
   8 testes: atendente recusado; gerente exclui com motivo + auditoria; motivo obrigatório e
   segunda exclusão recusada; pagamento bloqueia até ser removido; agendamento `scheduled` e
