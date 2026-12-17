@@ -16,6 +16,8 @@ extend type Mutation {
   "closedOn = data do atendimento (YYYY-MM-DD no fuso da org, padrão hoje, não futura): faturamento (closed_at) e comissão entram nela (261124-k9b). O caixa segue a data de cada pagamento (paidOn), não esta."
   closeComanda(id: UUID!, closedOn: String): ComandaPayload!
   reopenComanda(input: ReopenComandaInput!): ComandaPayload!
+  "Exclui (cancela) a comanda aberta: status cancelled, com motivo. Exige comanda sem pagamento e sem agendamento ativo; comanda fechada precisa ser reaberta antes (261217-exc)."
+  deleteComanda(input: DeleteComandaInput!): ComandaPayload!
   "Cria ou altera o desconto da comanda aberta (fase 12.1, D-04); exige Conceder desconto. Vale para os serviços vindos do agendamento."
   setComandaDiscount(input: SetComandaDiscountInput!): ComandaPayload!
   "Remove o desconto da comanda aberta com motivo (D-04); exige Conceder desconto."
@@ -23,6 +25,12 @@ extend type Mutation {
 }
 
 input ReopenComandaInput {
+  id: UUID!
+  reason: String!
+}
+
+"reason com ao menos 3 caracteres; fica em comandas.cancel_reason e no log de atividade."
+input DeleteComandaInput {
   id: UUID!
   reason: String!
 }

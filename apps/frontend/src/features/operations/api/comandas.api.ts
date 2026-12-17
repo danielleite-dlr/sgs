@@ -259,6 +259,22 @@ export const ReopenComandaMutation = gql`
   }
 `;
 
+export const DeleteComandaMutation = gql`
+  ${COMANDA_FIELDS}
+  mutation DeleteComanda($input: DeleteComandaInput!) {
+    deleteComanda(input: $input) {
+      comanda {
+        ...ComandaFields
+      }
+      errors {
+        code
+        message
+        field
+      }
+    }
+  }
+`;
+
 export const SetComandaDiscountMutation = gql`
   ${COMANDA_FIELDS}
   mutation SetComandaDiscount($input: SetComandaDiscountInput!) {
@@ -442,6 +458,9 @@ export interface CloseComandaResult {
 }
 export interface ReopenComandaResult {
   reopenComanda: ComandaPayloadResult;
+}
+export interface DeleteComandaResult {
+  deleteComanda: ComandaPayloadResult;
 }
 export interface SetComandaDiscountResult {
   setComandaDiscount: ComandaPayloadResult;

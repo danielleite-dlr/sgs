@@ -51,6 +51,8 @@ export const PERMISSIONS = {
   COMANDA_WRITE: 'comanda.write',
   COMANDA_CLOSE: 'comanda.close',
   COMANDA_REOPEN: 'comanda.reopen',
+  // Quick 261217-exc: excluir (cancelar) comanda aberta — mesmo nível de reabrir.
+  COMANDA_DELETE: 'comanda.delete',
   // Fase 12.1: conceder/alterar/remover desconto (D-03)
   COMANDA_DISCOUNT: 'comanda.discount',
   CREDIT_READ: 'credit.read',
@@ -135,6 +137,7 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.COMANDA_WRITE,
     PERMISSIONS.COMANDA_CLOSE,
     PERMISSIONS.COMANDA_REOPEN,
+    PERMISSIONS.COMANDA_DELETE,
     PERMISSIONS.COMANDA_DISCOUNT,
     PERMISSIONS.CREDIT_READ,
     PERMISSIONS.CREDIT_ADJUST,
@@ -192,6 +195,7 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.COMANDA_WRITE,
     PERMISSIONS.COMANDA_CLOSE,
     PERMISSIONS.COMANDA_REOPEN,
+    PERMISSIONS.COMANDA_DELETE,
     PERMISSIONS.COMANDA_DISCOUNT,
     PERMISSIONS.CREDIT_READ,
     PERMISSIONS.CREDIT_ADJUST,

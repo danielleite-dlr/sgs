@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@apollo/client';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -17,6 +17,7 @@ import {
   AlertTriangle,
   Percent,
   Wallet,
+  Trash2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -48,6 +49,7 @@ import { PaymentPanel } from '../components/comanda/PaymentPanel';
 import { formatPhoneBr } from '@/lib/format-phone';
 import { toDisplayName } from '@/lib/format-name';
 import { ReopenComandaDialog } from '../components/comanda/ReopenComandaDialog';
+import { DeleteComandaDialog } from '../components/comanda/DeleteComandaDialog';
 import { DiscountDialog } from '../components/comanda/DiscountDialog';
 import { DiscountSummary } from '../components/comanda/DiscountSummary';
 import { COMANDA_STATUS_LABELS } from '../lib/operations-labels';
@@ -72,10 +74,13 @@ function firstError(p: ComandaPayloadResult | undefined): string | null {
 export function ComandaPage() {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const canWrite = useHasPermission('comanda.write');
   const canClose = useHasPermission('comanda.close');
   const canReopen = useHasPermission('comanda.reopen');
+  // Quick 261217-exc: excluir comanda aberta (vira cancelada).
+  const canDelete = useHasPermission('comanda.delete');
   const canReviewRules = useHasPermission('commission.write');
   const canDiscount = useItemPermission('conceder-desconto', 'comanda.discount');
   // Fase 13: entradas de outros módulos só com o módulo ligado.
@@ -89,6 +94,7 @@ export function ComandaPage() {
   });
   const [addMode, setAddMode] = useState<AddItemMode | null>(null);
   const [reopenOpen, setReopenOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [discountDialog, setDiscountDialog] = useState<null | 'set' | 'remove'>(null);
 
   const [removeItem, removeItemState] = useMutation<RemoveComandaItemResult>(RemoveComandaItemMutation);
@@ -249,6 +255,18 @@ export function ComandaPage() {
                 onClick={() => setReopenOpen(true)}
               >
                 {t('operations.pos.reopen', 'Reabrir comanda')}
+              </Button>
+            )}
+            {isOpen && canDelete && (
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-xs text-error-600 hover:text-error-600"
+                data-testid="comanda-delete"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                Excluir comanda
               </Button>
             )}
           </>
@@ -615,6 +633,16 @@ export function ComandaPage() {
         comandaId={comanda.id}
         open={reopenOpen}
         onOpenChange={setReopenOpen}
+      />
+      <DeleteComandaDialog
+        comandaId={comanda.id}
+        comandaCode={comanda.code}
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        onDeleted={() => {
+          setDeleteOpen(false);
+          navigate('/comanda');
+        }}
       />
     </div>
   );

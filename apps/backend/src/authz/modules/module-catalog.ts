@@ -52,6 +52,7 @@ export const MODULES: readonly ModuleDef[] = [
       P.COMANDA_WRITE,
       P.COMANDA_CLOSE,
       P.COMANDA_REOPEN,
+      P.COMANDA_DELETE,
       P.COMANDA_DISCOUNT,
     ],
     requires: [],

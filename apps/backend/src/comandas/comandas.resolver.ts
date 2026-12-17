@@ -158,6 +158,16 @@ export class ComandasResolver {
     return this.comandas.reopen(tenant.organizationId, tenant, input);
   }
 
+  @Mutation('deleteComanda')
+  @RequireAccess('fin-comandas')
+  @RequirePermission(PERMISSIONS.COMANDA_DELETE)
+  delete(
+    @CurrentTenant() tenant: TenantContext,
+    @Args('input') input: { id: string; reason: string },
+  ) {
+    return this.comandas.delete(tenant.organizationId, tenant, input);
+  }
+
   @Mutation('setComandaDiscount')
   @RequireAccess('fin-comandas')
   @RequirePermission(PERMISSIONS.COMANDA_WRITE)

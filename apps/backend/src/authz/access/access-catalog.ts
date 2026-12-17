@@ -188,6 +188,9 @@ export const ACCESS_ITEMS: readonly AccessItemDef[] = [
       P.COMANDA_WRITE,
       P.COMANDA_CLOSE,
       P.COMANDA_REOPEN,
+      // Quick 261217-exc: quem ganha "Comandas" também exclui (cancela) comanda aberta,
+      // igual ao Gerente — mesmo pacote de reabrir.
+      P.COMANDA_DELETE,
       P.CLIENT_READ,
       P.CLIENT_WRITE,
     ],

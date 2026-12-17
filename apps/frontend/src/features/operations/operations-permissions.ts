@@ -26,6 +26,8 @@ const ROLE_OPERATION_PERMISSIONS: Record<string, readonly string[]> = {
     ...COMANDA_FULL,
     CLIENT_WRITE,
     'comanda.reopen',
+    // Quick 261217-exc: excluir (cancelar) comanda aberta.
+    'comanda.delete',
     'credit.read',
     'credit.adjust',
     'financial.read',
@@ -39,6 +41,8 @@ const ROLE_OPERATION_PERMISSIONS: Record<string, readonly string[]> = {
     ...COMANDA_FULL,
     CLIENT_WRITE,
     'comanda.reopen',
+    // Quick 261217-exc: excluir (cancelar) comanda aberta.
+    'comanda.delete',
     'credit.read',
     'credit.adjust',
     'financial.read',

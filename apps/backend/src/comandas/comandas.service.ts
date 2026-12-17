@@ -29,6 +29,7 @@ import {
 import { openComandaTx } from './comanda-open';
 import { linkableTrialContract, TRIAL_LINK_APPOINTMENT_SELECT } from './comanda-trial-link';
 import { closeComandaTx, reopenComandaTx } from './comanda-close';
+import { deleteComandaTx } from './comanda-delete';
 import { resolveCloseInstant, resolvePaymentInstant } from './comanda-close-date';
 import { orgTimezone } from '../financial/financial.service';
 import { StockError } from '../catalog/products/stock';
@@ -559,6 +560,29 @@ export class ComandasService {
         },
         CLOSE_TX_OPTIONS,
       );
+    } catch (e) {
+      return fail(e);
+    }
+  }
+
+  /**
+   * Quick 261217-exc: excluir a comanda aberta (soft delete = status 'cancelled').
+   * Fora de `mutate` porque precisa responder COMANDA_CLOSED / COMANDA_ALREADY_CANCELLED
+   * em vez do COMANDA_NOT_OPEN genérico.
+   */
+  async delete(
+    orgId: string,
+    tenant: Pick<TenantContext, 'roleName' | 'memberId'>,
+    input: { id: string; reason: string },
+  ): Promise<ComandaPayload> {
+    try {
+      return await this.tenant.runWithTenant(orgId, async (tx) => {
+        await deleteComandaTx(tx, orgId, tenant.memberId, input.id, input.reason);
+        return {
+          comanda: scopeCommissions(await loadComandaView(tx, input.id), tenant),
+          errors: [],
+        };
+      });
     } catch (e) {
       return fail(e);
     }
