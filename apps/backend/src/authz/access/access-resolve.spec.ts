@@ -28,6 +28,7 @@ const ALL_IDS = [
   'fin-comissoes',
   'fin-credito',
   'fin-comandas',
+  'excluir-comanda',
   'fin-regras-comissao',
   'noivas',
   'contratos',
@@ -90,7 +91,7 @@ function access(role: Role, overrides: Override[] = []) {
 }
 
 describe('10 — resolveAccess', () => {
-  it('o catálogo tem os 28 ids da matriz', () => {
+  it('o catálogo tem os 29 ids da matriz', () => {
     expect(ACCESS_ITEMS.map((i) => i.id).sort()).toEqual([...ALL_IDS].sort());
   });
 
@@ -107,9 +108,9 @@ describe('10 — resolveAccess', () => {
     expect(item.source).toBe('DEFAULT');
   });
 
-  it('contagens da matriz: 28, 28, 15 e 11', () => {
-    expect(EXPECTED_DEFAULTS.ADMIN).toHaveLength(28);
-    expect(EXPECTED_DEFAULTS.MANAGER).toHaveLength(28);
+  it('contagens da matriz: 29, 29, 15 e 11', () => {
+    expect(EXPECTED_DEFAULTS.ADMIN).toHaveLength(29);
+    expect(EXPECTED_DEFAULTS.MANAGER).toHaveLength(29);
     expect(EXPECTED_DEFAULTS.ATTENDANT).toHaveLength(15);
     expect(EXPECTED_DEFAULTS.PROFESSIONAL).toHaveLength(11);
   });
@@ -200,7 +201,40 @@ describe('10 — resolveAccess', () => {
   it('override com id desconhecido é ignorado', () => {
     const a = access('ATTENDANT', [{ itemId: 'xyz', enabled: true }]);
     expect(a.items.has('xyz')).toBe(false);
-    expect(a.items.size).toBe(28);
+    expect(a.items.size).toBe(29);
+  });
+
+  // Quick 261217-exc: 'excluir-comanda' nasce desligado para quem não é Admin/Gerente
+  // (exige comanda.delete), então o ajuste por pessoa tem efeito de verdade.
+  it.each(['ATTENDANT', 'PROFESSIONAL'] as const)(
+    '261217-exc — %s só exclui comanda com o item concedido',
+    (role) => {
+      const sem = access(role);
+      expect(sem.items.get('excluir-comanda')).toMatchObject({
+        enabled: false,
+        defaultEnabled: false,
+        source: 'DEFAULT',
+      });
+      expect(sem.permissions.has('comanda.delete')).toBe(false);
+
+      const com = access(role, [{ itemId: 'excluir-comanda', enabled: true }]);
+      expect(com.items.get('excluir-comanda')).toMatchObject({
+        enabled: true,
+        source: 'GRANTED',
+      });
+      expect(com.items.get('excluir-comanda')!.permissions.has('comanda.delete')).toBe(true);
+      expect(checkAccess(com, ['excluir-comanda'], ['comanda.delete'])).toEqual({ ok: true });
+    },
+  );
+
+  // O item "Comandas" sozinho não dá excluir, nem ganho: é a armadilha do 261217-cct.
+  it('261217-exc — ganhar fin-comandas não libera excluir', () => {
+    const a = access('PROFESSIONAL', [{ itemId: 'fin-comandas', enabled: true }]);
+    expect(a.permissions.has('comanda.delete')).toBe(false);
+    expect(checkAccess(a, ['excluir-comanda'], ['comanda.delete'])).toMatchObject({
+      ok: false,
+      reason: 'ITEM_DISABLED',
+    });
   });
 
   it('12.1 — ATTENDANT ganha conceder-desconto por ajuste (D-03)', () => {

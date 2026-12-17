@@ -81,6 +81,35 @@ saíram daí.
    de não registrar atendimento que não aconteceu, e cai no mesmo estado "atendimento passado
    em aberto" que a ficha já sabe mostrar.
 
+## 4ª rodada — item de acesso "Excluir comanda"
+
+Pergunta do Daniel: "qualquer perfil pode excluir comanda?". Medindo com `resolveAccess` em
+vez de ler o catálogo, apareceu que a resposta que eu tinha dado estava errada. `fin-comandas`
+exige só `comanda.read`, que Atendente e Profissional já têm pelo papel, então o item nasce
+ligado — e `access-resolve.ts` trata override igual ao padrão como no-op
+(`if (override === defaultEnabled) override = undefined`). Resultado: `managerPermissions` de
+`fin-comandas` nunca era aplicado e a linha `comanda.delete` que eu tinha posto lá era código
+morto. Medido:
+
+| papel | `defaultEnabled` de fin-comandas | com override ligado | `comanda.delete` |
+|---|---|---|---|
+| ATTENDANT | true | DEFAULT (no-op) | false |
+| PROFESSIONAL | true | DEFAULT (no-op) | false |
+| MANAGER | true | DEFAULT | true (vem do papel) |
+
+É a mesma armadilha que o quick 261217-cct já tinha resolvido para contratos, e a saída é a
+mesma: um **item de ação** desligado por padrão, cujo `requires` não é satisfeito por nenhum
+papel que não deva excluir. Criado `excluir-comanda` (grupo Financeiro, `grantable`,
+`managerPermissions: [comanda.delete]`), posto em `NON_MENU_ACCESS_IDS` e nos items do módulo
+`comanda`. O resolver passou a exigir `@RequireAccess('excluir-comanda')` — porteiro único,
+para que desligar o item realmente barre — e a `ComandaPage` passou a usar
+`useItemPermission('excluir-comanda', 'comanda.delete')`.
+
+Com isso: Admin e Gerente continuam excluindo por padrão (e o Admin pode **negar** o item a um
+gerente); Atendente e Profissional passam a poder excluir quando o Admin liga o item na pessoa,
+em Perfis de acesso. A tela de Perfis monta a lista a partir de `myAccess`, então o item novo
+aparece sozinho, sem espelho no frontend.
+
 ## Verificação
 
 - `npx jest --config jest.config.ts` — 88 suítes, 1072 testes, todos passando (11 do
@@ -110,6 +139,14 @@ saíram daí.
 - `prisma migrate deploy` aplicado no Postgres de dev; `role_permissions` com
   `comanda.delete` para ADMIN e MANAGER.
 
+- 4ª rodada: `npx jest --config jest.config.ts` — 88 suítes, 1080 testes (os 8 novos de
+  `access-resolve.spec.ts`/`access-catalog.spec.ts`); `npx vitest run` na suíte inteira do
+  frontend — 206 arquivos, 1538 testes; `npx tsc --noEmit` nos dois apps; integração
+  `quick-261217-exc-excluir-comanda` com 10 testes (o novo prova que o item concedido libera a
+  atendente e que negá-lo barra o gerente, com `member_access_overrides` limpo no `afterEach`),
+  mais `phase10-access-guard`, `phase10-ops-access`, `phase13-module-guard` e
+  `phase13-modules-schema` — 33 testes verdes.
+
 ## Fora do escopo / achados
 
 - Excluir comanda **fechada** continua exigindo reabrir antes (o fechamento é o que gera livro).
@@ -118,3 +155,6 @@ saíram daí.
   24 itens em `myAccess`; o quick 261217-cct (commit d1bd36c) acrescentou o item
   `criar-contrato` e passaram a ser 25, deixando a suíte vermelha. Corrigido aqui (a contagem
   não depende desta mudança: nenhum item de acesso novo foi criado).
+- **Contagem de `myAccess`:** `phase10-access-guard` passou de 25 para 26 itens com o
+  `excluir-comanda`. Para Profissional os ligados continuam 9 — o item novo nasce desligado,
+  que é o ponto dele.

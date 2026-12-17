@@ -28,6 +28,21 @@ const SUMMARY = `query($f: String!, $t: String!) {
 
 const REASON = 'Comanda aberta por engano';
 
+/** Ajuste de acesso por pessoa (member_access_overrides), como a tela de Perfis grava. */
+async function setOverride(
+  orgId: string,
+  memberId: string,
+  itemId: string,
+  enabled: boolean,
+): Promise<void> {
+  await adminPrisma.$executeRawUnsafe(
+    `INSERT INTO member_access_overrides (member_id, organization_id, item_id, enabled)
+     VALUES ('${memberId}'::uuid, '${orgId}'::uuid, '${itemId}', ${enabled})
+     ON CONFLICT (member_id, item_id)
+     DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()`,
+  );
+}
+
 function localDay(offsetDays: number): string {
   const d = new Date(Date.now() + offsetDays * 86_400_000);
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d);
@@ -48,6 +63,9 @@ describe('quick 261217-exc - excluir comanda', () => {
     await deletePhase3Rows(filter);
     await adminPrisma.appointment.deleteMany({ where: { organizationId: w.orgId } });
     await adminPrisma.auditLog.deleteMany({ where: { organizationId: w.orgId } });
+    await adminPrisma.$executeRawUnsafe(
+      `DELETE FROM member_access_overrides WHERE organization_id = '${w.orgId}'::uuid`,
+    );
   });
 
   const del = (token: string, id: string, reason = REASON) =>
@@ -101,6 +119,28 @@ describe('quick 261217-exc - excluir comanda', () => {
     expect(audit).toHaveLength(1);
     expect(audit[0].reason).toBe(REASON);
     expect(audit[0].actorMemberId).toBe(w.members.manager);
+  });
+
+  it('item "Excluir comanda" concedido libera a atendente; negado barra o gerente', async () => {
+    const comandaId = await openWithItem();
+
+    // O item "Comandas" já nasce ligado para a atendente (ela tem comanda.read), e isso
+    // não dá excluir: o porteiro é o item de ação (261217-exc / armadilha do 261217-cct).
+    await setOverride(w.orgId, w.members.attendant, 'fin-comandas', true);
+    const aindaNao = await del(w.tokens.attendant, comandaId);
+    expect(aindaNao.errors?.[0]?.message ?? '').toMatch(/permiss|forbidden|autoriz|área/i);
+
+    await setOverride(w.orgId, w.members.attendant, 'excluir-comanda', true);
+    const ok = (await del(w.tokens.attendant, comandaId)).data.deleteComanda as Payload;
+    expect(ok.errors).toEqual([]);
+    expect(ok.comanda!.status).toBe('cancelled');
+
+    // E o caminho inverso: negar o item tira a exclusão do gerente.
+    const outra = await openWithItem();
+    await setOverride(w.orgId, w.members.manager, 'excluir-comanda', false);
+    const barrado = await del(w.tokens.manager, outra);
+    expect(barrado.errors?.[0]?.message ?? '').toMatch(/permiss|forbidden|autoriz|área/i);
+    expect((await adminPrisma.comanda.findUnique({ where: { id: outra } }))!.status).toBe('open');
   });
 
   it('motivo é obrigatório e a segunda exclusão é recusada', async () => {

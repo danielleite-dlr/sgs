@@ -5,6 +5,7 @@ import { MockedProvider, type MockedResponse } from '@apollo/client/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/infrastructure/stores/auth.store';
+import type { MyAccessData } from '@/features/access/access.api';
 import {
   ComandaQuery,
   DeleteComandaMutation,
@@ -68,6 +69,40 @@ function renderPage(comanda: ComandaData, extra: MockedResponse[] = []) {
 
 const REASON = 'Comanda aberta por engano';
 
+/**
+ * myAccess com o item de ação "Excluir comanda" (261217-exc). O botão olha o ITEM, não a
+ * união de permissões: Atendente tem comanda.read, então 'fin-comandas' nasce ligado e
+ * nunca entregaria comanda.delete.
+ */
+function accessWith(excluirLigado: boolean): MyAccessData {
+  const base = {
+    label: 'x',
+    group: 'financeiro',
+    groupLabel: 'Financeiro',
+    defaultEnabled: true,
+    source: 'DEFAULT' as const,
+    adjustable: true,
+    lockReason: null,
+  };
+  return {
+    memberId: 'm1',
+    roleName: 'ATTENDANT',
+    permissions: ['comanda.read', 'comanda.write', 'comanda.close'],
+    canManageAccess: false,
+    items: [
+      { ...base, id: 'fin-comandas', enabled: true, permissions: ['comanda.read', 'comanda.write', 'comanda.close'] },
+      {
+        ...base,
+        id: 'excluir-comanda',
+        enabled: excluirLigado,
+        defaultEnabled: false,
+        source: excluirLigado ? 'GRANTED' : 'DEFAULT',
+        permissions: excluirLigado ? ['comanda.delete'] : [],
+      },
+    ],
+  };
+}
+
 const deleteMock = (result: object): MockedResponse => ({
   request: {
     query: DeleteComandaMutation,
@@ -80,17 +115,24 @@ describe('ComandaPage — excluir comanda (261217-exc)', () => {
   beforeEach(() => {
     useAuthStore.setState({
       permissions: ['comanda.read', 'comanda.write', 'comanda.close', 'comanda.delete'],
+      access: accessWith(true),
     });
   });
   afterEach(() => {
     vi.clearAllMocks();
   });
 
-  it('sem comanda.delete não mostra o botão Excluir', async () => {
-    useAuthStore.setState({ permissions: ['comanda.read', 'comanda.write'] });
+  it('sem o item "Excluir comanda" não mostra o botão, mesmo com o item Comandas ligado', async () => {
+    useAuthStore.setState({ access: accessWith(false) });
     renderPage(makeComanda());
     await screen.findByTestId('comanda-status');
     expect(screen.queryByTestId('comanda-delete')).not.toBeInTheDocument();
+  });
+
+  it('com o item concedido, a atendente vê o botão', async () => {
+    useAuthStore.setState({ access: accessWith(true) });
+    renderPage(makeComanda());
+    expect(await screen.findByTestId('comanda-delete')).toBeInTheDocument();
   });
 
   it('comanda já fechada não mostra o botão Excluir', async () => {

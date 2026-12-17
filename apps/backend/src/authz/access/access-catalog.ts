@@ -188,12 +188,25 @@ export const ACCESS_ITEMS: readonly AccessItemDef[] = [
       P.COMANDA_WRITE,
       P.COMANDA_CLOSE,
       P.COMANDA_REOPEN,
-      // Quick 261217-exc: quem ganha "Comandas" também exclui (cancela) comanda aberta,
-      // igual ao Gerente — mesmo pacote de reabrir.
-      P.COMANDA_DELETE,
+      // Quick 261217-exc: excluir NÃO mora aqui. Atendente e Profissional têm
+      // comanda.read, então 'fin-comandas' já nasce ligado para eles e item ligado por
+      // padrão entrega só as permissões do papel — a linha seria código morto (mesma
+      // armadilha do 261217-cct). Excluir é o item de ação 'excluir-comanda'.
       P.CLIENT_READ,
       P.CLIENT_WRITE,
     ],
+    grantable: true,
+  },
+  // Quick 261217-exc: item de AÇÃO, não é folha do menu (como 'conceder-desconto' e
+  // 'criar-contrato'). Exige comanda.delete, que só Admin e Gerente têm por papel: para
+  // Atendente e Profissional o item nasce DESLIGADO e, por isso, pode ser concedido.
+  {
+    id: 'excluir-comanda',
+    label: 'Excluir comanda',
+    group: 'financeiro',
+    groupLabel: 'Financeiro',
+    requires: [P.COMANDA_DELETE],
+    managerPermissions: [P.COMANDA_DELETE],
     grantable: true,
   },
   {
@@ -369,6 +382,7 @@ export const DERIVED_MENU_IDS: readonly string[] = ['comercial-whatsapp'];
 export const NON_MENU_ACCESS_IDS: readonly string[] = [
   'conceder-desconto',
   'criar-contrato',
+  'excluir-comanda',
 ];
 
 /** Folhas do menu com a flag desligada (placeholders): ficam fora do catálogo. */

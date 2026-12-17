@@ -38,7 +38,7 @@ describe('10 — catálogo de itens de acesso', () => {
   it('ids são únicos', () => {
     const ids = ACCESS_ITEMS.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(28);
+    expect(ids).toHaveLength(29);
   });
 
   it('12.1 — conceder-desconto é item de ação do grupo Agenda (D-03)', () => {
@@ -52,7 +52,24 @@ describe('10 — catálogo de itens de acesso', () => {
     expect([...NON_MENU_ACCESS_IDS]).toEqual([
       'conceder-desconto',
       'criar-contrato',
+      'excluir-comanda',
     ]);
+  });
+
+  // Quick 261217-exc: mesma armadilha do 261217-cct. Atendente e Profissional têm
+  // comanda.read, então 'fin-comandas' nasce ligado para eles e item ligado por padrão
+  // entrega só as permissões do papel — excluir tem que morar em item próprio, senão
+  // não existe caminho para o Admin conceder.
+  it('261217-exc — excluir-comanda é item de ação do grupo Financeiro', () => {
+    expect(ACCESS_ITEMS.find((i) => i.id === 'excluir-comanda')).toMatchObject({
+      group: 'financeiro',
+      grantable: true,
+      requires: ['comanda.delete'],
+      managerPermissions: ['comanda.delete'],
+    });
+    expect(
+      ACCESS_ITEMS.find((i) => i.id === 'fin-comandas')!.managerPermissions,
+    ).not.toContain('comanda.delete');
   });
 
   it('261217-cct — criar-contrato é item de ação do grupo Eventos', () => {

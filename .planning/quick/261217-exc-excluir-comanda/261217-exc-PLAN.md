@@ -103,6 +103,22 @@ Caso real da Dulcilene Maria (staging): duas comandas no mesmo dia da lista, uma
 - `operations-permissions.ts`: `comanda.delete` no espelho de ADMIN e MANAGER.
 - verify: `npx vitest run src/features/operations` + `npx tsc --noEmit -p tsconfig.json`.
 
+### T5 — item de acesso "Excluir comanda" (4ª rodada)
+- `src/authz/access/access-catalog.ts`: item de ação `excluir-comanda` (grupo Financeiro,
+  `requires: [comanda.delete]`, `managerPermissions: [comanda.delete]`, `grantable`), e o id
+  em `NON_MENU_ACCESS_IDS`. Tirar `comanda.delete` de `fin-comandas.managerPermissions`:
+  `fin-comandas` nasce ligado para todo papel que tem `comanda.read`, então aquele
+  `managerPermissions` nunca era aplicado — era código morto.
+- `src/authz/modules/module-catalog.ts`: `excluir-comanda` nos items do módulo `comanda`.
+- `comandas.resolver.ts`: `@RequireAccess('excluir-comanda')` no lugar de `'fin-comandas'`,
+  para que desligar o item realmente barre.
+- `ComandaPage.tsx`: `useItemPermission('excluir-comanda', 'comanda.delete')` no lugar de
+  `useHasPermission`.
+- verify: `npx jest --config jest.config.ts src/authz`, integração
+  `quick-261217-exc-excluir-comanda` (item concedido libera atendente, negado barra gerente),
+  `phase10-access-guard`, `phase10-ops-access`, `phase13-module-guard` e vitest
+  `comanda-excluir`.
+
 ## Fora do escopo
 - Excluir comanda fechada (tem que reabrir antes — o fechamento é o que gera livro).
 - Apagar fisicamente a comanda do banco.

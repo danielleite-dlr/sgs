@@ -44,7 +44,7 @@ export const MODULES: readonly ModuleDef[] = [
   {
     id: "comanda",
     label: "Comanda e caixa",
-    items: ["fin-comandas", "conceder-desconto"],
+    items: ["fin-comandas", "conceder-desconto", "excluir-comanda"],
     placeholderMenuIds: ["fin-caixa", "fin-motivos"],
     derivedMenuIds: [],
     permissions: [

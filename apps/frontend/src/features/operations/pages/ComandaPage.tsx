@@ -79,8 +79,9 @@ export function ComandaPage() {
   const canWrite = useHasPermission('comanda.write');
   const canClose = useHasPermission('comanda.close');
   const canReopen = useHasPermission('comanda.reopen');
-  // Quick 261217-exc: excluir comanda aberta (vira cancelada).
-  const canDelete = useHasPermission('comanda.delete');
+  // Quick 261217-exc: excluir comanda aberta (vira cancelada). O gate é o ITEM de acesso,
+  // não a união de permissões: senão o botão apareceria para quem a API recusa.
+  const canDelete = useItemPermission('excluir-comanda', 'comanda.delete');
   const canReviewRules = useHasPermission('commission.write');
   const canDiscount = useItemPermission('conceder-desconto', 'comanda.discount');
   // Fase 13: entradas de outros módulos só com o módulo ligado.

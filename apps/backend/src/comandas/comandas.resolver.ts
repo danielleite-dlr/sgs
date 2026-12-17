@@ -158,8 +158,10 @@ export class ComandasResolver {
     return this.comandas.reopen(tenant.organizationId, tenant, input);
   }
 
+  // Quick 261217-exc: o porteiro é SÓ o item de ação, para que desligá-lo realmente barre
+  // (com 'fin-comandas' junto, o item ligado por padrão deixaria passar — 261217-cct).
   @Mutation('deleteComanda')
-  @RequireAccess('fin-comandas')
+  @RequireAccess('excluir-comanda')
   @RequirePermission(PERMISSIONS.COMANDA_DELETE)
   delete(
     @CurrentTenant() tenant: TenantContext,

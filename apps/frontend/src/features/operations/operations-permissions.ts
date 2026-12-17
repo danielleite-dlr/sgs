@@ -26,7 +26,8 @@ const ROLE_OPERATION_PERMISSIONS: Record<string, readonly string[]> = {
     ...COMANDA_FULL,
     CLIENT_WRITE,
     'comanda.reopen',
-    // Quick 261217-exc: excluir (cancelar) comanda aberta.
+    // Quick 261217-exc: excluir (cancelar) comanda aberta. O gate real da tela é
+    // useItemPermission('excluir-comanda', ...); isto é só o espelho por papel.
     'comanda.delete',
     'credit.read',
     'credit.adjust',
@@ -41,7 +42,8 @@ const ROLE_OPERATION_PERMISSIONS: Record<string, readonly string[]> = {
     ...COMANDA_FULL,
     CLIENT_WRITE,
     'comanda.reopen',
-    // Quick 261217-exc: excluir (cancelar) comanda aberta.
+    // Quick 261217-exc: excluir (cancelar) comanda aberta. O gate real da tela é
+    // useItemPermission('excluir-comanda', ...); isto é só o espelho por papel.
     'comanda.delete',
     'credit.read',
     'credit.adjust',
