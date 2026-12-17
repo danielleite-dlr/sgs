@@ -390,7 +390,7 @@ Recent decisions affecting current work:
 | 261217-cct | Criar/editar contrato vira item de acesso por pessoa (Eventos › "Criar e editar contrato"); Atendente com Contratos ligado por padrão não criava e não havia como conceder | 2026-12-17 | d1bd36c | [261217-cct-criar-contrato-por-pessoa](./quick/261217-cct-criar-contrato-por-pessoa/) |
 | 261217-dat | Mudar a data de um atendimento já agendado pelo painel da agenda (leva a visita da comanda junto; sozinho, migra para a comanda do dia de destino) | 2026-12-17 | e7c603a | [261217-dat-mudar-a-data-do-atendimento](./quick/261217-dat-mudar-a-data-do-atendimento/) |
 | 261217-gsc | Alerta `bridal_group_without_contract` (grupo ativo, evento dentro de N dias, sem contrato) com dispensa por grupo "contrato fora do sistema" + motivo; createContract limpa a dispensa | 2026-12-17 | 39829bf | [261217-gsc-grupo-sem-contrato-alerta-e-flag](./quick/261217-gsc-grupo-sem-contrato-alerta-e-flag/) |
-| 261217-exc | Excluir comanda (soft delete: vira cancelada com motivo e log); agendamento não iniciado cai junto, atendimento em andamento bloqueia; permissão comanda.delete para Admin e Gerente | 2026-12-17 | 399b89d, 1fc9844, a080e0f | [261217-exc-excluir-comanda](./quick/261217-exc-excluir-comanda/) |
+| 261217-exc | Excluir comanda (soft delete: vira cancelada com motivo e log); agendamento não iniciado cai junto, atendimento em andamento bloqueia; permissão comanda.delete para Admin e Gerente, liberável por pessoa pelo item de acesso 'Excluir comanda' | 2026-12-17 | 399b89d, 1fc9844, a080e0f, c319120 | [261217-exc-excluir-comanda](./quick/261217-exc-excluir-comanda/) |
 
 ## Session Continuity
 
