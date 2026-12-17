@@ -38,6 +38,7 @@ const BASE_INPUT = {
   alertDepositUnpaidDays: 3,
   alertNotAcceptedDays: 5,
   alertCompanionDepositDays: 30,
+  alertGroupWithoutContractDays: 30,
   scheduleDayStart: '08:00',
   scheduleDayEnd: '20:00',
 };

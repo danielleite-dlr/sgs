@@ -225,10 +225,21 @@ export function BridalGroupDetailPage() {
             >
               {GROUP_STATUS_LABEL[group.status] ?? group.status}
             </Badge>
-            {group.contractStatus && (
+            {group.contractStatus ? (
               <p className="mt-xs text-[12px] text-neutral-500" data-testid="group-contract-status">
                 {CONTRACT_STATUS_CAPTION[group.contractStatus] ??
                   `Contrato: ${CONTRACT_STATUS_LABEL[group.contractStatus] ?? group.contractStatus}`}
+              </p>
+            ) : (
+              // Sem contrato: dizer isso em vez de não dizer nada (quick 261217-gsc).
+              <p className="mt-xs text-[12px] text-neutral-500" data-testid="group-contract-status">
+                {group.contractNotRequired
+                  ? `Contrato fora do sistema${
+                      group.contractNotRequiredReason
+                        ? ` — ${group.contractNotRequiredReason}`
+                        : ''
+                    }`
+                  : 'Sem contrato'}
               </p>
             )}
           </dd>

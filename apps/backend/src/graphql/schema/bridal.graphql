@@ -24,6 +24,9 @@ type BridalGroup {
   contractId: UUID
   contractCode: String
   contractStatus: String
+  "Evento dispensado de contrato no sistema (papel/avulso); silencia o alerta"
+  contractNotRequired: Boolean!
+  contractNotRequiredReason: String
   "Pacote contratado pela noiva (o nome continua visível mesmo se o pacote for excluído)."
   packageId: UUID
   packageName: String
@@ -87,6 +90,10 @@ input BridalGroupFieldsInput {
   notes: String
   "Pacote contratado. Omitido = mantém o atual; null = sem pacote. Os serviços do pacote entram na noiva."
   packageId: UUID
+  "Contrato fora do sistema (papel/avulso). Omitido no update = mantém"
+  contractNotRequired: Boolean
+  "Motivo da dispensa; omitido = mantém. Cai junto quando a dispensa é desmarcada"
+  contractNotRequiredReason: String
 }
 
 input BridalNewClientInput {

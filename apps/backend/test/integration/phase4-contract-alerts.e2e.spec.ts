@@ -237,7 +237,12 @@ describe('Phase 4 - alertas automáticos de contrato (CONT-02)', () => {
   });
 
   it('sinal de acompanhante avulsa pendente perto do evento', async () => {
-    const g = await insertBridalGroupRow(w, { eventDate: '2030-06-20', companions: 1 });
+    // Dispensa de contrato para isolar o alerta do sinal (quick 261217-gsc).
+    const g = await insertBridalGroupRow(w, {
+      eventDate: '2030-06-20',
+      companions: 1,
+      contractNotRequired: true,
+    });
     await adminPrisma.appointment.create({
       data: {
         organizationId: w.orgId,
@@ -256,6 +261,32 @@ describe('Phase 4 - alertas automáticos de contrato (CONT-02)', () => {
       where: { organizationId: w.orgId, kind: 'bridal_companion_deposit_pending' },
     });
     expect((n.payload as { groupId: string }).groupId).toBe(g.groupId);
+  });
+
+  it('grupo sem contrato alerta dentro da janela e para quando ganha contrato', async () => {
+    const g = await insertBridalGroupRow(w, { eventDate: '2030-06-20', companions: 0 });
+    const r = await svc.runForOrg(w.orgId, NOW);
+    expect(r).toMatchObject({ candidates: 1, created: 2 });
+    const n = await adminPrisma.notification.findFirstOrThrow({
+      where: { organizationId: w.orgId, kind: 'bridal_group_without_contract' },
+    });
+    const payload = n.payload as { groupId: string; appointmentCount: number };
+    expect(payload.groupId).toBe(g.groupId);
+    expect(payload.appointmentCount).toBe(0);
+
+    // Dispensa marcada: o alerta aberto se resolve na execução seguinte.
+    await adminPrisma.bridalGroup.update({
+      where: { id: g.groupId },
+      data: { contractNotRequired: true, contractNotRequiredReason: 'Contrato em papel' },
+    });
+    const r2 = await svc.runForOrg(w.orgId, new Date(NOW.getTime() + DAY));
+    expect(r2).toMatchObject({ candidates: 0, created: 0, resolved: 2 });
+  });
+
+  it('grupo com evento distante ainda não alerta por falta de contrato', async () => {
+    await insertBridalGroupRow(w, { eventDate: '2030-09-01', companions: 0 });
+    const r = await svc.runForOrg(w.orgId, NOW);
+    expect(r).toMatchObject({ candidates: 0, created: 0 });
   });
 
   it('usa a data local da org (Pitfall 9): 02:30Z de 10/12 ainda é 09/12 em São Paulo', async () => {

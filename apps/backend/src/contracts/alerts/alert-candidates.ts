@@ -9,6 +9,7 @@ export const ALERT_KINDS = [
   'contract_installment_overdue',
   'contract_not_accepted',
   'bridal_companion_deposit_pending',
+  'bridal_group_without_contract',
 ] as const;
 
 export type AlertKind = (typeof ALERT_KINDS)[number];
@@ -55,11 +56,31 @@ export interface AlertCompanionInput {
   hasAppointments: boolean;
 }
 
+/** Grupo ativo com evento de hoje em diante (quick 261217-gsc). */
+export interface AlertGroupInput {
+  groupId: string;
+  groupName: string;
+  eventDate: string;
+  eventKind: string;
+  /** Tem contrato não cancelado (rascunho conta: já existe negociação no sistema). */
+  hasContract: boolean;
+  /** Dispensado pelo usuário: contrato em papel ou evento avulso. */
+  contractNotRequired: boolean;
+  /** Atendimentos ativos já na agenda do evento. */
+  appointmentCount: number;
+}
+
 export interface BuildAlertCandidatesInput {
   today: string;
-  settings: { depositUnpaidDays: number; notAcceptedDays: number; companionDepositDays: number };
+  settings: {
+    depositUnpaidDays: number;
+    notAcceptedDays: number;
+    companionDepositDays: number;
+    groupWithoutContractDays: number;
+  };
   contracts: AlertContractInput[];
   companions: AlertCompanionInput[];
+  groups: AlertGroupInput[];
 }
 
 function make(
@@ -223,6 +244,30 @@ export function buildAlertCandidates(input: BuildAlertCandidatesInput): AlertCan
         'Sinal pendente de acompanhante',
         `${p.clientName} — ${p.groupName}, evento em ${formatDateBR(p.eventDate)}.`,
         { groupId: p.groupId, memberId: p.memberId },
+      ),
+    );
+  }
+
+  // Grupo sem contrato (quick 261217-gsc): o evento existe, tem data e às vezes já está
+  // na agenda, mas nenhum contrato foi aberto. Dispensa por grupo silencia.
+  for (const g of input.groups) {
+    if (g.hasContract || g.contractNotRequired) continue;
+    const d = daysBetween(today, g.eventDate);
+    if (d < 0 || d > settings.groupWithoutContractDays) continue;
+    const who = g.eventKind === 'debutante' ? 'Debutante' : 'Noiva';
+    const scheduled =
+      g.appointmentCount > 0
+        ? `, ${g.appointmentCount} atendimento(s) já agendado(s)`
+        : ', ainda sem agendamentos';
+    out.push(
+      make(
+        'bridal_group_without_contract',
+        'bridal_group',
+        g.groupId,
+        g.eventDate,
+        d === 0 ? 'Evento hoje sem contrato' : `Evento sem contrato em ${d} dia(s)`,
+        `${who} ${g.groupName}: evento em ${formatDateBR(g.eventDate)}${scheduled}, sem contrato no sistema. Abra o contrato ou marque "contrato fora do sistema" no grupo.`,
+        { groupId: g.groupId, appointmentCount: g.appointmentCount },
       ),
     );
   }

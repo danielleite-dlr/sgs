@@ -68,6 +68,8 @@ export function BridalGroupFormDialog({ open, onOpenChange, group, onSaved }: Pr
   const [before, setBefore] = useState(String(group?.travelMinutesBefore ?? 0));
   const [after, setAfter] = useState(String(group?.travelMinutesAfter ?? 0));
   const [notes, setNotes] = useState(group?.notes ?? '');
+  const [noContract, setNoContract] = useState(group?.contractNotRequired ?? false);
+  const [noContractReason, setNoContractReason] = useState(group?.contractNotRequiredReason ?? '');
   const [packageId, setPackageId] = useState(group?.packageId ?? '');
   const [bride, setBride] = useState<PersonDraft>(() => emptyPerson(true));
   const [companions, setCompanions] = useState<PersonDraft[]>([]);
@@ -151,6 +153,8 @@ export function BridalGroupFormDialog({ open, onOpenChange, group, onSaved }: Pr
         travelMinutesAfter: external ? a : 0,
         notes: notes.trim() || null,
         packageId: packageId || null,
+        contractNotRequired: noContract,
+        contractNotRequiredReason: noContract ? noContractReason.trim() || null : null,
       },
     };
   }
@@ -431,6 +435,32 @@ export function BridalGroupFormDialog({ open, onOpenChange, group, onSaved }: Pr
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
+          </div>
+          {/* Dispensa de contrato (quick 261217-gsc): silencia o alerta de grupo sem contrato. */}
+          <div className="sm:col-span-3">
+            <label className="flex items-center gap-xs text-sm">
+              <input
+                type="checkbox"
+                checked={noContract}
+                onChange={(e) => setNoContract(e.target.checked)}
+                data-testid="bg-no-contract"
+              />
+              Contrato fora do sistema (papel ou evento avulso)
+            </label>
+            {noContract && (
+              <Input
+                className="mt-xs"
+                maxLength={120}
+                placeholder="Motivo (ex.: contrato em papel de 03/2025)"
+                value={noContractReason}
+                onChange={(e) => setNoContractReason(e.target.value)}
+                data-testid="bg-no-contract-reason"
+              />
+            )}
+            <p className="mt-xs text-xs text-neutral-600">
+              Marcado, o evento não entra no aviso de "sem contrato". Criar um contrato aqui
+              desmarca sozinho.
+            </p>
           </div>
         </div>
 

@@ -64,6 +64,8 @@ type ContractSettings {
   alertDepositUnpaidDays: Int!
   alertNotAcceptedDays: Int!
   alertCompanionDepositDays: Int!
+  "Dias antes do evento em que grupo sem contrato (e sem dispensa) vira alerta"
+  alertGroupWithoutContractDays: Int!
   scheduleDayStart: String!
   scheduleDayEnd: String!
   templateVariables: [String!]! @deprecated(reason: "Fase 04.1: substituído por texts")
@@ -87,6 +89,7 @@ input UpdateContractSettingsInput {
   alertDepositUnpaidDays: Int
   alertNotAcceptedDays: Int
   alertCompanionDepositDays: Int
+  alertGroupWithoutContractDays: Int
   scheduleDayStart: String
   scheduleDayEnd: String
 }

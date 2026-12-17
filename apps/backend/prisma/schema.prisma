@@ -956,35 +956,36 @@ model AuditLog {
 // ===== Phase 4: Bridal & Contracts =====
 
 model ContractSettings {
-  organizationId            String   @id @map("organization_id") @db.Uuid
-  balanceDueDaysBefore      Int      @default(10) @map("balance_due_days_before")
-  templateBody              String?  @map("template_body") @db.Text
-  cancellationClause        String?  @map("cancellation_clause") @db.Text
-  alertDepositUnpaidDays    Int      @default(3) @map("alert_deposit_unpaid_days")
-  alertNotAcceptedDays      Int      @default(3) @map("alert_not_accepted_days")
-  alertCompanionDepositDays Int      @default(15) @map("alert_companion_deposit_days")
-  scheduleDayStart          DateTime @default(dbgenerated("'06:00'")) @map("schedule_day_start") @db.Time(6)
-  scheduleDayEnd            DateTime @default(dbgenerated("'20:00'")) @map("schedule_day_end") @db.Time(6)
-  studioName                String?  @map("studio_name") @db.VarChar(160)
-  studioCnpj                String?  @map("studio_cnpj") @db.VarChar(18)
-  studioAddress             String?  @map("studio_address") @db.Text
-  studioRepresentative      String?  @map("studio_representative") @db.VarChar(160)
-  studioRepresentativeRg    String?  @map("studio_representative_rg") @db.VarChar(20)
-  forumCity                 String?  @map("forum_city") @db.VarChar(80)
-  forumUf                   String?  @map("forum_uf") @db.Char(2)
-  withdrawalNoticeDays      Int      @default(30) @map("withdrawal_notice_days")
-  textTitle                 String?  @map("text_title") @db.Text
-  textIntro                 String?  @map("text_intro") @db.Text
-  textParties               String?  @map("text_parties") @db.Text
-  textTrialNote             String?  @map("text_trial_note") @db.Text
-  textClauses               String?  @map("text_clauses") @db.Text
+  organizationId                String   @id @map("organization_id") @db.Uuid
+  balanceDueDaysBefore          Int      @default(10) @map("balance_due_days_before")
+  templateBody                  String?  @map("template_body") @db.Text
+  cancellationClause            String?  @map("cancellation_clause") @db.Text
+  alertDepositUnpaidDays        Int      @default(3) @map("alert_deposit_unpaid_days")
+  alertNotAcceptedDays          Int      @default(3) @map("alert_not_accepted_days")
+  alertCompanionDepositDays     Int      @default(15) @map("alert_companion_deposit_days")
+  alertGroupWithoutContractDays Int      @default(30) @map("alert_group_without_contract_days")
+  scheduleDayStart              DateTime @default(dbgenerated("'06:00'")) @map("schedule_day_start") @db.Time(6)
+  scheduleDayEnd                DateTime @default(dbgenerated("'20:00'")) @map("schedule_day_end") @db.Time(6)
+  studioName                    String?  @map("studio_name") @db.VarChar(160)
+  studioCnpj                    String?  @map("studio_cnpj") @db.VarChar(18)
+  studioAddress                 String?  @map("studio_address") @db.Text
+  studioRepresentative          String?  @map("studio_representative") @db.VarChar(160)
+  studioRepresentativeRg        String?  @map("studio_representative_rg") @db.VarChar(20)
+  forumCity                     String?  @map("forum_city") @db.VarChar(80)
+  forumUf                       String?  @map("forum_uf") @db.Char(2)
+  withdrawalNoticeDays          Int      @default(30) @map("withdrawal_notice_days")
+  textTitle                     String?  @map("text_title") @db.Text
+  textIntro                     String?  @map("text_intro") @db.Text
+  textParties                   String?  @map("text_parties") @db.Text
+  textTrialNote                 String?  @map("text_trial_note") @db.Text
+  textClauses                   String?  @map("text_clauses") @db.Text
   /// FK composta (organization_id, letterhead_sha256) -> contract_letterheads existe só no SQL.
-  letterheadSha256          String?  @map("letterhead_sha256") @db.Char(64)
+  letterheadSha256              String?  @map("letterhead_sha256") @db.Char(64)
   /// Diária vigente da assistente da noiva (09.1, D-06); vínculos antigos guardam snapshot.
-  bridalAssistantDailyRate  Decimal  @default(220.00) @map("bridal_assistant_daily_rate") @db.Decimal(12, 2)
-  updatedBy                 String?  @map("updated_by") @db.Uuid
-  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt                 DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  bridalAssistantDailyRate      Decimal  @default(220.00) @map("bridal_assistant_daily_rate") @db.Decimal(12, 2)
+  updatedBy                     String?  @map("updated_by") @db.Uuid
+  createdAt                     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   organization    Organization @relation(fields: [organizationId], references: [id])
   updatedByMember Member?      @relation("ContractSettingsUpdatedBy", fields: [updatedBy], references: [id])
@@ -993,35 +994,38 @@ model ContractSettings {
 }
 
 model BridalGroup {
-  id                  String    @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
-  organizationId      String    @map("organization_id") @db.Uuid
-  name                String    @db.VarChar(160)
-  eventDate           DateTime  @map("event_date") @db.Date
-  readyBy             DateTime? @map("ready_by") @db.Timestamptz(6)
+  id                        String    @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  organizationId            String    @map("organization_id") @db.Uuid
+  name                      String    @db.VarChar(160)
+  eventDate                 DateTime  @map("event_date") @db.Date
+  readyBy                   DateTime? @map("ready_by") @db.Timestamptz(6)
   /// "Acompanhantes prontas até" (11 D-14); null = igual ao make-off.
-  companionsReadyBy   DateTime? @map("companions_ready_by") @db.Timestamptz(6)
-  locationKind        String    @default("studio") @map("location_kind") @db.VarChar(10)
-  locationAddress     String?   @map("location_address") @db.Text
-  travelMinutesBefore Int       @default(0) @map("travel_minutes_before")
-  travelMinutesAfter  Int       @default(0) @map("travel_minutes_after")
-  status              String    @default("active") @db.VarChar(12)
-  notes               String?   @db.Text
-  cancelledAt         DateTime? @map("cancelled_at") @db.Timestamptz(6)
-  cancelReason        String?   @map("cancel_reason") @db.Text
+  companionsReadyBy         DateTime? @map("companions_ready_by") @db.Timestamptz(6)
+  locationKind              String    @default("studio") @map("location_kind") @db.VarChar(10)
+  locationAddress           String?   @map("location_address") @db.Text
+  travelMinutesBefore       Int       @default(0) @map("travel_minutes_before")
+  travelMinutesAfter        Int       @default(0) @map("travel_minutes_after")
+  status                    String    @default("active") @db.VarChar(12)
+  notes                     String?   @db.Text
+  cancelledAt               DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason              String?   @map("cancel_reason") @db.Text
   /// Pacote contratado pela noiva (opcional; soft delete do pacote mantém o vínculo).
-  packageId           String?   @map("package_id") @db.Uuid
-  eventKind           String    @default("noiva") @map("event_kind") @db.VarChar(10)
-  responsibleClientId String?   @map("responsible_client_id") @db.Uuid
+  packageId                 String?   @map("package_id") @db.Uuid
+  eventKind                 String    @default("noiva") @map("event_kind") @db.VarChar(10)
+  /// Evento dispensado de contrato no sistema (papel/avulso); silencia o alerta (quick 261217-gsc).
+  contractNotRequired       Boolean   @default(false) @map("contract_not_required")
+  contractNotRequiredReason String?   @map("contract_not_required_reason") @db.VarChar(120)
+  responsibleClientId       String?   @map("responsible_client_id") @db.Uuid
   /// Horário do evento "HH:MM" (separado de readyBy).
-  eventTime           String?   @map("event_time") @db.VarChar(5)
-  locationName        String?   @map("location_name") @db.VarChar(160)
-  createdBy           String?   @map("created_by") @db.Uuid
+  eventTime                 String?   @map("event_time") @db.VarChar(5)
+  locationName              String?   @map("location_name") @db.VarChar(160)
+  createdBy                 String?   @map("created_by") @db.Uuid
   /// Assistente da noiva vinculada (09.1); as 3 colunas assistant_* são todas nulas ou todas preenchidas.
-  assistantMemberId   String?   @map("assistant_member_id") @db.Uuid
-  assistantDailyRate  Decimal?  @map("assistant_daily_rate") @db.Decimal(12, 2)
-  assistantLinkedAt   DateTime? @map("assistant_linked_at") @db.Timestamptz(6)
-  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  assistantMemberId         String?   @map("assistant_member_id") @db.Uuid
+  assistantDailyRate        Decimal?  @map("assistant_daily_rate") @db.Decimal(12, 2)
+  assistantLinkedAt         DateTime? @map("assistant_linked_at") @db.Timestamptz(6)
+  createdAt                 DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   organization    Organization           @relation(fields: [organizationId], references: [id])
   assistant       Member?                @relation("BridalGroupAssistant", fields: [assistantMemberId], references: [id], onDelete: NoAction)

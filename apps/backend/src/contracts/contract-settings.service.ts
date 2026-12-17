@@ -47,6 +47,7 @@ export interface ContractSettingsView {
   alertDepositUnpaidDays: number;
   alertNotAcceptedDays: number;
   alertCompanionDepositDays: number;
+  alertGroupWithoutContractDays: number;
   scheduleDayStart: string;
   scheduleDayEnd: string;
   templateVariables: string[];
@@ -70,6 +71,7 @@ export interface UpdateContractSettingsInput {
   alertDepositUnpaidDays?: number | null;
   alertNotAcceptedDays?: number | null;
   alertCompanionDepositDays?: number | null;
+  alertGroupWithoutContractDays?: number | null;
   scheduleDayStart?: string | null;
   scheduleDayEnd?: string | null;
   studio?: StudioInput | null;
@@ -84,6 +86,7 @@ interface SettingsRow {
   alert_deposit_unpaid_days: number;
   alert_not_accepted_days: number;
   alert_companion_deposit_days: number;
+  alert_group_without_contract_days: number;
   day_start: string;
   day_end: string;
   studio_name: string | null;
@@ -111,6 +114,7 @@ const DEFAULTS: SettingsRow = {
   alert_deposit_unpaid_days: 3,
   alert_not_accepted_days: 3,
   alert_companion_deposit_days: 15,
+  alert_group_without_contract_days: 30,
   day_start: '06:00',
   day_end: '20:00',
   studio_name: null,
@@ -195,6 +199,7 @@ function toView(
     alertDepositUnpaidDays: r.alert_deposit_unpaid_days,
     alertNotAcceptedDays: r.alert_not_accepted_days,
     alertCompanionDepositDays: r.alert_companion_deposit_days,
+    alertGroupWithoutContractDays: r.alert_group_without_contract_days,
     scheduleDayStart: r.day_start,
     scheduleDayEnd: r.day_end,
     templateVariables: [...TEMPLATE_VARIABLES],
@@ -222,6 +227,7 @@ async function loadRow(tx: TenantPrismaClient, orgId: string): Promise<SettingsR
   const rows = await tx.$queryRaw<SettingsRow[]>`
     SELECT balance_due_days_before, template_body, cancellation_clause,
            alert_deposit_unpaid_days, alert_not_accepted_days, alert_companion_deposit_days,
+           alert_group_without_contract_days,
            to_char(schedule_day_start, 'HH24:MI') AS day_start,
            to_char(schedule_day_end, 'HH24:MI') AS day_end,
            studio_name, studio_cnpj, studio_address, studio_representative,
@@ -382,6 +388,14 @@ export class ContractSettingsService {
             'alertCompanionDepositDays',
           );
         }
+        if (input.alertGroupWithoutContractDays != null) {
+          next.alert_group_without_contract_days = checkInt(
+            input.alertGroupWithoutContractDays,
+            0,
+            365,
+            'alertGroupWithoutContractDays',
+          );
+        }
 
         if (input.withdrawalNoticeDays != null) {
           const d = input.withdrawalNoticeDays;
@@ -465,6 +479,7 @@ export class ContractSettingsService {
           alertDepositUnpaidDays: next.alert_deposit_unpaid_days,
           alertNotAcceptedDays: next.alert_not_accepted_days,
           alertCompanionDepositDays: next.alert_companion_deposit_days,
+          alertGroupWithoutContractDays: next.alert_group_without_contract_days,
           scheduleDayStart: timeToDate(next.day_start),
           scheduleDayEnd: timeToDate(next.day_end),
           studioName: next.studio_name,

@@ -2,9 +2,15 @@ import {
   buildAlertCandidates,
   type AlertCompanionInput,
   type AlertContractInput,
+  type AlertGroupInput,
 } from './alert-candidates';
 
-const settings = { depositUnpaidDays: 3, notAcceptedDays: 3, companionDepositDays: 15 };
+const settings = {
+  depositUnpaidDays: 3,
+  notAcceptedDays: 3,
+  companionDepositDays: 15,
+  groupWithoutContractDays: 30,
+};
 const TODAY = '2030-06-10';
 
 function contract(over: Partial<AlertContractInput> = {}): AlertContractInput {
@@ -30,7 +36,7 @@ function contract(over: Partial<AlertContractInput> = {}): AlertContractInput {
 }
 
 const run = (contracts: AlertContractInput[]) =>
-  buildAlertCandidates({ today: TODAY, settings, contracts, companions: [] });
+  buildAlertCandidates({ today: TODAY, settings, contracts, companions: [], groups: [] });
 
 describe('buildAlertCandidates', () => {
   it('prazo em 3 dias gera due_soon com state = data do prazo', () => {
@@ -88,7 +94,13 @@ describe('buildAlertCandidates', () => {
       hasAppointments,
     });
     const f = (c: AlertCompanionInput) =>
-      buildAlertCandidates({ today: TODAY, settings, contracts: [], companions: [c] });
+      buildAlertCandidates({
+        today: TODAY,
+        settings,
+        contracts: [],
+        companions: [c],
+        groups: [],
+      });
     const r = f(comp('2030-06-20'));
     expect(r).toHaveLength(1);
     expect(r[0].kind).toBe('bridal_companion_deposit_pending');
@@ -200,5 +212,67 @@ describe('alertas de parcela do sinal', () => {
     ]);
     expect(r[0].message.startsWith('CT-2030-001 — Mãe (debutante Filha)')).toBe(true);
     expect(r[1].message.startsWith('CT-2 — Noiva')).toBe(true);
+  });
+});
+
+describe('grupo sem contrato', () => {
+  const group = (over: Partial<AlertGroupInput> = {}): AlertGroupInput => ({
+    groupId: 'g9',
+    groupName: 'Bianca',
+    eventDate: '2030-06-25',
+    eventKind: 'noiva',
+    hasContract: false,
+    contractNotRequired: false,
+    appointmentCount: 0,
+    ...over,
+  });
+  const f = (g: AlertGroupInput) =>
+    buildAlertCandidates({
+      today: TODAY,
+      settings,
+      contracts: [],
+      companions: [],
+      groups: [g],
+    });
+
+  it('alerta dentro da janela, com state e dedupe pela data do evento', () => {
+    const r = f(group());
+    expect(r).toHaveLength(1);
+    expect(r[0].kind).toBe('bridal_group_without_contract');
+    expect(r[0].entityType).toBe('bridal_group');
+    expect(r[0].state).toBe('2030-06-25');
+    expect(r[0].dedupeKey).toBe('bridal_group_without_contract:g9:2030-06-25');
+    expect(r[0].payload.groupId).toBe('g9');
+    expect(r[0].title).toBe('Evento sem contrato em 15 dia(s)');
+    expect(r[0].message).toContain('Noiva Bianca');
+    expect(r[0].message).toContain('ainda sem agendamentos');
+  });
+
+  it('evento hoje tem título próprio e conta os agendamentos', () => {
+    const r = f(group({ eventDate: TODAY, appointmentCount: 4, eventKind: 'debutante' }));
+    expect(r[0].title).toBe('Evento hoje sem contrato');
+    expect(r[0].message).toContain('Debutante');
+    expect(r[0].message).toContain('4 atendimento(s)');
+    expect(r[0].payload.appointmentCount).toBe(4);
+  });
+
+  it('contrato, dispensa, evento passado e fora da janela não alertam', () => {
+    expect(f(group({ hasContract: true }))).toHaveLength(0);
+    expect(f(group({ contractNotRequired: true }))).toHaveLength(0);
+    expect(f(group({ eventDate: '2030-06-09' }))).toHaveLength(0);
+    expect(f(group({ eventDate: '2030-07-11' }))).toHaveLength(0);
+  });
+
+  it('janela zerada alerta só no dia do evento', () => {
+    const only = (g: AlertGroupInput) =>
+      buildAlertCandidates({
+        today: TODAY,
+        settings: { ...settings, groupWithoutContractDays: 0 },
+        contracts: [],
+        companions: [],
+        groups: [g],
+      });
+    expect(only(group({ eventDate: TODAY }))).toHaveLength(1);
+    expect(only(group({ eventDate: '2030-06-11' }))).toHaveLength(0);
   });
 });

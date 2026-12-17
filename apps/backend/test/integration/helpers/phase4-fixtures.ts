@@ -89,6 +89,8 @@ export interface InsertBridalGroupOpts {
   /** "HH:MM" */
   eventTime?: string | null;
   locationName?: string | null;
+  /** Dispensa de contrato (quick 261217-gsc): silencia bridal_group_without_contract. */
+  contractNotRequired?: boolean;
 }
 
 /** Insere grupo + noiva + acompanhantes direto no banco (sem passar pelas mutations). */
@@ -118,6 +120,7 @@ export async function insertBridalGroupRow(
       locationName: opts.locationName ?? null,
       travelMinutesBefore: opts.travelBefore ?? 0,
       travelMinutesAfter: opts.travelAfter ?? 0,
+      contractNotRequired: opts.contractNotRequired ?? false,
     },
   });
   const mkClient = (label: string) =>

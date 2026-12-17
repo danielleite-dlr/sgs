@@ -260,6 +260,55 @@ describe('BridalGroupsPage', () => {
       travelMinutesAfter: 0,
       notes: null,
       packageId: 'p1',
+      contractNotRequired: false,
+      contractNotRequiredReason: null,
+    });
+  });
+
+  // Quick 261217-gsc: dispensa de contrato por grupo (contrato em papel, evento avulso).
+  it('marca "contrato fora do sistema" e envia a dispensa com o motivo', async () => {
+    useAuthStore.setState({ roleName: 'MANAGER' });
+    let sent: { input: { group: Record<string, unknown> } } | null = null;
+    renderPage([
+      {
+        request: { query: CreateBridalGroupMutation },
+        variableMatcher: (v) => {
+          sent = v as typeof sent;
+          return true;
+        },
+        result: {
+          data: {
+            createBridalGroup: {
+              __typename: 'BridalGroupPayload',
+              group: g1,
+              errors: [],
+            },
+          },
+        },
+      },
+    ]);
+    await screen.findByText('Casamento Ana');
+    fireEvent.click(screen.getByTestId('new-group'));
+    // O motivo só aparece depois de marcar a dispensa.
+    expect(screen.queryByTestId('bg-no-contract-reason')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('bg-no-contract'));
+    fireEvent.change(await screen.findByTestId('bg-no-contract-reason'), {
+      target: { value: 'Contrato em papel de 03/2025' },
+    });
+    fireEvent.change(screen.getByTestId('bg-name'), {
+      target: { value: 'Casamento Carol' },
+    });
+    fireEvent.change(screen.getByTestId('bg-date'), {
+      target: { value: '2026-12-20' },
+    });
+    fireEvent.change(screen.getByTestId('bride-name'), {
+      target: { value: 'Carol Souza' },
+    });
+    fireEvent.click(screen.getByTestId('bg-submit'));
+    expect(await screen.findByTestId('detail-route')).toBeInTheDocument();
+    expect(sent!.input.group).toMatchObject({
+      contractNotRequired: true,
+      contractNotRequiredReason: 'Contrato em papel de 03/2025',
     });
   });
 });

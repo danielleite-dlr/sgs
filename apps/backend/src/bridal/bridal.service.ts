@@ -56,6 +56,10 @@ export interface BridalGroupFieldsInput {
   /** HH:MM; vazio = sem horário */
   eventTime?: string | null;
   locationName?: string | null;
+  /** Dispensa de contrato (quick 261217-gsc); omitido no update = mantém */
+  contractNotRequired?: boolean | null;
+  /** Motivo da dispensa; omitido = mantém, cai junto com a flag */
+  contractNotRequiredReason?: string | null;
 }
 
 export interface BridalMemberServiceInput {
@@ -140,6 +144,9 @@ interface ValidatedFields {
   eventKind: string;
   eventTime: string | null;
   locationName: string | null;
+  /** undefined = não informado (update mantém) */
+  contractNotRequired: boolean | undefined;
+  contractNotRequiredReason: string | null | undefined;
 }
 
 async function validateGroupFields(
@@ -274,6 +281,26 @@ async function validateGroupFields(
       );
     }
   }
+  // Dispensa de contrato (quick 261217-gsc): a flag caindo leva o motivo junto, para
+  // não sobrar justificativa de uma dispensa que não existe mais.
+  const notRequired =
+    input.contractNotRequired === null || input.contractNotRequired === undefined
+      ? undefined
+      : input.contractNotRequired;
+  let notRequiredReason: string | null | undefined;
+  if (notRequired === false) {
+    notRequiredReason = null;
+  } else if (input.contractNotRequiredReason !== undefined) {
+    notRequiredReason = input.contractNotRequiredReason?.trim() || null;
+    if (notRequiredReason && notRequiredReason.length > 120) {
+      throw new BridalError(
+        "INVALID_CONTRACT_WAIVER_REASON",
+        "Motivo da dispensa muito longo (máx. 120).",
+        "contractNotRequiredReason",
+      );
+    }
+  }
+
   return {
     name,
     eventDate: new Date(`${input.eventDate}T00:00:00.000Z`),
@@ -287,6 +314,8 @@ async function validateGroupFields(
     eventKind,
     eventTime,
     locationName,
+    contractNotRequired: notRequired,
+    contractNotRequiredReason: notRequiredReason,
   };
 }
 

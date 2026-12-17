@@ -167,6 +167,7 @@ const SETTINGS_FIELDS = `
   alertDepositUnpaidDays
   alertNotAcceptedDays
   alertCompanionDepositDays
+  alertGroupWithoutContractDays
   scheduleDayStart
   scheduleDayEnd
   studio {
@@ -614,6 +615,8 @@ export interface ContractSettingsData {
   alertDepositUnpaidDays: number;
   alertNotAcceptedDays: number;
   alertCompanionDepositDays: number;
+  /** Dias antes do evento em que grupo sem contrato vira alerta (quick 261217-gsc). */
+  alertGroupWithoutContractDays: number;
   scheduleDayStart: string;
   scheduleDayEnd: string;
   studio: ContractStudioData;

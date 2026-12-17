@@ -23,6 +23,8 @@ export const BRIDAL_GROUP_LIST_FIELDS = gql`
     contractId
     contractCode
     contractStatus
+    contractNotRequired
+    contractNotRequiredReason
     packageId
     packageName
     appointmentCount
@@ -348,6 +350,9 @@ export interface BridalGroupData {
   contractId: string | null;
   contractCode: string | null;
   contractStatus: string | null;
+  /** Evento dispensado de contrato no sistema (papel/avulso). */
+  contractNotRequired: boolean;
+  contractNotRequiredReason: string | null;
   packageId: string | null;
   packageName: string | null;
   appointmentCount: number;
@@ -411,6 +416,10 @@ export interface BridalGroupFieldsInput {
   notes?: string | null;
   /** omitido = mantém; null = sem pacote */
   packageId?: string | null;
+  /** Contrato fora do sistema; omitido no update = mantém */
+  contractNotRequired?: boolean;
+  /** Motivo da dispensa; cai junto quando a dispensa é desmarcada */
+  contractNotRequiredReason?: string | null;
 }
 
 export interface CreateBridalGroupInput {

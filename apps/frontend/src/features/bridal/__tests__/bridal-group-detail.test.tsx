@@ -175,11 +175,14 @@ describe('BridalGroupDetailPage', () => {
       expect(screen.queryByText('Rascunho', { exact: true })).not.toBeInTheDocument();
     });
 
-    it('sem contrato não mostra legenda de contrato', async () => {
+    // Quick 261217-gsc: sem contrato passou a dizer isso, em vez de calar.
+    it('sem contrato mostra "Sem contrato" como legenda do status', async () => {
       useAuthStore.setState({ roleName: 'MANAGER' });
       renderPage();
       expect(await screen.findAllByTestId('group-status')).toHaveLength(1);
-      expect(screen.queryByTestId('group-contract-status')).not.toBeInTheDocument();
+      expect(await screen.findByTestId('group-contract-status')).toHaveTextContent(
+        'Sem contrato',
+      );
     });
 
     it('esconde "Pronta até" sem valor e mostra o horário quando existe', async () => {

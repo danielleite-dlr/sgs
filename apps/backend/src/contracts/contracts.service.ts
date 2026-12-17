@@ -838,6 +838,13 @@ export class ContractsService {
     await replaceInstallmentsTx(tx, orgId, contract.id, plan.installments);
     await renderContractVersionTx(tx, orgId, contract.id, memberId);
     if (mode === "commit") {
+      // Quick 261217-gsc: contrato no sistema e dispensa de contrato não convivem.
+      if (group.contractNotRequired) {
+        await tx.bridalGroup.update({
+          where: { id: group.id },
+          data: { contractNotRequired: false, contractNotRequiredReason: null },
+        });
+      }
       await recordAudit(tx, {
         orgId,
         actorMemberId: memberId,

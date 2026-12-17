@@ -93,6 +93,9 @@ function SettingsForm({ settings }: { settings: ContractSettingsData }) {
   const [depositDays, setDepositDays] = useState(String(settings.alertDepositUnpaidDays));
   const [notAcceptedDays, setNotAcceptedDays] = useState(String(settings.alertNotAcceptedDays));
   const [companionDays, setCompanionDays] = useState(String(settings.alertCompanionDepositDays));
+  const [noContractDays, setNoContractDays] = useState(
+    String(settings.alertGroupWithoutContractDays),
+  );
   const [dayStart, setDayStart] = useState(settings.scheduleDayStart);
   const [dayEnd, setDayEnd] = useState(settings.scheduleDayEnd);
   const [errorMsg, setErrorMsg] = useState('');
@@ -120,6 +123,7 @@ function SettingsForm({ settings }: { settings: ContractSettingsData }) {
       alertDepositUnpaidDays: Number(depositDays),
       alertNotAcceptedDays: Number(notAcceptedDays),
       alertCompanionDepositDays: Number(companionDays),
+      alertGroupWithoutContractDays: Number(noContractDays),
       scheduleDayStart: dayStart,
       scheduleDayEnd: dayEnd,
     };
@@ -410,6 +414,19 @@ function SettingsForm({ settings }: { settings: ContractSettingsData }) {
               min={0}
               value={companionDays}
               onChange={(e) => setCompanionDays(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label htmlFor="set-no-contract-days" className="text-xs font-semibold text-neutral-700">
+              Evento sem contrato a N dias do evento
+            </Label>
+            <Input
+              id="set-no-contract-days"
+              className="mt-xs"
+              type="number"
+              min={0}
+              value={noContractDays}
+              onChange={(e) => setNoContractDays(e.target.value)}
             />
           </div>
         </div>

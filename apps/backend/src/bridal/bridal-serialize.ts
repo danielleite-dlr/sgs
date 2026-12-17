@@ -113,6 +113,8 @@ export function serializeBridalGroup(row: BridalGroupRow, extras: BridalGroupExt
     contractId: extras.contract?.id ?? null,
     contractCode: extras.contract?.code ?? null,
     contractStatus: extras.contract?.status ?? null,
+    contractNotRequired: row.contractNotRequired,
+    contractNotRequiredReason: row.contractNotRequiredReason,
     // pacote soft-deleted continua com o nome: é o histórico do que foi contratado
     packageId: row.packageId,
     packageName: row.package?.name ?? null,

@@ -42,6 +42,8 @@ export function group(p: Partial<BridalGroupData> & { id: string }): BridalGroup
     contractId: null,
     contractCode: null,
     contractStatus: null,
+    contractNotRequired: false,
+    contractNotRequiredReason: null,
     packageId: null,
     packageName: null,
     appointmentCount: 0,

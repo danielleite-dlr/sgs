@@ -211,8 +211,16 @@ export function BridalGroupsPage() {
                             ? ` — ${CONTRACT_STATUS_LABEL[g.contractStatus] ?? g.contractStatus}`
                             : ''}
                         </Badge>
+                      ) : g.contractNotRequired ? (
+                        // Dispensado: não é pendência, é escolha (quick 261217-gsc).
+                        <span
+                          className="text-neutral-600"
+                          title={g.contractNotRequiredReason ?? undefined}
+                        >
+                          Fora do sistema
+                        </span>
                       ) : (
-                        <span className="text-neutral-600">Sem contrato</span>
+                        <span className="text-warning-700">Sem contrato</span>
                       )}
                     </td>
                   </tr>

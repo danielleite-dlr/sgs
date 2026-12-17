@@ -13,6 +13,7 @@ import {
   type AlertCandidate,
   type AlertCompanionInput,
   type AlertContractInput,
+  type AlertGroupInput,
 } from './alert-candidates';
 
 export interface ContractAlertsRunResult {
@@ -155,9 +156,23 @@ export class ContractAlertsService {
               where: { status: { in: [...BLOCKING_STATUSES] } },
               select: { clientId: true, depositAmount: true },
             },
+            // Rascunho conta como contrato: já há negociação no sistema (quick 261217-gsc).
+            contracts: {
+              where: { status: { not: 'cancelled' } },
+              select: { id: true },
+            },
           },
         });
         const companions: AlertCompanionInput[] = [];
+        const groupsWithoutContract: AlertGroupInput[] = groups.map((g) => ({
+          groupId: g.id,
+          groupName: g.name,
+          eventDate: g.eventDate.toISOString().slice(0, 10),
+          eventKind: g.eventKind,
+          hasContract: g.contracts.length > 0,
+          contractNotRequired: g.contractNotRequired,
+          appointmentCount: g.appointments.length,
+        }));
         for (const g of groups) {
           for (const m of g.members) {
             const appts = g.appointments.filter((a) => a.clientId === m.clientId);
@@ -179,9 +194,11 @@ export class ContractAlertsService {
             depositUnpaidDays: cfg.alertDepositUnpaidDays,
             notAcceptedDays: cfg.alertNotAcceptedDays,
             companionDepositDays: cfg.alertCompanionDepositDays,
+            groupWithoutContractDays: cfg.alertGroupWithoutContractDays,
           },
           contracts,
           companions,
+          groups: groupsWithoutContract,
         });
 
         const baseRecipients = await tx.member.findMany({
