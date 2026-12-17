@@ -145,4 +145,36 @@ describe('ComandaPage — excluir comanda (261217-exc)', () => {
     expect(screen.queryByText('Lista de comandas')).not.toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
   });
+
+  it('o diálogo avisa que o agendamento não iniciado cai junto', async () => {
+    const user = userEvent.setup();
+    renderPage(makeComanda());
+    await user.click(await screen.findByTestId('comanda-delete'));
+    expect(
+      await screen.findByText(/Agendamento desta comanda que ainda não começou é cancelado junto/),
+    ).toBeInTheDocument();
+  });
+
+  it('atendimento em andamento volta como erro no diálogo', async () => {
+    const user = userEvent.setup();
+    renderPage(makeComanda(), [
+      deleteMock(
+        deletePayload(null, [
+          {
+            code: 'COMANDA_HAS_ACTIVE_APPOINTMENTS',
+            message:
+              'Há atendimento em andamento nesta comanda — encerre ou cancele na agenda antes de excluir.',
+          },
+        ]),
+      ),
+    ]);
+    await user.click(await screen.findByTestId('comanda-delete'));
+    await user.type(await screen.findByTestId('delete-comanda-reason'), REASON);
+    await user.click(screen.getByTestId('delete-comanda-submit'));
+
+    expect(await screen.findByTestId('delete-comanda-error')).toHaveTextContent(
+      'Há atendimento em andamento nesta comanda',
+    );
+    expect(screen.queryByText('Lista de comandas')).not.toBeInTheDocument();
+  });
 });

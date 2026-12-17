@@ -148,9 +148,13 @@ describe('quick 261217-exc - excluir comanda', () => {
     );
   });
 
-  it('comanda com agendamento ativo manda cancelar na agenda', async () => {
-    const comandaId = await openWithItem();
-    const startsAt = new Date(Date.now() + 3_600_000);
+  /** Agendamento ligado à comanda, com o item do serviço preso a ele (como a agenda cria). */
+  async function linkAppointment(
+    comandaId: string,
+    status: string,
+    offsetMinutes = 60,
+  ): Promise<string> {
+    const startsAt = new Date(Date.now() + offsetMinutes * 60_000);
     const appt = await adminPrisma.appointment.create({
       data: {
         organizationId: w.orgId,
@@ -159,23 +163,104 @@ describe('quick 261217-exc - excluir comanda', () => {
         serviceId: w.serviceId,
         startsAt,
         endsAt: new Date(startsAt.getTime() + 3_600_000),
-        status: 'scheduled',
+        status,
         comandaId,
       },
       select: { id: true },
     });
+    const item = await adminPrisma.comandaItem.findFirst({
+      where: { comandaId, appointmentId: null },
+      select: { id: true },
+    });
+    if (item) {
+      await adminPrisma.comandaItem.update({
+        where: { id: item.id },
+        data: { appointmentId: appt.id },
+      });
+    }
+    return appt.id;
+  }
+
+  it('agendamento ainda não iniciado é cancelado junto com a comanda', async () => {
+    const comandaId = await openWithItem();
+    const apptId = await linkAppointment(comandaId, 'scheduled');
+
+    const ok = (await del(w.tokens.manager, comandaId)).data.deleteComanda as Payload;
+    expect(ok.errors).toEqual([]);
+    expect(ok.comanda!.status).toBe('cancelled');
+
+    const appt = (await adminPrisma.appointment.findUnique({ where: { id: apptId } }))!;
+    expect(appt.status).toBe('cancelled');
+    expect(appt.cancelReason).toBe(REASON);
+    expect(appt.cancelledBy).toBe(w.members.manager);
+    expect(
+      (await adminPrisma.comanda.findUnique({ where: { id: comandaId } }))!.cancelReason,
+    ).toBe(REASON);
+
+    // O log conta a história dos dois lados.
+    const actions = (
+      await adminPrisma.auditLog.findMany({
+        where: { organizationId: w.orgId },
+        orderBy: { createdAt: 'asc' },
+        select: { action: true, entityId: true },
+      })
+    ).filter((a) => a.action === 'appointment.cancel' || a.action === 'comanda.delete');
+    expect(actions).toEqual([
+      { action: 'appointment.cancel', entityId: apptId },
+      { action: 'comanda.delete', entityId: comandaId },
+    ]);
+  });
+
+  it('agendamento confirmado também cai junto', async () => {
+    const comandaId = await openWithItem();
+    const apptId = await linkAppointment(comandaId, 'confirmed');
+    expect(((await del(w.tokens.manager, comandaId)).data.deleteComanda as Payload).errors).toEqual(
+      [],
+    );
+    expect((await adminPrisma.appointment.findUnique({ where: { id: apptId } }))!.status).toBe(
+      'cancelled',
+    );
+  });
+
+  it('atendimento em andamento bloqueia e não mexe na agenda', async () => {
+    const comandaId = await openWithItem();
+    const apptId = await linkAppointment(comandaId, 'in_progress');
 
     const blocked = (await del(w.tokens.manager, comandaId)).data.deleteComanda as Payload;
-    expect(blocked.errors[0].code).toBe('COMANDA_HAS_APPOINTMENTS');
+    expect(blocked.errors[0].code).toBe('COMANDA_HAS_ACTIVE_APPOINTMENTS');
+    expect(blocked.errors[0].message).toMatch(/em andamento/);
+    expect((await adminPrisma.appointment.findUnique({ where: { id: apptId } }))!.status).toBe(
+      'in_progress',
+    );
+    expect(
+      (await adminPrisma.comanda.findUnique({ where: { id: comandaId } }))!.status,
+    ).toBe('open');
 
-    // Agendamento cancelado não ocupa mais a agenda: a comanda volta a poder ser excluída.
+    // Volta a ser possível quando o atendimento sai do ar na agenda.
     await adminPrisma.appointment.update({
-      where: { id: appt.id },
-      data: { status: 'cancelled', cancelledAt: new Date() },
+      where: { id: apptId },
+      data: { status: 'scheduled' },
     });
     expect(((await del(w.tokens.manager, comandaId)).data.deleteComanda as Payload).errors).toEqual(
       [],
     );
+  });
+
+  it('agendamento já cancelado não impede nem é mexido de novo', async () => {
+    const comandaId = await openWithItem();
+    const apptId = await linkAppointment(comandaId, 'scheduled');
+    const cancelledAt = new Date('2026-12-01T12:00:00.000Z');
+    await adminPrisma.appointment.update({
+      where: { id: apptId },
+      data: { status: 'cancelled', cancelledAt, cancelReason: 'Cliente desmarcou' },
+    });
+
+    expect(((await del(w.tokens.manager, comandaId)).data.deleteComanda as Payload).errors).toEqual(
+      [],
+    );
+    const appt = (await adminPrisma.appointment.findUnique({ where: { id: apptId } }))!;
+    expect(appt.cancelReason).toBe('Cliente desmarcou');
+    expect(appt.cancelledAt!.toISOString()).toBe(cancelledAt.toISOString());
   });
 
   it('comanda fechada pede reabertura e não entra no faturamento depois de excluída', async () => {

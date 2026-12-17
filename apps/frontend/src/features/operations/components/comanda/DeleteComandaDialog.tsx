@@ -40,8 +40,9 @@ function DeleteForm({
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [remove, { loading }] = useMutation<DeleteComandaResult>(DeleteComandaMutation, {
-    // A lista de comandas precisa refletir a saída da comanda das "abertas".
-    refetchQueries: ['Comandas'],
+    // A lista de comandas perde a comanda das "abertas" e a agenda perde o
+    // agendamento que caiu junto (261217-exc).
+    refetchQueries: ['Comandas', 'Appointments'],
   });
   const valid = reason.trim().length >= MIN_REASON;
 
@@ -68,8 +69,8 @@ function DeleteForm({
         <DialogTitle>Excluir comanda {comandaCode}</DialogTitle>
         <DialogDescription>
           A comanda sai das abertas e fica como cancelada no histórico, com o motivo e quem
-          excluiu. Só é possível excluir comanda sem pagamento lançado e sem agendamento na
-          agenda.
+          excluiu. Agendamento desta comanda que ainda não começou é cancelado junto, com o
+          mesmo motivo. Atendimento em andamento ou pagamento lançado impedem a exclusão.
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-xs">

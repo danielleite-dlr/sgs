@@ -6,6 +6,7 @@ import { TenantContextService } from '../database/tenant-context.service';
 import type { TenantPrismaClient } from '../database/types';
 import type { TenantContext } from '../authz/decorators/current-tenant.decorator';
 import { AccessService } from '../authz/access/access.service';
+import { PushEventsService } from '../push/push-events.service';
 import { loadEnabledModulesTx } from '../authz/modules/module-load';
 import type { ModuleId } from '../authz/modules/module-catalog';
 import {
@@ -124,6 +125,7 @@ export class ComandasService {
   constructor(
     private readonly tenant: TenantContextService,
     private readonly access: AccessService,
+    private readonly push: PushEventsService,
   ) {}
 
   /** Trava e valida a comanda, executa `fn` e devolve a view atualizada. */
@@ -575,9 +577,12 @@ export class ComandasService {
     tenant: Pick<TenantContext, 'roleName' | 'memberId'>,
     input: { id: string; reason: string },
   ): Promise<ComandaPayload> {
+    let cancelledAppointmentIds: string[] = [];
+    let result: ComandaPayload;
     try {
-      return await this.tenant.runWithTenant(orgId, async (tx) => {
-        await deleteComandaTx(tx, orgId, tenant.memberId, input.id, input.reason);
+      result = await this.tenant.runWithTenant(orgId, async (tx) => {
+        const r = await deleteComandaTx(tx, orgId, tenant.memberId, input.id, input.reason);
+        cancelledAppointmentIds = r.cancelledAppointmentIds;
         return {
           comanda: scopeCommissions(await loadComandaView(tx, input.id), tenant),
           errors: [],
@@ -586,6 +591,20 @@ export class ComandasService {
     } catch (e) {
       return fail(e);
     }
+    // Mesmo aviso do cancelamento pela agenda, e só depois do commit (fase 7).
+    if (cancelledAppointmentIds.length > 0) {
+      try {
+        this.push.enqueue({
+          kind: 'appointment.cancelled',
+          orgId,
+          actorMemberId: tenant.memberId,
+          appointmentIds: cancelledAppointmentIds,
+        });
+      } catch {
+        // PushEventsService já não lança; isto é só cinto de segurança.
+      }
+    }
+    return result;
   }
 
   /** Fase 12.1 (D-04): cria/altera o desconto da comanda aberta; mesma permissão do D-03. */

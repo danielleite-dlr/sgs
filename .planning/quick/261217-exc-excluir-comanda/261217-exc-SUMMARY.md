@@ -34,30 +34,41 @@ em `audit_log` (`comanda.delete`). Nada sai do banco.
    apontando para nada. O status `cancelled` já existia (era preenchido só pelo cancelamento
    de agendamento) e a lista de comandas já tem o filtro "Canceladas" — a exclusão reaproveita
    o caminho que o sistema já conhece.
-2. **Só comanda aberta, limpa.** `closed` → `COMANDA_CLOSED` ("Reabra a comanda antes de
-   excluir"), porque o fechamento já gravou faturamento, comissão, estoque e caixa; com
-   pagamento → `COMANDA_HAS_PAYMENTS`; com agendamento que ocupa a agenda
-   (`scheduled/confirmed/in_progress/completed`) → `COMANDA_HAS_APPOINTMENTS` ("cancele o
-   agendamento na agenda"), senão sobraria agendamento apontando para comanda excluída e sem
-   como fechar. Mesmas regras que `releaseComandaTx` já aplica no cancelamento de agendamento.
-3. **Permissão própria `comanda.delete`**, no nível de `comanda.reopen` (a outra ação que
+2. **Só comanda aberta, sem pagamento.** `closed` → `COMANDA_CLOSED` ("Reabra a comanda antes
+   de excluir"), porque o fechamento já gravou faturamento, comissão, estoque e caixa; com
+   pagamento → `COMANDA_HAS_PAYMENTS`.
+3. **Agendamento não iniciado cai junto (2ª rodada).** A 1ª versão bloqueava qualquer
+   agendamento ligado e mandava cancelar na agenda; na prática isso era um beco para a comanda
+   que nasceu da agenda, que é o caso comum. Agora: `scheduled` e `confirmed` são cancelados
+   junto, com o mesmo motivo, pelo mesmo caminho da agenda (`cancelAppointmentTx` →
+   `releaseComandaTx`), cada um com seu audit `appointment.cancel` e com o push
+   `appointment.cancelled` depois do commit, igual ao cancelamento pela agenda.
+   `in_progress` e `completed` continuam bloqueando (`COMANDA_HAS_ACTIVE_APPOINTMENTS`):
+   encerrar atendimento é decisão da agenda, não do caixa. Agendamento já cancelado não entra
+   na conta nem é tocado de novo.
+4. **Permissão própria `comanda.delete`**, no nível de `comanda.reopen` (a outra ação que
    desfaz): Administrador e Gerente. Atendente só por ajuste de acesso, via o item "Comandas".
-4. **Sinal não é tocado**: já é crédito da cliente (D-03/D-15).
-5. **Itens ficam no banco.** A comanda cancelada guarda itens, desconto e histórico; todas as
+5. **Sinal não é tocado**: já é crédito da cliente (D-03/D-15).
+6. **Itens ficam no banco.** A comanda cancelada guarda itens, desconto e histórico; todas as
    consultas de dinheiro filtram por status (`closed` no faturamento/ficha, `open` na previsão
    e no reaproveitamento de comanda), então a comanda excluída some sozinha dos relatórios.
 
 ## Verificação
 
-- `npx jest --config jest.config.ts` — 88 suítes, 1068 testes, todos passando.
+- `npx jest --config jest.config.ts` — 88 suítes, 1072 testes, todos passando (11 do
+  `comanda-delete.spec.ts`).
 - `npx jest --config jest-integration.config.ts --runInBand quick-261217-exc-excluir-comanda` —
-  5 testes: atendente recusado; gerente exclui com motivo + auditoria; motivo obrigatório e
-  segunda exclusão recusada; pagamento bloqueia até ser removido; agendamento ativo bloqueia e
-  libera quando cancelado; comanda fechada pede reabertura e, depois de excluída, sai do
+  8 testes: atendente recusado; gerente exclui com motivo + auditoria; motivo obrigatório e
+  segunda exclusão recusada; pagamento bloqueia até ser removido; agendamento `scheduled` e
+  `confirmed` caem junto (status, motivo, autor e os dois audits na ordem); `in_progress`
+  bloqueia sem mexer na agenda e libera quando volta a `scheduled`; agendamento já cancelado
+  não impede nem é reescrito; comanda fechada pede reabertura e, depois de excluída, sai do
   faturamento e da lista de abertas.
-- Integração de regressão: `phase3-comanda-{open,close,reopen,payments}` (43 testes),
-  `phase10-access-guard`, `phase10-ops-access`, `phase13-module-guard`,
-  `phase13-modules-schema`, `phase3-rls-rbac` — verdes.
+- Integração de regressão: `phase3-comanda-{open,close,reopen,payments}`,
+  `phase3-appointments-lifecycle`, `phase3-visit`, `phase3-deposit-cancel`,
+  `quick-261124-owd-comanda-unica`, `phase4-bridal-schedule`, `phase10-access-guard`,
+  `phase10-ops-access`, `phase13-module-guard`, `phase13-modules-schema`,
+  `phase3-rls-rbac` — verdes.
 - `npx vitest run src/features/operations` — 69 arquivos, 505 testes.
 - `npx tsc --noEmit` nos dois apps.
 - `prisma migrate deploy` aplicado no Postgres de dev; `role_permissions` com
