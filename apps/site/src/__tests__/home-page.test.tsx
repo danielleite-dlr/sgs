@@ -1,7 +1,13 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import HomePage from '@/pages/HomePage';
+
+// Rede de segurança: um teste que estoure o tempo com relógio falso deixaria
+// todos os seguintes pendurados, porque o `finally` dele não chega a rodar.
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('Home do site', () => {
   it('abre com a promessa principal e os dois botões do topo', () => {
@@ -78,6 +84,34 @@ describe('Carrossel de funcionalidades', () => {
     expect(abas.filter((a) => a.getAttribute('aria-selected') === 'true')).toHaveLength(1);
     expect(screen.getByRole('heading', { name: /Toda a equipe numa tela só\./i })).toBeInTheDocument();
     expect(screen.getByText('1 / 6')).toBeInTheDocument();
+  });
+
+  it('passa de aba sozinho a cada 3 segundos', () => {
+    vi.useFakeTimers();
+    try {
+      render(<HomePage />);
+      expect(screen.getByRole('tab', { name: 'Agenda' })).toHaveAttribute('aria-selected', 'true');
+      act(() => vi.advanceTimersByTime(3000));
+      expect(screen.getByRole('tab', { name: 'Noivas e eventos' })).toHaveAttribute('aria-selected', 'true');
+      act(() => vi.advanceTimersByTime(3000));
+      expect(screen.getByRole('tab', { name: 'Contratos' })).toHaveAttribute('aria-selected', 'true');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('para de passar sozinho depois que a pessoa escolhe uma aba', () => {
+    vi.useFakeTimers();
+    try {
+      render(<HomePage />);
+      // fireEvent não leva ponteiro nem foco junto, então o que segura o giro
+      // aqui é a escolha da aba, e não a pausa de quem está com o mouse em cima.
+      fireEvent.click(screen.getByRole('tab', { name: 'Financeiro' }));
+      act(() => vi.advanceTimersByTime(9000));
+      expect(screen.getByRole('tab', { name: 'Financeiro' })).toHaveAttribute('aria-selected', 'true');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('troca de tela ao clicar numa aba', async () => {

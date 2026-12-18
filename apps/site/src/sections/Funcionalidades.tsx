@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Slide } from '@/components/Slide';
 import { FOCUS, SectionHead, WRAP } from '@/components/ui';
 import { AgendaMock } from './mocks/AgendaMock';
@@ -102,16 +102,35 @@ const ABAS: Aba[] = [
 const SETA =
   `inline-flex size-12 items-center justify-center rounded-full border border-gb-line bg-white text-gb-ink hover:bg-gb-wash ${FOCUS}`;
 
+/** De quanto em quanto tempo o carrossel troca de aba sozinho. */
+const INTERVALO = 3000;
+
 export function Funcionalidades() {
   const [atual, setAtual] = useState(0);
+  /**
+   * O giro para de vez assim que a pessoa escolhe uma aba: puxar a tela de quem
+   * acabou de pedir para ver outra coisa é pior do que não girar. Enquanto ela
+   * só lê, pausa com o ponteiro ou o foco dentro do carrossel.
+   */
+  const [girando, setGirando] = useState(true);
+  const [pausado, setPausado] = useState(false);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const total = ABAS.length;
 
   const ir = (i: number, foco = false) => {
     const proximo = (i + total) % total;
+    setGirando(false);
     setAtual(proximo);
     if (foco) tabs.current[proximo]?.focus();
   };
+
+  useEffect(() => {
+    if (!girando || pausado) return;
+    // Quem pediu menos movimento no sistema não recebe tela trocando sozinha.
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const relogio = window.setInterval(() => setAtual((i) => (i + 1) % total), INTERVALO);
+    return () => window.clearInterval(relogio);
+  }, [girando, pausado, total]);
 
   const aoTeclar = (e: React.KeyboardEvent) => {
     const mapa: Record<string, number> = {
@@ -138,7 +157,13 @@ export function Funcionalidades() {
           </p>
         </SectionHead>
 
-        <div className="flex flex-col gap-10">
+        <div
+          className="flex flex-col gap-10"
+          onMouseEnter={() => setPausado(true)}
+          onMouseLeave={() => setPausado(false)}
+          onFocus={() => setPausado(true)}
+          onBlur={() => setPausado(false)}
+        >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div role="tablist" aria-label="Funcionalidades" className="flex flex-wrap gap-2" onKeyDown={aoTeclar}>
               {ABAS.map((a, i) => (
@@ -182,7 +207,14 @@ export function Funcionalidades() {
             </div>
           </div>
 
-          <div id={`painel-${aba.id}`} role="tabpanel" aria-labelledby={`aba-${aba.id}`} tabIndex={0} className={`rounded-sm ${FOCUS}`}>
+          <div
+            id={`painel-${aba.id}`}
+            role="tabpanel"
+            aria-labelledby={`aba-${aba.id}`}
+            aria-live={girando && !pausado ? 'off' : 'polite'}
+            tabIndex={0}
+            className={`rounded-sm ${FOCUS}`}
+          >
             <Slide titulo={aba.titulo} texto={aba.texto} itens={aba.itens}>
               <Tela />
             </Slide>
