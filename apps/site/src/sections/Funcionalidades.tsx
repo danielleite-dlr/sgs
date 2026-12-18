@@ -148,7 +148,7 @@ export function Funcionalidades() {
   const Tela = aba.tela;
 
   return (
-    <section id="funcionalidades" className="bg-gb-wash py-[120px]">
+    <section id="funcionalidades" className="bg-gb-wash py-[80px]">
       <div className={`${WRAP} flex flex-col gap-12`}>
         <SectionHead overline="Funcionalidades" title="Tudo que o balcão faz no papel, aqui faz sozinho.">
           <p className="m-0 text-lg leading-relaxed text-gb-body">

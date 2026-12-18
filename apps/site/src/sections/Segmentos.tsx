@@ -46,7 +46,7 @@ const SEGMENTOS = [
 
 export function Segmentos() {
   return (
-    <section id="segmentos" className="py-[120px]">
+    <section id="segmentos" className="py-[80px]">
       <div className={`${WRAP} flex flex-col gap-12`}>
         <SectionHead overline="Para quem é" title="Cada negócio de beleza tem seu ritmo." />
         <div className="flex flex-wrap gap-4">

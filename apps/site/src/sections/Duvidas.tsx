@@ -26,7 +26,7 @@ const PERGUNTAS = [
 
 export function Duvidas() {
   return (
-    <section id="duvidas" className="pb-[120px]">
+    <section id="duvidas" className="pb-[80px]">
       <div className={`${WRAP} flex flex-col gap-12`}>
         <SectionHead overline="Dúvidas" title="Perguntas frequentes." />
         <div>

@@ -6,7 +6,7 @@ import { WRAP } from '@/components/ui';
  */
 export function Depoimentos() {
   return (
-    <section className="pb-[120px]">
+    <section className="pb-[80px]">
       <div className={WRAP}>
         <div className="flex flex-col gap-2 rounded-[20px] border border-dashed border-primary-300 p-10 text-center">
           <p className="m-0 font-display text-lg font-medium text-gb-ink">

@@ -6,7 +6,7 @@ import recepcao from '@/assets/img/recepcao.jpg';
 
 export function Historia() {
   return (
-    <section className="pb-[120px]">
+    <section className="pb-[80px]">
       <div className={`${WRAP} flex flex-wrap items-center gap-14`}>
         <div className="flex min-w-0 flex-[1_1_420px] items-end gap-5">
           <div className="min-w-0 flex-[1.4]">

@@ -29,7 +29,7 @@ const PLANOS = [
 
 export function Planos() {
   return (
-    <section id="planos" className="bg-gb-wash py-[120px]">
+    <section id="planos" className="bg-gb-wash py-[80px]">
       <div className={`${WRAP} flex flex-col gap-12`}>
         <div className="mx-auto flex max-w-[640px] flex-col items-center gap-4 text-center">
           <div className={OVERLINE}>Planos</div>

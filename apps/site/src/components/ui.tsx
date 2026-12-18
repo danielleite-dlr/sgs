@@ -42,7 +42,7 @@ export const H3 = 'font-display text-lg font-semibold text-gb-ink';
 export const OVERLINE =
   'text-[13px] font-bold uppercase tracking-[0.1em] text-primary';
 export const LEAD = 'm-0 text-lg leading-relaxed text-gb-body';
-export const SECTION = 'py-[120px]';
+export const SECTION = 'py-[80px]';
 export const CARD = 'rounded-2xl border border-gb-line bg-white';
 
 export function SectionHead({
