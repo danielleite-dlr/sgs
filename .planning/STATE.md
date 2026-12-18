@@ -391,7 +391,7 @@ Recent decisions affecting current work:
 | 261217-dat | Mudar a data de um atendimento já agendado pelo painel da agenda (leva a visita da comanda junto; sozinho, migra para a comanda do dia de destino) | 2026-12-17 | e7c603a | [261217-dat-mudar-a-data-do-atendimento](./quick/261217-dat-mudar-a-data-do-atendimento/) |
 | 261217-gsc | Alerta `bridal_group_without_contract` (grupo ativo, evento dentro de N dias, sem contrato) com dispensa por grupo "contrato fora do sistema" + motivo; createContract limpa a dispensa | 2026-12-17 | 39829bf | [261217-gsc-grupo-sem-contrato-alerta-e-flag](./quick/261217-gsc-grupo-sem-contrato-alerta-e-flag/) |
 | 261217-exc | Excluir comanda (soft delete: vira cancelada com motivo e log); agendamento não iniciado cai junto, atendimento em andamento bloqueia; permissão comanda.delete para Admin e Gerente, liberável por pessoa pelo item de acesso 'Excluir comanda' | 2026-12-17 | 399b89d, 1fc9844, a080e0f, c319120, 918abd8 | [261217-exc-excluir-comanda](./quick/261217-exc-excluir-comanda/) |
-| 261217-pub | Listas do catálogo: e-mail sob o nome em Profissionais (telefone sem quebra) e, em Pacotes e Serviços, busca por nome, campo Público (noiva/debutante/social) com filtro e ícones de ação no lugar dos 3 pontinhos | 2026-12-17 | 4a6aae5 | [261217-pub-listas-do-catalogo](./quick/261217-pub-listas-do-catalogo/) |
+| 261217-pub | Listas do catálogo: e-mail sob o nome em Profissionais (telefone sem quebra) e, em Pacotes e Serviços, busca por nome, campo Público (noiva/debutante/social) com filtro e ícones de ação no lugar dos 3 pontinhos | 2026-12-17 | 4a6aae5, b61c06a | [261217-pub-listas-do-catalogo](./quick/261217-pub-listas-do-catalogo/) |
 
 ## Session Continuity
 
