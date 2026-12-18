@@ -8,13 +8,11 @@ import type { ReactNode } from 'react';
 export const WRAP = 'mx-auto w-full max-w-[1200px] px-6';
 
 /**
- * Onde mora o sistema. O material aprovado mandava "Entrar" para a âncora `#entrar`,
- * que não leva a lugar nenhum. Sai por env porque no 15-12 o sistema vai para
- * app.<domínio próprio>.
+ * "Entrar" vai para /login no próprio host; o nginx redireciona para onde o sistema
+ * mora (hoje sgs.*, ver infra/nginx/gestorbeauty-site.conf). Assim o site não carrega
+ * o domínio do sistema dentro do build e nada precisa ser recompilado no 15-12.
  */
-export const URL_SISTEMA =
-  import.meta.env.VITE_URL_SISTEMA ?? 'https://sgs.jessicaseixasmakeup.com.br';
-export const URL_LOGIN = `${URL_SISTEMA}/login`;
+export const URL_LOGIN = '/login';
 
 /** O material não define foco visível; sem isso ninguém navega a página pelo teclado. */
 export const FOCUS =

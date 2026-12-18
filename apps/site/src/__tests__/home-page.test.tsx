@@ -64,7 +64,7 @@ describe('Home do site', () => {
     const cabecalho = screen.getByRole('banner');
     expect(within(cabecalho).getByRole('link', { name: 'Entrar' })).toHaveAttribute(
       'href',
-      'https://sgs.jessicaseixasmakeup.com.br/login',
+      '/login',
     );
     expect(within(cabecalho).getByRole('link', { name: 'Testar grátis' })).toHaveAttribute('href', '#teste');
   });
