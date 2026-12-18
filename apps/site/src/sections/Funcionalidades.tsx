@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Slide, type Destaque } from '@/components/Slide';
+import { Slide } from '@/components/Slide';
 import { FOCUS, SectionHead, WRAP } from '@/components/ui';
 import { AgendaMock } from './mocks/AgendaMock';
 import { AnamneseMock } from './mocks/AnamneseMock';
@@ -14,7 +14,6 @@ interface Aba {
   titulo: string;
   texto: string;
   itens: string[];
-  destaques: Destaque[];
   tela: () => ReactNode;
 }
 
@@ -25,11 +24,11 @@ const ABAS: Aba[] = [
     titulo: 'Toda a equipe numa tela só.',
     texto:
       'Cada profissional tem sua coluna, com cores por pessoa e a linha do horário atual. Dá para ver o buraco na agenda antes da cliente ligar.',
-    itens: ['Visão por dia e por semana', 'Bloqueio de horário', 'Busca de clientes do dia'],
-    destaques: [
-      { icone: 'calendario', titulo: 'Dia ou semana', texto: 'Troque a visão com um clique e veja a ocupação de cada cadeira.' },
-      { icone: 'sino', titulo: 'Bloqueio de horário', texto: 'Almoço, folga ou curso fora da agenda sem apagar nada.' },
-      { icone: 'documento', titulo: 'Cores por profissional', texto: 'Cada pessoa da equipe com a sua cor, fácil de achar no meio do dia.' },
+    itens: [
+      'Visão por dia e por semana',
+      'Bloqueio de horário',
+      'Busca de clientes do dia',
+      'Cores por profissional',
     ],
     tela: AgendaMock,
   },
@@ -43,11 +42,8 @@ const ABAS: Aba[] = [
       'Cronograma do dia do evento',
       'Assistente da noiva com diária',
       'Agenda refeita com IA em um clique',
-    ],
-    destaques: [
-      { icone: 'coracao', titulo: 'Grupo da noiva', texto: 'Noiva, madrinhas, mãe e convidadas num cadastro só.' },
-      { icone: 'calendario', titulo: 'Agenda com IA', texto: 'Os horários do dia do casamento distribuídos entre as profissionais.' },
-      { icone: 'check', titulo: 'Teste da noiva', texto: 'Prova de make e penteado marcada e acompanhada.' },
+      'Noiva, madrinhas e convidadas num cadastro só',
+      'Prova de make e penteado marcada',
     ],
     tela: NoivasMock,
   },
@@ -61,11 +57,7 @@ const ABAS: Aba[] = [
       'Aceite do contrato pela cliente',
       'Alerta de vencimento em 3 dias',
       'Quitado, vencido ou aguardando',
-    ],
-    destaques: [
-      { icone: 'grafico', titulo: 'Sinal e parcelas', texto: 'Quanto entrou, quanto falta e quando vence.' },
-      { icone: 'documento', titulo: 'Aceite digital', texto: 'A noiva aceita o contrato sem papel.' },
-      { icone: 'sino', titulo: 'Filtros por situação', texto: 'Entrada pendente, vence em 3 dias, vencidos e quitados.' },
+      'Sinal, parcelas e saldo a receber',
     ],
     tela: ContratosMock,
   },
@@ -75,11 +67,11 @@ const ABAS: Aba[] = [
     titulo: 'Nenhum orçamento esquecido no WhatsApp.',
     texto:
       'Os pedidos de orçamento viram cards num funil, da prospecção à negociação. O card fica vermelho quando a conversa esfria.',
-    itens: ['Leads vindos do WhatsApp', 'Valor em aberto por etapa', 'Alerta de dias sem interação'],
-    destaques: [
-      { icone: 'moeda', titulo: 'Funil de orçamentos', texto: 'Prospecção, pacote enviado e negociação lado a lado.' },
-      { icone: 'cartao', titulo: 'Leads do WhatsApp', texto: 'O pedido que chega na conversa vira card no funil.' },
-      { icone: 'sino', titulo: 'Alerta de conversa parada', texto: 'O card fica vermelho quando passa dias sem resposta.' },
+    itens: [
+      'Leads vindos do WhatsApp',
+      'Valor em aberto por etapa',
+      'Alerta de dias sem interação',
+      'Funil da prospecção à negociação',
     ],
     tela: ComercialMock,
   },
@@ -94,11 +86,6 @@ const ABAS: Aba[] = [
       'Acesso restrito, como a LGPD pede para dado de saúde',
       'Histórico de quem atualizou e quando',
     ],
-    destaques: [
-      { icone: 'sino', titulo: 'Alerta na hora certa', texto: 'Alergias e restrições aparecem antes do procedimento começar.' },
-      { icone: 'documento', titulo: 'Dado protegido', texto: 'Só quem tem permissão abre a anamnese.' },
-      { icone: 'check', titulo: 'Sempre atualizada', texto: 'Registro de quem alterou a ficha e quando.' },
-    ],
     tela: AnamneseMock,
   },
   {
@@ -108,11 +95,6 @@ const ABAS: Aba[] = [
     texto:
       'A previsão de caixa junta comandas, parcelas de contrato e custos da equipe, semana a semana.',
     itens: ['Entradas e saídas previstas', 'Custo profissional e operacional', 'Valores em atraso destacados'],
-    destaques: [
-      { icone: 'grafico', titulo: 'Previsão de caixa', texto: 'Entradas e saídas das próximas semanas.' },
-      { icone: 'moeda', titulo: 'Custos da equipe', texto: 'Custo profissional, operacional e fixo separados.' },
-      { icone: 'sino', titulo: 'Atrasos em destaque', texto: 'Valores vencidos aparecem antes do saldo.' },
-    ],
     tela: FinanceiroMock,
   },
 ];
@@ -201,7 +183,7 @@ export function Funcionalidades() {
           </div>
 
           <div id={`painel-${aba.id}`} role="tabpanel" aria-labelledby={`aba-${aba.id}`} tabIndex={0} className={`rounded-sm ${FOCUS}`}>
-            <Slide titulo={aba.titulo} texto={aba.texto} itens={aba.itens} destaques={aba.destaques}>
+            <Slide titulo={aba.titulo} texto={aba.texto} itens={aba.itens}>
               <Tela />
             </Slide>
           </div>

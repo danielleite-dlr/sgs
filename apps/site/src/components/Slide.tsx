@@ -1,23 +1,16 @@
 import type { ReactNode } from 'react';
-import { Icone, type NomeIcone } from './Icone';
+import { Icone } from './Icone';
 import { BTN_PRIMARY } from './ui';
-
-export interface Destaque {
-  icone: NomeIcone;
-  titulo: string;
-  texto: string;
-}
 
 export interface SlideProps {
   titulo: string;
   texto: string;
   itens: string[];
-  destaques: Destaque[];
   children: ReactNode;
 }
 
-/** Estrutura comum dos slides de funcionalidade: texto + tela de exemplo + 3 destaques. */
-export function Slide({ titulo, texto, itens, destaques, children }: SlideProps) {
+/** Estrutura comum dos slides de funcionalidade: texto com a lista + tela de exemplo. */
+export function Slide({ titulo, texto, itens, children }: SlideProps) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-12">
@@ -41,19 +34,6 @@ export function Slide({ titulo, texto, itens, destaques, children }: SlideProps)
           </div>
         </div>
         <div className="min-w-0 flex-[1.6_1_520px]">{children}</div>
-      </div>
-      <div className="mt-12 flex flex-wrap gap-10 border-t border-gb-line pt-12">
-        {destaques.map((d) => (
-          <div key={d.titulo} className="flex min-w-0 flex-[1_1_240px] flex-col gap-2.5">
-            <div className="flex size-11 items-center justify-center rounded-lg bg-gb-lilac">
-              <Icone nome={d.icone} />
-            </div>
-            <h4 className="m-0 font-display text-lg font-bold leading-[1.1] tracking-[-0.03em] text-gb-ink">
-              {d.titulo}
-            </h4>
-            <p className="m-0 text-[15px] leading-relaxed text-gb-body">{d.texto}</p>
-          </div>
-        ))}
       </div>
     </>
   );
