@@ -152,8 +152,8 @@ services:
   # ─── Frontend (build Vite servido por nginx) ─────────────────────────────────
   frontend:
     build:
-      context: ./apps/frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/frontend/Dockerfile
       target: production
       # Sem VITE_API_URL de propósito: o Apollo cai no fallback same-origin
       # ('/graphql', ver apps/frontend/src/infrastructure/apollo/client.ts) e o

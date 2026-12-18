@@ -136,8 +136,8 @@ services:
   # ─── Frontend (React + Vite) ──────────────────────────────────────────────────
   frontend:
     build:
-      context: ./apps/frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/frontend/Dockerfile
       target: development
     container_name: sgs_frontend
     restart: unless-stopped

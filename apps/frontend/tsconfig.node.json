@@ -2,6 +2,12 @@
   "compilerOptions": {
     "composite": true,
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    // As declarações deste projeto são descartáveis; sem outDir o tsc grava o .d.ts
+    // ao lado do preset, em packages/shared.
+    "outDir": "./node_modules/.tmp/node-types",
+    // O preset de marca mora fora desta pasta (packages/shared): a raiz do projeto
+    // é o monorepo, senão o tsc recusa o arquivo por estar fora do rootDir.
+    "rootDir": "../..",
     "target": "ES2022",
     "lib": ["ES2022"],
     "module": "ESNext",
@@ -14,5 +20,9 @@
     "moduleDetection": "force",
     "emitDeclarationOnly": true
   },
-  "include": ["vite.config.ts", "tailwind.config.ts"]
+  "include": [
+    "vite.config.ts",
+    "tailwind.config.ts",
+    "../../packages/shared/tailwind-preset.ts"
+  ]
 }

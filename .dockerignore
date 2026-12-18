@@ -1,0 +1,18 @@
+# Contexto de build da raiz do monorepo (apps/frontend e apps/site).
+# Sem isto, o node_modules do host é copiado por cima do que a imagem instalou.
+**/node_modules
+**/dist
+**/.git
+**/*.log
+**/.DS_Store
+
+# Segredos nunca entram em imagem.
+.env
+.env.*
+!.env.staging.example
+
+# Peso morto para o build do front e do site.
+.planning
+docs
+apps/mobile
+apps/e2e

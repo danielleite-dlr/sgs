@@ -1,5 +1,3 @@
-import type { Config } from 'tailwindcss';
-
 /**
  * Paleta da marca Gestor Beauty, compartilhada pelo sistema (`apps/frontend`) e pelo
  * site institucional (`apps/site`). Uma cor muda aqui e vale nos dois.
@@ -7,9 +5,12 @@ import type { Config } from 'tailwindcss';
  * Só cores. Raio, sombra e tipografia continuam em cada app: o sistema achata sombra e
  * raio pelo design system (D-26), o site precisa das sombras e dos cantos do material
  * aprovado da página de vendas.
+ *
+ * Sem `import type { Config } from 'tailwindcss'` de propósito: o preset é compilado
+ * dentro de cada app (e copiado para dentro da imagem no build), e exigir os tipos do
+ * tailwind onde ele mora quebraria o `tsc -b`.
  */
 const preset = {
-  content: [],
   theme: {
     extend: {
       colors: {
@@ -106,6 +107,6 @@ const preset = {
       },
     },
   },
-} satisfies Config;
+};
 
 export default preset;
