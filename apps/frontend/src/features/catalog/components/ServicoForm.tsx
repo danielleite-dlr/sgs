@@ -30,6 +30,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
+import { AUDIENCES, AUDIENCE_LABEL, NO_AUDIENCE } from '../audience';
 import { toast } from 'sonner';
 import { CategoriesQuery } from '../api/categorias.api';
 import type { CategoriesQueryResult } from '../api/categorias.api';
@@ -92,6 +93,8 @@ const schema = z.object({
   categoryId: z.string().min(1, 'Selecione uma categoria.'),
   basePrice: priceSchema,
   defaultDurationMinutes: z.coerce.number().int().positive('Duração inválida.'),
+  /** Público: '' quando não definido. */
+  audience: z.string(),
   pricingVariants: z.array(variantSchema).default([]),
 });
 
@@ -105,6 +108,7 @@ export interface ServicoFormInitial {
   categoryId: string;
   basePrice: string;
   defaultDurationMinutes: number;
+  audience?: string | null;
   pricingVariants: Array<{
     name: string;
     durationMinutes: number;
@@ -178,6 +182,7 @@ export function ServicoForm({
           categoryId: initial.categoryId,
           basePrice: formatCurrencyDisplay(initial.basePrice),
           defaultDurationMinutes: initial.defaultDurationMinutes,
+          audience: initial.audience ?? '',
           pricingVariants: initial.pricingVariants.map((v) => ({
             name: v.name,
             durationMinutes: v.durationMinutes,
@@ -191,6 +196,7 @@ export function ServicoForm({
           categoryId: '',
           basePrice: '',
           defaultDurationMinutes: 60,
+          audience: '',
           pricingVariants: [],
         },
     mode: 'onBlur',
@@ -222,6 +228,7 @@ export function ServicoForm({
         categoryId: values.categoryId,
         basePrice: unmaskCurrency(values.basePrice),
         defaultDurationMinutes: values.defaultDurationMinutes,
+        audience: values.audience || null,
         pricingVariants: values.pricingVariants.map((v) => ({
           name: v.name,
           durationMinutes: v.durationMinutes,
@@ -414,6 +421,36 @@ export function ServicoForm({
               )}
             />
           </div>
+
+          {/* Público (quick 261217-pub): alimenta o filtro da lista de serviços */}
+          <FormField
+            control={form.control}
+            name="audience"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Público</FormLabel>
+                <Select
+                  onValueChange={(v) => field.onChange(v === NO_AUDIENCE ? '' : v)}
+                  value={field.value || NO_AUDIENCE}
+                >
+                  <FormControl>
+                    <SelectTrigger data-testid="servico-audience">
+                      <SelectValue />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value={NO_AUDIENCE}>Não definido</SelectItem>
+                    {AUDIENCES.map((a) => (
+                      <SelectItem key={a} value={a}>
+                        {AUDIENCE_LABEL[a]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
           {/* Separator before pricing variants section */}
           <Separator />

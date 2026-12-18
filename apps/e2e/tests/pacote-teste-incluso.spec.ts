@@ -37,8 +37,10 @@ test.describe('Pacote com "Inclui teste": contrato divide o serviço em teste + 
 
     // ---- cadastro do pacote: liga "Inclui teste" no serviço ----
     await page.goto('/catalogo/pacotes');
-    await page.getByRole('row', { name: new RegExp(pkg.name) }).getByRole('button', { name: 'Ações' }).click();
-    await page.getByRole('menuitem', { name: 'Editar' }).click();
+    await page
+      .getByRole('row', { name: new RegExp(pkg.name) })
+      .getByRole('button', { name: /^Editar/ })
+      .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Editar pacote' })).toBeVisible();
     const trial = dialog
@@ -50,8 +52,10 @@ test.describe('Pacote com "Inclui teste": contrato divide o serviço em teste + 
     await expect(dialog).toBeHidden();
 
     // reabrir confirma que a marca foi gravada
-    await page.getByRole('row', { name: new RegExp(pkg.name) }).getByRole('button', { name: 'Ações' }).click();
-    await page.getByRole('menuitem', { name: 'Editar' }).click();
+    await page
+      .getByRole('row', { name: new RegExp(pkg.name) })
+      .getByRole('button', { name: /^Editar/ })
+      .click();
     await expect(
       page
         .getByRole('dialog')

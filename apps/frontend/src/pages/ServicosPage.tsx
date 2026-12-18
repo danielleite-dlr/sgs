@@ -1,24 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation } from '@apollo/client';
-import { Scissors, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { Scissors, Pencil, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { DataTable } from '@/components/ui/data-table';
 import { EntityAvatar } from '@/components/ui/entity-avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { matchesSearch } from '@/lib/search-text';
+import { ALL_AUDIENCES, matchesAudience } from '@/features/catalog/audience';
+import { AudienceFilter } from '@/features/catalog/components/AudienceFilter';
+import { AudienceBadge } from '@/features/catalog/components/AudienceBadge';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import {
   ServicesQuery,
@@ -48,6 +47,7 @@ interface ServiceRow {
   basePrice: string;
   defaultDurationMinutes: number;
   coverImageUrl: string | null;
+  audience: string | null;
   variantCount: number;
   initial: ServicoFormInitial;
 }
@@ -87,6 +87,8 @@ export function ServicosPage() {
   });
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [search, setSearch] = useState('');
+  const [audience, setAudience] = useState<string>(ALL_AUDIENCES);
 
   useEffect(() => {
     document.title = t('pages.servicos.tab');
@@ -103,6 +105,7 @@ export function ServicosPage() {
       basePrice: s.basePrice,
       defaultDurationMinutes: s.defaultDurationMinutes,
       coverImageUrl: s.coverImageUrl ?? null,
+      audience: s.audience ?? null,
       variantCount: s.pricingVariants?.length ?? 0,
       initial: {
         id: s.id,
@@ -110,6 +113,7 @@ export function ServicosPage() {
         categoryId: s.categoryId,
         basePrice: s.basePrice,
         defaultDurationMinutes: s.defaultDurationMinutes,
+        audience: s.audience ?? null,
         pricingVariants: (s.pricingVariants ?? []).map((v) => ({
           name: v.name,
           durationMinutes: v.durationMinutes,
@@ -119,6 +123,17 @@ export function ServicosPage() {
       },
     }));
   }, [data]);
+
+  const visibleRows = useMemo(
+    () =>
+      rows.filter(
+        (r) =>
+          matchesSearch(`${r.name} ${r.categoryName}`, search) &&
+          matchesAudience(r.audience, audience),
+      ),
+    [rows, search, audience],
+  );
+  const showSearchEmpty = !loading && rows.length > 0 && visibleRows.length === 0;
 
   async function handleDelete(row: ServiceRow) {
     const res = await softDelete({ variables: { input: { id: row.id } } });
@@ -145,10 +160,40 @@ export function ServicosPage() {
         }
       />
 
+      {(loading || rows.length > 0) && (
+        <div className="mb-md flex flex-col gap-sm md:flex-row md:items-center">
+          <div className="relative w-full md:w-80">
+            <Search
+              aria-hidden
+              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
+            />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar serviço por nome..."
+              aria-label="Buscar serviços"
+              data-testid="servico-search"
+              className="pl-9"
+            />
+          </div>
+          <AudienceFilter value={audience} onChange={setAudience} testId="servico-audience-filter" />
+        </div>
+      )}
+
+      {showSearchEmpty && (
+        <p className="text-sm text-neutral-600" data-testid="servico-search-empty">
+          {search.trim()
+            ? `Nenhum serviço corresponde a "${search.trim()}".`
+            : 'Nenhum serviço com esse público.'}
+        </p>
+      )}
+
+      {!showSearchEmpty && (
       <DataTable<ServiceRow>
         rowKey={(r) => r.id}
         loading={loading}
-        rows={rows}
+        rows={visibleRows}
         empty={
           <EmptyState
             icon={<Scissors className="h-12 w-12 text-neutral-500" />}
@@ -173,6 +218,7 @@ export function ServicosPage() {
                   imageUrl={r.coverImageUrl}
                 />
                 <span className="font-semibold text-neutral-800">{r.name}</span>
+                <AudienceBadge value={r.audience} testId={`servico-audience-badge-${r.id}`} />
               </div>
             ),
           },
@@ -212,42 +258,46 @@ export function ServicosPage() {
               ),
           },
           {
+            // Ícones diretos no lugar dos 3 pontinhos: uma ação, um clique.
             key: 'actions',
             header: t('catalog.servico.table.actions'),
+            className: 'whitespace-nowrap',
             cell: (r) => (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" aria-label="Ações">
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onSelect={() => setDialog({ open: true, initial: r.initial })}
-                  >
-                    <Pencil className="mr-2 h-4 w-4" />
-                    Editar
-                  </DropdownMenuItem>
-                  <ConfirmSoftDeleteDialog
-                    entityName={r.name}
-                    entityKind="service"
-                    onConfirm={() => handleDelete(r)}
-                    trigger={
-                      <DropdownMenuItem
-                        onSelect={(e) => e.preventDefault()}
-                        className="text-destructive focus:text-destructive"
-                      >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Desativar
-                      </DropdownMenuItem>
-                    }
-                  />
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9"
+                  title="Editar"
+                  aria-label={`Editar ${r.name}`}
+                  data-testid={`servico-edit-${r.id}`}
+                  onClick={() => setDialog({ open: true, initial: r.initial })}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <ConfirmSoftDeleteDialog
+                  entityName={r.name}
+                  entityKind="service"
+                  onConfirm={() => handleDelete(r)}
+                  trigger={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-9 w-9 text-error-500 hover:text-error-500"
+                      title="Desativar"
+                      aria-label={`Desativar ${r.name}`}
+                      data-testid={`servico-delete-${r.id}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  }
+                />
+              </div>
             ),
           },
         ]}
       />
+      )}
 
       <Dialog
         open={dialog?.open ?? false}

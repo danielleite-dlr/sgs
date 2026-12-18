@@ -12,6 +12,7 @@ export const PackagesQuery = gql`
       depositValue
       contractDescription
       includesBridalAssistant
+      audience
       bridalAssistantDailyCost
       coverImageUrl
       services {
@@ -54,6 +55,7 @@ export const CreatePackageMutation = gql`
         depositValue
         contractDescription
         includesBridalAssistant
+        audience
         bridalAssistantDailyCost
         services {
           serviceId
@@ -99,6 +101,7 @@ export const UpdatePackageMutation = gql`
         depositValue
         contractDescription
         includesBridalAssistant
+        audience
         bridalAssistantDailyCost
         services {
           serviceId
@@ -212,6 +215,8 @@ export interface PackageData {
   contractDescription?: string | null;
   /** Pacote leva a assistente da noiva no estúdio (09.1). */
   includesBridalAssistant: boolean;
+  /** Público do pacote (261217-pub): 'noiva' | 'debutante' | 'social'; null = não definido. */
+  audience?: string | null;
   /** Diária vigente somada ao custo. null para quem não vê custos. */
   bridalAssistantDailyCost?: string | null;
   coverImageUrl?: string | null;

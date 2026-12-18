@@ -510,5 +510,46 @@ describe('Catalog — Packages', () => {
     expect(updated.errors).toHaveLength(0);
     expect(flags(updated.package)).toEqual({ [svc1Id]: false, [svc2Id]: true });
   });
-});
 
+  it('16. público do pacote: grava, mantém quando omitido, limpa com null e recusa inválido (261217-pub)', async () => {
+    const svc = buildService();
+    const created = await svc.create(orgAId, {
+      name: 'pkg-test-Publico',
+      price: '300.00',
+      audience: 'noiva',
+      services: [{ serviceId: svc1Id, quantity: 1 }],
+    });
+    expect(created.errors).toHaveLength(0);
+    expect((created.package as { audience?: string | null }).audience).toBe('noiva');
+
+    // sem pacote antigo nenhum: quem já existia nasce sem público
+    const semPublico = await svc.create(orgAId, {
+      name: 'pkg-test-SemPublico',
+      price: '100.00',
+      services: [{ serviceId: svc1Id, quantity: 1 }],
+    });
+    expect((semPublico.package as { audience?: string | null }).audience).toBeNull();
+
+    const id = created.package!.id;
+    // omitido mantém
+    const mantido = await svc.update(orgAId, { id, name: 'pkg-test-Publico2' });
+    expect((mantido.package as { audience?: string | null }).audience).toBe('noiva');
+
+    // troca
+    const trocado = await svc.update(orgAId, { id, audience: 'debutante' });
+    expect((trocado.package as { audience?: string | null }).audience).toBe('debutante');
+
+    // null limpa
+    const limpo = await svc.update(orgAId, { id, audience: null });
+    expect((limpo.package as { audience?: string | null }).audience).toBeNull();
+
+    // valor fora da lista não grava nada
+    const ruim = await svc.update(orgAId, { id, audience: 'madrinha' });
+    expect(ruim.errors[0]).toMatchObject({ code: 'INVALID_AUDIENCE', field: 'audience' });
+    expect(ruim.package).toBeNull();
+    const depois = await adminPrisma.$queryRawUnsafe<Array<{ audience: string | null }>>(
+      `SELECT audience FROM packages WHERE id = '${id}'::uuid`,
+    );
+    expect(depois[0].audience).toBeNull();
+  });
+});

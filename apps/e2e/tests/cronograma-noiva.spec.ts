@@ -79,9 +79,8 @@ test.describe('Cronograma do dia da noiva e guarda das acompanhantes', () => {
     await page.goto('/catalogo/pacotes');
     await page
       .getByRole('row', { name: new RegExp(pkg.name) })
-      .getByRole('button', { name: 'Ações' })
+      .getByRole('button', { name: /^Cronograma do dia/ })
       .click();
-    await page.getByRole('menuitem', { name: 'Cronograma do dia' }).click();
     const rules = page.getByRole('dialog');
     await expect(rules.getByLabel('Texto do extra 1')).toHaveValue('Chegada fotógrafos');
     await expect(rules.getByTestId('timeline-rule-preview')).toContainText('15:10');

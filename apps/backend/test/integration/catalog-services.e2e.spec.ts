@@ -309,4 +309,39 @@ describe('Catalog — Services', () => {
     const found = list.find((s) => s.id === (created.service!.id as string));
     expect(found).toBeUndefined();
   });
+
+  it('7. público do serviço: grava, mantém quando omitido, limpa com null e recusa inválido (261217-pub)', async () => {
+    const svc = buildService();
+    const created = await svc.create(orgAId, {
+      name: 'svc-test-Publico',
+      categoryId: orgACategoryId,
+      basePrice: '50.00',
+      defaultDurationMinutes: 30,
+      audience: 'social',
+    });
+    expect(created.errors).toHaveLength(0);
+    expect((created.service as { audience?: string | null }).audience).toBe('social');
+
+    const semPublico = await svc.create(orgAId, {
+      name: 'svc-test-SemPublico',
+      categoryId: orgACategoryId,
+      basePrice: '50.00',
+      defaultDurationMinutes: 30,
+    });
+    expect((semPublico.service as { audience?: string | null }).audience).toBeNull();
+
+    const id = created.service!.id as string;
+    const mantido = await svc.update(orgAId, memberAId, { id, name: 'svc-test-Publico2' });
+    expect((mantido.service as { audience?: string | null }).audience).toBe('social');
+
+    const trocado = await svc.update(orgAId, memberAId, { id, audience: 'noiva' });
+    expect((trocado.service as { audience?: string | null }).audience).toBe('noiva');
+
+    const limpo = await svc.update(orgAId, memberAId, { id, audience: null });
+    expect((limpo.service as { audience?: string | null }).audience).toBeNull();
+
+    const ruim = await svc.update(orgAId, memberAId, { id, audience: 'madrinha' });
+    expect(ruim.errors[0]).toMatchObject({ code: 'INVALID_AUDIENCE', field: 'audience' });
+    expect(ruim.service).toBeNull();
+  });
 });

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { recordAudit } from '../../common/audit-log';
 import { TenantContextService } from '../../database/tenant-context.service';
 import { CreateServiceInput, UpdateServiceInput } from './dto/service.input';
+import { normalizeAudience } from '../audience';
 
 export interface UserError {
   code: string;
@@ -88,6 +89,9 @@ export class ServicesService {
         });
       }
 
+      const aud = normalizeAudience(input.audience);
+      if (!aud.ok) return errorPayload(aud.error);
+
       // Determine next displayOrder within the category
       const last = await tx.service.findFirst({
         where: { categoryId: input.categoryId, deletedAt: null },
@@ -103,6 +107,7 @@ export class ServicesService {
           basePrice: input.basePrice,
           defaultDurationMinutes: input.defaultDurationMinutes,
           displayOrder: nextOrder,
+          audience: aud.value,
         },
       });
 
@@ -148,6 +153,14 @@ export class ServicesService {
         return errorPayload({ code: 'NOT_FOUND', message: 'Serviço não encontrado.' });
       }
 
+      // Público: omitido mantém; null limpa (volta a "não definido").
+      let audienceData: { audience: string | null } | undefined;
+      if (input.audience !== undefined) {
+        const aud = normalizeAudience(input.audience);
+        if (!aud.ok) return errorPayload(aud.error);
+        audienceData = { audience: aud.value };
+      }
+
       // Validate new category if changing
       if (input.categoryId) {
         const cat = await tx.category.findFirst({
@@ -171,6 +184,7 @@ export class ServicesService {
           basePrice: input.basePrice ?? existing.basePrice,
           defaultDurationMinutes:
             input.defaultDurationMinutes ?? existing.defaultDurationMinutes,
+          ...(audienceData ?? {}),
         },
       });
 

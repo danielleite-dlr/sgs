@@ -87,6 +87,11 @@ export class CreatePackageInput {
   @IsOptional()
   @IsBoolean()
   includesBridalAssistant?: boolean;
+
+  /** Público do pacote (quick 261217-pub): noiva | debutante | social. */
+  @IsOptional()
+  @IsString()
+  audience?: string | null;
 }
 
 export class UpdatePackageInput {
@@ -138,6 +143,11 @@ export class UpdatePackageInput {
   @IsOptional()
   @IsBoolean()
   includesBridalAssistant?: boolean;
+
+  /** Público do pacote (quick 261217-pub): noiva | debutante | social. */
+  @IsOptional()
+  @IsString()
+  audience?: string | null;
 }
 
 export class SoftDeletePackageInput {

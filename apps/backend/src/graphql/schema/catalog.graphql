@@ -76,6 +76,8 @@ type Service {
   basePrice: String!
   defaultDurationMinutes: Int!
   displayOrder: Int!
+  "Público do item (quick 261217-pub): noiva | debutante | social; null = não definido"
+  audience: String
   pricingVariants: [ServicePricingVariant!]!
   coverImageUrl: String
   createdAt: DateTime!
@@ -109,6 +111,8 @@ input CreateServiceInput {
   categoryId: UUID!
   basePrice: String!
   defaultDurationMinutes: Int!
+  "Público do item (quick 261217-pub): noiva | debutante | social; null = não definido"
+  audience: String
   pricingVariants: [PricingVariantInput!]
 }
 
@@ -118,6 +122,8 @@ input UpdateServiceInput {
   categoryId: UUID
   basePrice: String
   defaultDurationMinutes: Int
+  "Público do item (quick 261217-pub): noiva | debutante | social. Omitido mantém; null limpa"
+  audience: String
   pricingVariants: [PricingVariantInput!]
 }
 
@@ -183,6 +189,8 @@ type Package {
   profitPercent: String
   "Inclui assistente da noiva (no estúdio) — 09.1 D-04"
   includesBridalAssistant: Boolean!
+  "Público do item (quick 261217-pub): noiva | debutante | social; null = não definido"
+  audience: String
   "Diária da assistente somada ao custo (só ADMIN/MANAGER; null se o pacote não inclui assistente)"
   bridalAssistantDailyCost: String
   coverImageUrl: String
@@ -232,6 +240,8 @@ input CreatePackageInput {
   services: [PackageServiceInput!]!
   costItems: [PackageCostItemInput!]
   includesBridalAssistant: Boolean
+  "Público do item (quick 261217-pub): noiva | debutante | social; null = não definido"
+  audience: String
 }
 
 input UpdatePackageInput {
@@ -246,6 +256,8 @@ input UpdatePackageInput {
   services: [PackageServiceInput!]
   costItems: [PackageCostItemInput!]
   includesBridalAssistant: Boolean
+  "Público do item (quick 261217-pub): noiva | debutante | social. Omitido mantém; null limpa"
+  audience: String
 }
 
 type PackagePayload {

@@ -51,6 +51,33 @@ function roleLabel(t: (key: string) => string, roleName: string): string {
   return t(`team.roles.${roleName}`);
 }
 
+/** Até 3 chips de categoria; o resto vira "+N" para a linha não crescer. */
+const MAX_CATEGORY_CHIPS = 3;
+
+function CategoryChips({ member }: { member: AdminMemberData }) {
+  if (member.categories.length === 0 || isAssistantRole(member.roleName)) return <>—</>;
+  const shown = member.categories.slice(0, MAX_CATEGORY_CHIPS);
+  const rest = member.categories.slice(MAX_CATEGORY_CHIPS);
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {shown.map((c) => (
+        <Badge key={c.id} variant="outline">
+          {c.name}
+        </Badge>
+      ))}
+      {rest.length > 0 && (
+        <Badge
+          variant="outline"
+          title={rest.map((c) => c.name).join(', ')}
+          data-testid={`member-categories-more-${member.id}`}
+        >
+          +{rest.length}
+        </Badge>
+      )}
+    </div>
+  );
+}
+
 export function ProfissionaisPage() {
   const { t } = useTranslation();
   // Fase 13: sem Eventos e noivas, os selos de noiva e de fixa somem da lista.
@@ -194,69 +221,74 @@ export function ProfissionaisPage() {
             rows={members}
             columns={[
               {
+                // Nome e e-mail na mesma coluna: libera largura para o telefone,
+                // que antes quebrava em duas linhas.
                 key: 'name',
                 header: t('team.table.name'),
+                className: 'min-w-[260px]',
                 cell: (r) => (
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <EntityAvatar name={r.displayName} kind="client" />
-                    <span className="font-semibold">{r.displayName}</span>
-                    {r.isProfessional && (
-                      <Badge variant="secondary">
-                        {t('team.badge.professional')}
-                      </Badge>
-                    )}
-                    {eventosOn && r.isBridalAssistant && (
-                      <Badge variant="outline" data-testid="badge-bridal-assistant">
-                        {t('team.table.bridalAssistantBadge')}
-                      </Badge>
-                    )}
-                    {eventosOn && r.isFixed && (
-                      <Badge variant="outline" data-testid={`member-fixed-badge-${r.id}`}>
-                        {t('team.table.fixedBadge')}
-                      </Badge>
-                    )}
-                    {eventosOn && r.servesBridal && (
-                      <Badge variant="outline" data-testid={`member-serves-bridal-badge-${r.id}`}>
-                        {t('team.table.servesBridalBadge')}
-                      </Badge>
-                    )}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold">{r.displayName}</span>
+                        {r.isProfessional && (
+                          <Badge variant="secondary">
+                            {t('team.badge.professional')}
+                          </Badge>
+                        )}
+                        {eventosOn && r.isBridalAssistant && (
+                          <Badge variant="outline" data-testid="badge-bridal-assistant">
+                            {t('team.table.bridalAssistantBadge')}
+                          </Badge>
+                        )}
+                        {eventosOn && r.isFixed && (
+                          <Badge variant="outline" data-testid={`member-fixed-badge-${r.id}`}>
+                            {t('team.table.fixedBadge')}
+                          </Badge>
+                        )}
+                        {eventosOn && r.servesBridal && (
+                          <Badge
+                            variant="outline"
+                            data-testid={`member-serves-bridal-badge-${r.id}`}
+                          >
+                            {t('team.table.servesBridalBadge')}
+                          </Badge>
+                        )}
+                      </div>
+                      <span
+                        className="block truncate text-xs text-neutral-500"
+                        title={r.email}
+                        data-testid={`member-email-${r.id}`}
+                      >
+                        {r.email}
+                      </span>
+                    </div>
                   </div>
                 ),
               },
               {
-                key: 'email',
-                header: t('team.table.email'),
-                cell: (r) => r.email,
-              },
-              {
                 key: 'phone',
                 header: t('team.table.phone'),
+                // nowrap: (11) 90000-0099 em uma linha só
+                className: 'whitespace-nowrap',
                 cell: (r) => formatPhone(r.phone),
               },
               {
                 key: 'role',
                 header: t('team.table.role'),
+                className: 'whitespace-nowrap',
                 cell: (r) => roleLabel(t, r.roleName),
               },
               {
                 key: 'categories',
                 header: t('team.table.categories'),
-                cell: (r) =>
-                  r.categories.length > 0 && !isAssistantRole(r.roleName) ? (
-                    <div className="flex flex-wrap gap-1">
-                      {r.categories.map((c) => (
-                        <Badge key={c.id} variant="outline">
-                          {c.name}
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : (
-                    '—'
-                  ),
+                cell: (r) => <CategoryChips member={r} />,
               },
               {
                 key: 'status',
                 header: t('team.table.status'),
+                className: 'whitespace-nowrap',
                 cell: (r) => (
                   <Badge variant={r.status === 'active' ? 'success' : 'outline'}>
                     {t(`team.status.${r.status}`)}

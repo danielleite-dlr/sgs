@@ -17,6 +17,14 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { DialogFooter } from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { AUDIENCES, AUDIENCE_LABEL, NO_AUDIENCE } from '../audience';
 import { toast } from 'sonner';
 import { useHasPermission } from '@/features/operations/operations-permissions';
 import { ServicesQuery } from '../api/servicos.api';
@@ -60,6 +68,8 @@ const schema = z.object({
   depositValue: z.string(),
   contractDescription: z.string().max(2000, 'Use no máximo 2000 caracteres.'),
   includesBridalAssistant: z.boolean(),
+  /** Público: '' quando não definido. */
+  audience: z.string(),
   // Custos que não são serviços (lanche, champagne, assistente...)
   costItems: z.array(
     z.object({
@@ -103,6 +113,7 @@ export interface PacoteFormInitial {
   depositValue?: string | null;
   contractDescription?: string | null;
   includesBridalAssistant?: boolean;
+  audience?: string | null;
   costItems?: Array<{ name: string; cost: string }>;
 }
 
@@ -166,6 +177,7 @@ export function PacoteForm({ initial, onClose }: PacoteFormProps) {
                 : '',
           contractDescription: initial.contractDescription ?? '',
           includesBridalAssistant: initial.includesBridalAssistant ?? false,
+          audience: initial.audience ?? '',
           costItems: (initial.costItems ?? []).map((c) => ({
             name: c.name,
             cost: formatCurrencyDisplay(c.cost),
@@ -179,6 +191,7 @@ export function PacoteForm({ initial, onClose }: PacoteFormProps) {
           depositValue: '',
           contractDescription: '',
           includesBridalAssistant: false,
+          audience: '',
           costItems: [],
         },
   });
@@ -234,6 +247,7 @@ export function PacoteForm({ initial, onClose }: PacoteFormProps) {
               : values.depositValue.replace(',', '.'),
         contractDescription: values.contractDescription.trim() || null,
         includesBridalAssistant: values.includesBridalAssistant,
+        audience: values.audience || null,
         costItems: values.costItems.map((c) => ({
           name: c.name.trim(),
           cost: unmaskCurrency(c.cost),
@@ -282,6 +296,36 @@ export function PacoteForm({ initial, onClose }: PacoteFormProps) {
                   autoFocus
                 />
               </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        {/* Público (quick 261217-pub): alimenta o filtro da lista de pacotes */}
+        <FormField
+          control={form.control}
+          name="audience"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Público</FormLabel>
+              <Select
+                onValueChange={(v) => field.onChange(v === NO_AUDIENCE ? '' : v)}
+                value={field.value || NO_AUDIENCE}
+              >
+                <FormControl>
+                  <SelectTrigger data-testid="pkg-audience">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value={NO_AUDIENCE}>Não definido</SelectItem>
+                  {AUDIENCES.map((a) => (
+                    <SelectItem key={a} value={a}>
+                      {AUDIENCE_LABEL[a]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <FormMessage />
             </FormItem>
           )}

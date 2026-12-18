@@ -18,6 +18,7 @@ import {
   PackageCostItemInput,
   UpdatePackageInput,
 } from './dto/package.input';
+import { normalizeAudience } from '../audience';
 
 export interface UserError {
   code: string;
@@ -318,6 +319,9 @@ export class PackagesService {
       const desc = normalizeContractDescription(input.contractDescription);
       if (!desc.ok) return errorPayload(desc.error);
 
+      const aud = normalizeAudience(input.audience);
+      if (!aud.ok) return errorPayload(aud.error);
+
       // Create package
       const pkg = await tx.package.create({
         data: {
@@ -329,6 +333,7 @@ export class PackagesService {
           depositValue: dep.value,
           contractDescription: desc.value,
           includesBridalAssistant: input.includesBridalAssistant ?? false,
+          audience: aud.value,
         },
       });
 
@@ -400,6 +405,14 @@ export class PackagesService {
         descData = { contractDescription: desc.value };
       }
 
+      // Público: omitido mantém; null limpa (volta a "não definido").
+      let audienceData: { audience: string | null } | undefined;
+      if (input.audience !== undefined) {
+        const aud = normalizeAudience(input.audience);
+        if (!aud.ok) return errorPayload(aud.error);
+        audienceData = { audience: aud.value };
+      }
+
       // Update scalar fields
       await tx.package.update({
         where: { id: input.id },
@@ -410,6 +423,7 @@ export class PackagesService {
             input.validForDays === undefined ? existing.validForDays : input.validForDays,
           ...(depositData ?? {}),
           ...(descData ?? {}),
+          ...(audienceData ?? {}),
           ...(input.includesBridalAssistant === undefined || input.includesBridalAssistant === null
             ? {}
             : { includesBridalAssistant: input.includesBridalAssistant }),

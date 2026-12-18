@@ -14,6 +14,7 @@ export const ServicesQuery = gql`
       basePrice
       defaultDurationMinutes
       displayOrder
+      audience
       coverImageUrl
       pricingVariants {
         id
@@ -36,6 +37,7 @@ export const CreateServiceMutation = gql`
         categoryId
         basePrice
         defaultDurationMinutes
+        audience
         pricingVariants {
           id
           name
@@ -63,6 +65,7 @@ export const UpdateServiceMutation = gql`
         categoryId
         basePrice
         defaultDurationMinutes
+        audience
         pricingVariants {
           id
           name
@@ -127,6 +130,8 @@ export interface ServiceData {
   basePrice: string;
   defaultDurationMinutes: number;
   displayOrder: number;
+  /** Público do serviço (261217-pub): 'noiva' | 'debutante' | 'social'; null = não definido. */
+  audience?: string | null;
   coverImageUrl?: string | null;
   pricingVariants: ServicePricingVariant[];
 }

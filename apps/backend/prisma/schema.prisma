@@ -378,6 +378,8 @@ model Service {
   defaultDurationMinutes Int       @map("default_duration_minutes")
   displayOrder           Int       @default(0) @map("display_order")
   coverImageUrl          String?   @map("cover_image_url") @db.Text
+  /// Público do serviço (quick 261217-pub): noiva | debutante | social. NULL = não definido.
+  audience               String?   @db.VarChar(12)
   createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt              DateTime? @map("deleted_at") @db.Timestamptz(6)
@@ -431,6 +433,8 @@ model Package {
   contractDescription     String?          @map("contract_description") @db.Text
   /// Pacote inclui assistente da noiva (09.1); o custo vem da diária vigente.
   includesBridalAssistant Boolean          @default(false) @map("includes_bridal_assistant")
+  /// Público do pacote (quick 261217-pub): noiva | debutante | social. NULL = não definido.
+  audience                String?          @db.VarChar(12)
   createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt               DateTime?        @map("deleted_at") @db.Timestamptz(6)

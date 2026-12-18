@@ -57,6 +57,11 @@ export class CreateServiceInput {
   @ValidateNested({ each: true })
   @Type(() => PricingVariantInput)
   pricingVariants?: PricingVariantInput[];
+
+  /** Público do serviço (quick 261217-pub): noiva | debutante | social. */
+  @IsOptional()
+  @IsString()
+  audience?: string | null;
 }
 
 export class UpdateServiceInput {
@@ -89,6 +94,11 @@ export class UpdateServiceInput {
   @ValidateNested({ each: true })
   @Type(() => PricingVariantInput)
   pricingVariants?: PricingVariantInput[];
+
+  /** Público do serviço (quick 261217-pub): noiva | debutante | social. */
+  @IsOptional()
+  @IsString()
+  audience?: string | null;
 }
 
 export class SoftDeleteServiceInput {

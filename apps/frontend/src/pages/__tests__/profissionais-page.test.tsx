@@ -195,6 +195,47 @@ describe('ProfissionaisPage', () => {
     expect(within(brunoRow).getByText('Inativo')).toBeInTheDocument();
   });
 
+  it('telefone fica numa linha só e o e-mail passou para baixo do nome (quick 261217-pub)', async () => {
+    renderPage();
+    const anaRow = (await screen.findByText('Ana Silva')).closest('tr')!;
+
+    // a célula do telefone não quebra: "(11) 98765-4321" inteiro numa linha
+    const phoneCell = within(anaRow).getByText('(11) 98765-4321').closest('td')!;
+    expect(phoneCell.className).toContain('whitespace-nowrap');
+
+    // o e-mail saiu da coluna própria e virou a segunda linha do nome
+    expect(screen.queryByRole('columnheader', { name: 'E-mail' })).toBeNull();
+    const nameCell = within(anaRow).getByText('Ana Silva').closest('td')!;
+    expect(within(nameCell).getByTestId('member-email-mem-1')).toHaveTextContent('ana@studio.com');
+  });
+
+  it('mostra no máximo 3 categorias e resume o resto em "+N" (quick 261217-pub)', async () => {
+    const muitas: AdminMemberData[] = [
+      {
+        ...members[0],
+        categories: [
+          { id: 'c1', name: 'Escovas' },
+          { id: 'c2', name: 'Estética' },
+          { id: 'c3', name: 'Maquiagem' },
+          { id: 'c4', name: 'Massagem' },
+          { id: 'c5', name: 'Penteados' },
+        ],
+      },
+      members[1],
+    ];
+    renderPage([membersMock(muitas), categoriesMock]);
+    const row = (await screen.findByText('Ana Silva')).closest('tr')!;
+
+    expect(within(row).getByText('Escovas')).toBeInTheDocument();
+    expect(within(row).getByText('Maquiagem')).toBeInTheDocument();
+    expect(within(row).queryByText('Massagem')).toBeNull();
+    expect(within(row).getByTestId('member-categories-more-mem-1')).toHaveTextContent('+2');
+    expect(within(row).getByTestId('member-categories-more-mem-1')).toHaveAttribute(
+      'title',
+      'Massagem, Penteados',
+    );
+  });
+
   it('mostra os selos Fixa e Atende noiva/debutante só para quem tem as marcações', async () => {
     const marcadas: AdminMemberData[] = [
       { ...members[0], isFixed: true, servesBridal: true },

@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation } from '@apollo/client';
-import { Package, MoreHorizontal } from 'lucide-react';
+import { CalendarClock, Package, Pencil, Search, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { matchesSearch } from '@/lib/search-text';
+import { ALL_AUDIENCES, matchesAudience } from '@/features/catalog/audience';
+import { AudienceFilter } from '@/features/catalog/components/AudienceFilter';
+import { AudienceBadge } from '@/features/catalog/components/AudienceBadge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   AlertDialog,
@@ -17,12 +22,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { DataTable } from '@/components/ui/data-table';
 import { EntityAvatar } from '@/components/ui/entity-avatar';
@@ -47,6 +46,8 @@ export function PacotesPage() {
     refetchQueries: [{ query: PackagesQuery }],
   });
 
+  const [search, setSearch] = useState('');
+  const [audience, setAudience] = useState<string>(ALL_AUDIENCES);
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<PackageData | null>(null);
   const [timelineTarget, setTimelineTarget] = useState<PackageData | null>(null);
@@ -56,7 +57,15 @@ export function PacotesPage() {
     document.title = t('pages.pacotes.tab');
   }, [t]);
 
-  const packages: PackageData[] = data?.packages ?? [];
+  const packages: PackageData[] = useMemo(() => data?.packages ?? [], [data]);
+  const rows = useMemo(
+    () =>
+      packages.filter(
+        (p) => matchesSearch(p.name, search) && matchesAudience(p.audience, audience),
+      ),
+    [packages, search, audience],
+  );
+  const showSearchEmpty = !loading && packages.length > 0 && rows.length === 0;
 
   async function handleDelete(pkg: PackageData) {
     const res = await softDelete({ variables: { input: { id: pkg.id } } });
@@ -81,6 +90,7 @@ export function PacotesPage() {
         <div className="flex items-center gap-2">
           <EntityAvatar name={row.name} kind="package" />
           <span className="font-medium text-neutral-800">{row.name}</span>
+          <AudienceBadge value={row.audience} testId={`pkg-audience-badge-${row.id}`} />
           {row.includesBridalAssistant && (
             <Badge variant="outline" data-testid="pkg-badge-bridal-assistant">
               {t('catalog.pacote.bridalAssistantBadge')}
@@ -122,29 +132,46 @@ export function PacotesPage() {
       ),
     },
     {
+      // Ícones diretos no lugar dos 3 pontinhos: uma ação, um clique.
       key: 'actions',
       header: t('catalog.pacote.table.actions', 'Ações'),
+      className: 'whitespace-nowrap',
       cell: (row) => (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-9 w-9">
-              <MoreHorizontal className="h-4 w-4" />
-              <span className="sr-only">Ações</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => setEditTarget(row)}>Editar</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setTimelineTarget(row)}>
-              Cronograma do dia
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-error-500"
-              onClick={() => setDeleteTarget(row)}
-            >
-              Excluir
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9"
+            title="Editar"
+            aria-label={`Editar ${row.name}`}
+            data-testid={`pkg-edit-${row.id}`}
+            onClick={() => setEditTarget(row)}
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9"
+            title="Cronograma do dia"
+            aria-label={`Cronograma do dia de ${row.name}`}
+            data-testid={`pkg-timeline-${row.id}`}
+            onClick={() => setTimelineTarget(row)}
+          >
+            <CalendarClock className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 text-error-500 hover:text-error-500"
+            title="Desativar"
+            aria-label={`Desativar ${row.name}`}
+            data-testid={`pkg-delete-${row.id}`}
+            onClick={() => setDeleteTarget(row)}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       ),
     },
   ];
@@ -175,13 +202,42 @@ export function PacotesPage() {
         cta={<Button onClick={() => setCreateOpen(true)}>{t('pages.pacotes.newCta')}</Button>}
       />
 
-      <DataTable
-        columns={columns}
-        rows={packages}
-        rowKey={(r) => r.id}
-        loading={loading}
-        empty={emptyState}
-      />
+      {(loading || packages.length > 0) && (
+        <div className="mb-md flex flex-col gap-sm md:flex-row md:items-center">
+          <div className="relative w-full md:w-80">
+            <Search
+              aria-hidden
+              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
+            />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar pacote por nome..."
+              aria-label="Buscar pacotes"
+              data-testid="pacote-search"
+              className="pl-9"
+            />
+          </div>
+          <AudienceFilter value={audience} onChange={setAudience} testId="pacote-audience-filter" />
+        </div>
+      )}
+
+      {showSearchEmpty ? (
+        <p className="text-sm text-neutral-600" data-testid="pacote-search-empty">
+          {search.trim()
+            ? `Nenhum pacote corresponde a "${search.trim()}".`
+            : 'Nenhum pacote com esse público.'}
+        </p>
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey={(r) => r.id}
+          loading={loading}
+          empty={emptyState}
+        />
+      )}
 
       {/* Create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
@@ -209,6 +265,7 @@ export function PacotesPage() {
                 depositValue: editTarget.depositValue ?? null,
                 contractDescription: editTarget.contractDescription ?? null,
                 includesBridalAssistant: editTarget.includesBridalAssistant,
+                audience: editTarget.audience ?? null,
                 costItems: (editTarget.costItems ?? []).map((c) => ({
                   name: c.name,
                   cost: c.cost,

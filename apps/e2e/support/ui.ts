@@ -55,3 +55,15 @@ export async function navigateViaMenu(page: Page, ...path: string[]): Promise<vo
 export async function openRowActions(page: Page, name: string | RegExp): Promise<void> {
   await page.getByRole('row', { name }).getByRole('button', { name: 'Ações' }).click();
 }
+
+/**
+ * Pacotes e Serviços: a coluna de ações virou ícones diretos (quick 261217-pub).
+ * `action` casa o começo do aria-label: /^Editar/, /^Cronograma do dia/, /^Desativar/.
+ */
+export async function clickRowIconAction(
+  page: Page,
+  name: string | RegExp,
+  action: RegExp,
+): Promise<void> {
+  await page.getByRole('row', { name }).getByRole('button', { name: action }).click();
+}

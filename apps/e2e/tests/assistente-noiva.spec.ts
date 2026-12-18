@@ -8,7 +8,7 @@ import {
   scheduleBrideEvent,
 } from '../support/phase91';
 import { readSeedState, type SeedState } from '../support/seed-state';
-import { loginViaUi, navigateViaMenu, openRowActions } from '../support/ui';
+import { clickRowIconAction, loginViaUi, navigateViaMenu, openRowActions } from '../support/ui';
 
 test.use({ viewport: { width: 1600, height: 1500 } });
 
@@ -70,8 +70,7 @@ test.describe('Assistente da noiva (09.1)', () => {
     await expect(row).toBeVisible();
     await expect(row.getByTestId('pkg-badge-bridal-assistant')).toHaveCount(0);
 
-    await openRowActions(page, pkgName);
-    await page.getByRole('menuitem', { name: 'Editar' }).click();
+    await clickRowIconAction(page, pkgName, /^Editar/);
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Editar pacote' })).toBeVisible();
     const box = dialog.getByTestId('pkg-bridal-assistant');
