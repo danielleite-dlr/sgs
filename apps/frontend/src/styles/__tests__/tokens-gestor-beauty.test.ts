@@ -8,6 +8,10 @@ import { cn } from '@/lib/cn';
 // O tailwind.config.ts fica fora do include do tsconfig: é lido como texto.
 const root = join(__dirname, '../../..');
 const ler = (arquivo: string) => readFileSync(join(root, arquivo), 'utf8');
+// A paleta mora no preset compartilhado com o site (fase 15); o resto do tema segue
+// no tailwind.config.ts. Os dois são lidos juntos para travar os valores onde estiverem.
+const lerTema = () =>
+  ler('tailwind.config.ts') + '\n' + ler('../../packages/shared/tailwind-preset.ts');
 const bloco = (config: string, nome: string) =>
   config.match(new RegExp(`(^|\\s)${nome}:\\s*\\{([^}]*)\\}`))?.[2] ?? '';
 const tom = (config: string, nome: string, chave: string) =>
@@ -37,7 +41,7 @@ describe('tokens Gestor Beauty (D-26)', () => {
   });
 
   it('escala neutra da Previsão de caixa (fundo, linhas e texto)', () => {
-    const config = ler('tailwind.config.ts');
+    const config = lerTema();
     const esperado: Record<string, string> = {
       '0': '#FFFFFF',
       '50': '#F9FAFB',
@@ -57,7 +61,7 @@ describe('tokens Gestor Beauty (D-26)', () => {
   });
 
   it('entrada, saída, erro e roxos (D-26)', () => {
-    const config = ler('tailwind.config.ts');
+    const config = lerTema();
     expect(tom(config, 'success', '500')).toBe('#109868');
     expect(tom(config, 'success', 'DEFAULT')).toBe('#109868');
     expect(tom(config, 'error', '500')).toBe('#C53030');
@@ -80,7 +84,7 @@ describe('tokens Gestor Beauty (D-26)', () => {
   });
 
   it('Sora no texto e nos títulos, sem serifa no fontFamily (261218-mrc)', () => {
-    const config = ler('tailwind.config.ts');
+    const config = lerTema();
     expect(config).toMatch(/sans:\s*\['Sora',/);
     expect(config).not.toMatch(/(^|\s)serif:/);
     expect(config).not.toContain('Source Serif');
@@ -89,7 +93,7 @@ describe('tokens Gestor Beauty (D-26)', () => {
   });
 
   it('raio 4/6/8 px e só sombra leve (D-26)', () => {
-    const config = ler('tailwind.config.ts');
+    const config = lerTema();
     expect(tom(config, 'borderRadius', 'DEFAULT')).toBe('4px');
     expect(tom(config, 'borderRadius', 'sm')).toBe('4px');
     expect(tom(config, 'borderRadius', 'md')).toBe('6px');
@@ -102,7 +106,7 @@ describe('tokens Gestor Beauty (D-26)', () => {
   });
 
   it('tailwind.config.ts não tem mais as paletas anteriores', () => {
-    const config = ler('tailwind.config.ts');
+    const config = lerTema();
     for (const antigo of [
       '#1D9E75',
       '#888780',

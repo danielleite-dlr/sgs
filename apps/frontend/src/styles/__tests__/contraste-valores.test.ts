@@ -17,7 +17,11 @@ const contraste = (a: string, b: string) => {
 };
 
 // O tailwind.config.ts fica fora do include do tsconfig: é lido como texto (como no teste de tokens).
-const config = readFileSync(resolve(__dirname, '../../../tailwind.config.ts'), 'utf8');
+// A paleta mora no preset compartilhado com o site (fase 15): lê os dois juntos.
+const config =
+  readFileSync(resolve(__dirname, '../../../tailwind.config.ts'), 'utf8') +
+  '\n' +
+  readFileSync(resolve(__dirname, '../../../../../packages/shared/tailwind-preset.ts'), 'utf8');
 const tom = (nome: string, chave: string) =>
   config
     .match(new RegExp(`(^|\\s)${nome}:\\s*\\{([^}]*)\\}`))?.[2]
