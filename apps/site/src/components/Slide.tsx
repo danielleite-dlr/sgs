@@ -60,7 +60,18 @@ export function Slide({ titulo, texto, itens, destaques, children }: SlideProps)
 }
 
 /** Moldura das telas de exemplo: barra de janela + conteúdo recortado. */
-export function Tela({ altura, largura, children }: { altura: number; largura: number; children: ReactNode }) {
+export function Tela({
+  altura,
+  largura,
+  alturaClasse,
+  children,
+}: {
+  altura: number;
+  largura: number;
+  /** Altura por breakpoint, quando a janela precisa encolher no celular. Vence `altura`. */
+  alturaClasse?: string;
+  children: ReactNode;
+}) {
   return (
     <div
       role="img"
@@ -72,7 +83,7 @@ export function Tela({ altura, largura, children }: { altura: number; largura: n
         <span className="size-[9px] rounded-full bg-gb-mock-dot" />
         <span className="size-[9px] rounded-full bg-gb-mock-dot" />
       </div>
-      <div className="overflow-hidden" style={{ height: altura }}>
+      <div className={`overflow-hidden ${alturaClasse ?? ''}`} style={alturaClasse ? undefined : { height: altura }}>
         <div style={{ width: largura }}>{children}</div>
       </div>
     </div>

@@ -33,7 +33,7 @@ export const BTN_VIVID = `${BTN} border-gb-vivid bg-gb-vivid text-white hover:bg
 export const BTN_ON_DARK = `${BTN} border-gb-dark-line bg-transparent text-white hover:bg-white/10`;
 
 export const H1 =
-  'm-0 font-display text-[clamp(2.5rem,5.5vw,4rem)] font-bold leading-[1.1] tracking-[-0.03em] text-gb-ink';
+  'm-0 font-display text-[clamp(2.125rem,3.4vw,3rem)] font-bold leading-[1.1] tracking-[-0.03em] text-gb-ink';
 export const H2 =
   'm-0 font-display text-[clamp(2rem,4vw,2.6rem)] font-bold leading-[1.1] tracking-[-0.03em] text-gb-ink';
 export const H3 = 'font-display text-lg font-semibold text-gb-ink';
