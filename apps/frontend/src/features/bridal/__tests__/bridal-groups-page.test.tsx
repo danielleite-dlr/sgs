@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MockedProvider, type MockedResponse } from '@apollo/client/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ServicesQuery } from '@/features/catalog/api/servicos.api';
+import { toIsoLocal } from '@/lib/month-grid';
 import { useAuthStore } from '@/infrastructure/stores/auth.store';
 import { BridalGroupsQuery, CreateBridalGroupMutation } from '../api/bridal.api';
 import { ContractPackagesQuery } from '../api/contracts.api';
@@ -119,8 +120,90 @@ describe('BridalGroupsPage', () => {
     expect(screen.queryByText('Casamento Bia')).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: 'Zuleica' } });
     expect(screen.getByTestId('groups-empty')).toHaveTextContent(
-      'Nenhum grupo corresponde a "Zuleica".',
+      'Nenhum grupo corresponde a "Zuleica" de hoje em diante.',
     );
+  });
+
+  // Quick 261218-ngp: a lista abre no que ainda vai acontecer.
+  describe('piso na data de hoje', () => {
+    const hoje = toIsoLocal(new Date());
+    /** Guarda as variáveis de cada ida ao servidor. */
+    function espiao(): { calls: Record<string, unknown>[]; mock: MockedResponse } {
+      const calls: Record<string, unknown>[] = [];
+      return {
+        calls,
+        mock: {
+          request: { query: BridalGroupsQuery },
+          variableMatcher: (v: Record<string, unknown>) => {
+            calls.push(v);
+            return true;
+          },
+          maxUsageCount: 20,
+          result: { data: { bridalGroups: [g1, g2] } },
+        },
+      };
+    }
+    const renderComEspiao = (e: ReturnType<typeof espiao>) =>
+      render(
+        <MockedProvider mocks={[e.mock, servicesMock, packagesMock]}>
+          <MemoryRouter initialEntries={['/noivas']}>
+            <Routes>
+              <Route path="/noivas" element={<BridalGroupsPage />} />
+            </Routes>
+          </MemoryRouter>
+        </MockedProvider>,
+      );
+
+    it('abre pedindo só de hoje em diante', async () => {
+      const e = espiao();
+      renderComEspiao(e);
+      await screen.findByText('Casamento Ana');
+      expect(e.calls[0]).toMatchObject({ status: 'active', from: hoje, to: null });
+      expect(screen.getByTestId('grp-date-hint')).toHaveTextContent(
+        'Mostrando eventos de hoje em diante',
+      );
+      // Com o piso valendo, o botão oferece a ação contrária.
+      expect(screen.getByTestId('grp-past-toggle')).toHaveTextContent('Ver anteriores');
+      expect(screen.getByLabelText('Evento de')).toHaveValue(hoje);
+    });
+
+    it('"Ver anteriores" tira o piso e o botão volta a oferecê-lo', async () => {
+      const e = espiao();
+      renderComEspiao(e);
+      await screen.findByText('Casamento Ana');
+      fireEvent.click(screen.getByTestId('grp-past-toggle'));
+      await waitFor(() => expect(e.calls.at(-1)).toMatchObject({ from: null }));
+      expect(screen.getByTestId('grp-date-hint')).toHaveTextContent(
+        'Mostrando também eventos já passados.',
+      );
+      expect(screen.getByTestId('grp-past-toggle')).toHaveTextContent('Só de hoje em diante');
+
+      fireEvent.click(screen.getByTestId('grp-past-toggle'));
+      await waitFor(() => expect(e.calls.at(-1)).toMatchObject({ from: hoje }));
+    });
+
+    it('buscar uma data passada em "Evento de" traz os antigos', async () => {
+      const e = espiao();
+      renderComEspiao(e);
+      await screen.findByText('Casamento Ana');
+      fireEvent.change(screen.getByLabelText('Evento de'), {
+        target: { value: '2025-01-01' },
+      });
+      await waitFor(() => expect(e.calls.at(-1)).toMatchObject({ from: '2025-01-01' }));
+      expect(screen.getByTestId('grp-date-hint')).toHaveTextContent(
+        'Mostrando também eventos já passados.',
+      );
+    });
+
+    it('Concluídos e Cancelados tiram o piso sozinhos', async () => {
+      const e = espiao();
+      renderComEspiao(e);
+      await screen.findByText('Casamento Ana');
+      fireEvent.change(screen.getByTestId('grp-status'), { target: { value: 'completed' } });
+      await waitFor(() =>
+        expect(e.calls.at(-1)).toMatchObject({ status: 'completed', from: null }),
+      );
+    });
   });
 
   it('ATTENDANT vê "Novo grupo"; PROFESSIONAL não', async () => {

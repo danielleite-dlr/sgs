@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { matchesNameOrPhone } from '@/lib/search-text';
+import { toIsoLocal } from '@/lib/month-grid';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +25,10 @@ export function BridalGroupsPage() {
   const navigate = useNavigate();
   const canWrite = useBridalPermission('bridal.write');
   const [status, setStatus] = useState('active');
-  const [from, setFrom] = useState('');
+  // Quick 261218-ngp: a lista abre no que ainda vai acontecer. Passado só com o piso
+  // ("Evento de") puxado para trás — à mão ou pelo botão "Ver anteriores".
+  const hoje = toIsoLocal(new Date());
+  const [from, setFrom] = useState(() => toIsoLocal(new Date()));
   const [to, setTo] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [onlyPendingAssistant, setOnlyPendingAssistant] = useState(false);
@@ -34,6 +38,8 @@ export function BridalGroupsPage() {
     variables: { status: status || null, from: from || null, to: to || null },
     fetchPolicy: 'cache-and-network',
   });
+  /** Piso na data de hoje: sem ele a lista mostra também os eventos já passados. */
+  const comAnteriores = from === '' || from < hoje;
   const allGroups = data?.bridalGroups ?? [];
   const byAssistant = allGroups.filter((g) => !onlyPendingAssistant || g.assistantPending);
   const groups = byAssistant.filter((g) =>
@@ -84,7 +90,13 @@ export function BridalGroupsPage() {
             data-testid="grp-status"
             className="mt-xs block rounded-md border border-neutral-200 px-sm py-xs text-sm bg-white"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setStatus(next);
+              // Concluído e cancelado são eventos que já passaram: com o piso de hoje
+              // a lista viria vazia.
+              if (next === 'completed' || next === 'cancelled') setFrom('');
+            }}
           >
             <option value="active">Ativos</option>
             <option value="completed">Concluídos</option>
@@ -129,7 +141,26 @@ export function BridalGroupsPage() {
             Sem assistente
           </Label>
         </div>
+        <div className="pb-xs">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid="grp-past-toggle"
+            onClick={() => setFrom(comAnteriores ? hoje : '')}
+          >
+            {comAnteriores ? 'Só de hoje em diante' : 'Ver anteriores'}
+          </Button>
+        </div>
       </div>
+
+      <p className="mb-md text-sm text-neutral-600" data-testid="grp-date-hint">
+        {comAnteriores
+          ? 'Mostrando também eventos já passados.'
+          : from === hoje
+            ? 'Mostrando eventos de hoje em diante; para ver os antigos, recue a data em "Evento de".'
+            : `Mostrando eventos a partir de ${formatEventDate(from)}.`}
+      </p>
 
       {error && (
         <p role="alert" className="text-sm text-error">
@@ -139,11 +170,15 @@ export function BridalGroupsPage() {
       {loading && !data && <Skeleton className="h-40 w-full" />}
       {data && groups.length === 0 && (
         <p className="text-sm text-neutral-600" data-testid="groups-empty">
-          {search.trim() && byAssistant.length > 0
-            ? `Nenhum grupo corresponde a "${search.trim()}".`
+          {search.trim()
+            ? `Nenhum grupo corresponde a "${search.trim()}"${
+                comAnteriores ? '' : ' de hoje em diante'
+              }.`
             : onlyPendingAssistant && allGroups.length > 0
               ? 'Nenhuma noiva sem assistente.'
-              : 'Nenhum grupo de noivas ainda.'}
+              : comAnteriores
+                ? 'Nenhum grupo de noivas ainda.'
+                : 'Nenhum grupo de hoje em diante.'}
         </p>
       )}
 
