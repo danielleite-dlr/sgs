@@ -16,7 +16,6 @@ describe('Home do site', () => {
   it('mostra as seções da página aprovada', () => {
     render(<HomePage />);
     for (const titulo of [
-      /O atendimento é bom\. A gestão é que cansa\./i,
       /Tudo que o balcão faz no papel, aqui faz sozinho\./i,
       /Cada negócio de beleza tem seu ritmo\./i,
       /Em uma tarde o salão está rodando\./i,

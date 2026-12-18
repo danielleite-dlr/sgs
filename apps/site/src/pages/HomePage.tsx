@@ -4,7 +4,6 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { FOCUS } from '@/components/ui';
 import { CtaTeste } from '@/sections/CtaTeste';
 import { Depoimentos } from '@/sections/Depoimentos';
-import { Dores } from '@/sections/Dores';
 import { Duvidas } from '@/sections/Duvidas';
 import { Funcionalidades } from '@/sections/Funcionalidades';
 import { Hero } from '@/sections/Hero';
@@ -26,7 +25,6 @@ export default function HomePage() {
       <SiteHeader />
       <main id="topo">
         <Hero />
-        <Dores />
         <Funcionalidades />
         <Segmentos />
         <Passos />
