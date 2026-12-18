@@ -324,7 +324,9 @@ describe('Phase 4 - alertas automáticos de contrato (CONT-02)', () => {
     const mine = mail.findByRecipient(adminUser.user.email);
     expect(mine).toHaveLength(1);
     expect(mine[0].text).toContain('Restante vence em 3 dia(s)');
-    expect(mine[0].html).toContain('<ul>');
+    // O layout de e-mail (quick 261218-mrc) estiliza as tags em linha, como os
+    // clientes de e-mail exigem: a asserção olha o item da lista, não a tag nua.
+    expect(mine[0].html).toMatch(/<li[^>]*>[\s\S]*Restante vence em 3 dia\(s\)/);
 
     await deletePhase4Rows(orgFilter());
     mail.reset();
