@@ -29,7 +29,12 @@ const GRUPOS = ['MEU ESTABELECIMENTO', 'FINANCEIRO', 'EVENTOS', 'COMERCIAL'];
 
 const LINHA = 'grid grid-cols-[56px_1.4fr_1.2fr_0.9fr_90px] items-center gap-2 border-t border-gb-line border-l-[3px] border-l-primary px-2 py-2.5';
 
-export function PainelMock() {
+export function PainelMock({
+  alturaClasse = 'h-[300px] sm:h-[400px] lg:h-[560px]',
+}: {
+  /** Altura da janela, por breakpoint: no celular cabe menos tela. */
+  alturaClasse?: string;
+} = {}) {
   return (
     <div
       role="img"
@@ -41,10 +46,10 @@ export function PainelMock() {
         <span className="size-[9px] rounded-full bg-gb-mock-dot" />
         <span className="size-[9px] rounded-full bg-gb-mock-dot" />
       </div>
-      <div className="h-[560px] overflow-hidden">
+      <div className={`overflow-hidden ${alturaClasse}`}>
         <div className="w-[1100px]">
           <div className="flex h-[560px]">
-            <aside className="flex w-[200px] shrink-0 flex-col border-r border-gb-line bg-white">
+            <aside className="hidden w-[200px] shrink-0 flex-col border-r border-gb-line bg-white lg:flex">
               <div className="border-b border-gb-line p-4">
                 <span className="flex items-center gap-1.5">
                   <Simbolo size={22} />

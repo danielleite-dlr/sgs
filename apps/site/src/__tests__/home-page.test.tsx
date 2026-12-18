@@ -117,3 +117,40 @@ describe('Carrossel de funcionalidades', () => {
     expect(painel).toHaveAttribute('aria-labelledby', aba.id);
   });
 });
+
+describe('Cabeçalho no celular', () => {
+  it('nasce com o menu fechado', () => {
+    render(<HomePage />);
+    const botao = screen.getByRole('button', { name: 'Abrir menu' });
+    expect(botao).toHaveAttribute('aria-expanded', 'false');
+    expect(document.getElementById('menu-do-site')).toHaveAttribute('hidden');
+  });
+
+  it('abre e fecha o menu pelo botão', async () => {
+    const user = userEvent.setup();
+    render(<HomePage />);
+    await user.click(screen.getByRole('button', { name: 'Abrir menu' }));
+    const botao = screen.getByRole('button', { name: 'Fechar menu' });
+    expect(botao).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById('menu-do-site')).not.toHaveAttribute('hidden');
+    await user.click(botao);
+    expect(screen.getByRole('button', { name: 'Abrir menu' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('fecha o menu ao escolher um destino', async () => {
+    const user = userEvent.setup();
+    render(<HomePage />);
+    await user.click(screen.getByRole('button', { name: 'Abrir menu' }));
+    const menu = screen.getByRole('navigation', { name: 'Principal (celular)' });
+    await user.click(within(menu).getByRole('link', { name: 'Planos' }));
+    expect(document.getElementById('menu-do-site')).toHaveAttribute('hidden');
+  });
+
+  it('liga o botão ao painel que ele controla', () => {
+    render(<HomePage />);
+    expect(screen.getByRole('button', { name: 'Abrir menu' })).toHaveAttribute(
+      'aria-controls',
+      'menu-do-site',
+    );
+  });
+});
