@@ -105,7 +105,7 @@ const resetErr = (code: string, message: string) => ({
 });
 
 const EXISTING_ACCOUNT_WARNING =
-  'Essa pessoa já tem conta no SGS e entra com a senha que já usa.';
+  'Essa pessoa já tem conta no Gestor Beauty e entra com a senha que já usa.';
 
 const MEMBER_SELECT = {
   id: true,
