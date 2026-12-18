@@ -1,4 +1,4 @@
-import { SectionHead, WRAP } from '@/components/ui';
+import { BTN_PRIMARY, SectionHead, WRAP } from '@/components/ui';
 
 const PASSOS = [
   { n: '01', titulo: 'Cadastre serviços e equipe', texto: 'Preço, duração e comissão de cada profissional.' },
@@ -23,6 +23,11 @@ export function Passos() {
               <p className="m-0 text-[15px] leading-relaxed text-gb-body">{p.texto}</p>
             </div>
           ))}
+        </div>
+        <div className="flex">
+          <a href="#teste" className={BTN_PRIMARY}>
+            Começar teste grátis
+          </a>
         </div>
       </div>
     </section>
