@@ -1,0 +1,119 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import HomePage from '@/pages/HomePage';
+
+describe('Home do site', () => {
+  it('abre com a promessa principal e os dois botões do topo', () => {
+    render(<HomePage />);
+    expect(
+      screen.getByRole('heading', { level: 1, name: /Agenda cheia e caixa batendo no fim do dia\./i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Testar grátis por \[X\] dias/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Ver como funciona/i })).toBeInTheDocument();
+  });
+
+  it('mostra as seções da página aprovada', () => {
+    render(<HomePage />);
+    for (const titulo of [
+      /O atendimento é bom\. A gestão é que cansa\./i,
+      /Tudo que o balcão faz no papel, aqui faz sozinho\./i,
+      /Cada negócio de beleza tem seu ritmo\./i,
+      /Em uma tarde o salão está rodando\./i,
+      /Nasceu dentro de um studio de beleza de verdade\./i,
+      /Escolha pelo tamanho da sua equipe\./i,
+      /Perguntas frequentes\./i,
+    ]) {
+      expect(screen.getByRole('heading', { name: titulo })).toBeInTheDocument();
+    }
+  });
+
+  it('lista os quatro segmentos com foto descrita', () => {
+    render(<HomePage />);
+    expect(screen.getByAltText('Profissional fazendo escova em cliente')).toBeInTheDocument();
+    expect(screen.getByAltText('Esteticista em atendimento facial')).toBeInTheDocument();
+    expect(screen.getByAltText('Mãos com esmaltação em gel')).toBeInTheDocument();
+    expect(screen.getByAltText('Noiva sendo maquiada')).toBeInTheDocument();
+  });
+
+  it('traz os três planos, com o do meio em destaque', () => {
+    render(<HomePage />);
+    expect(screen.getByRole('heading', { name: 'Solo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Studio' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Salão' })).toBeInTheDocument();
+    expect(screen.getByText('Mais escolhido')).toBeInTheDocument();
+  });
+
+  it('responde às perguntas frequentes em blocos que abrem', () => {
+    render(<HomePage />);
+    const pergunta = screen.getByText('Preciso instalar alguma coisa?');
+    expect(pergunta.tagName).toBe('SUMMARY');
+    expect(
+      screen.getByText(/funciona no navegador do computador e do celular/i),
+    ).toBeInTheDocument();
+  });
+
+  it('mantém à vista o que ainda falta preencher', () => {
+    render(<HomePage />);
+    expect(screen.getByText('[Depoimentos reais das primeiras clientes]')).toBeInTheDocument();
+    expect(screen.getByText('[WhatsApp de atendimento]')).toBeInTheDocument();
+  });
+
+  it('leva ao sistema por "Entrar" e ao teste pelo topo', () => {
+    render(<HomePage />);
+    const cabecalho = screen.getByRole('banner');
+    expect(within(cabecalho).getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '#entrar');
+    expect(within(cabecalho).getByRole('link', { name: 'Testar grátis' })).toHaveAttribute('href', '#teste');
+  });
+});
+
+describe('Carrossel de funcionalidades', () => {
+  it('abre na Agenda e marca só uma aba como selecionada', () => {
+    render(<HomePage />);
+    const abas = screen.getAllByRole('tab');
+    expect(abas).toHaveLength(6);
+    expect(abas[0]).toHaveAttribute('aria-selected', 'true');
+    expect(abas.filter((a) => a.getAttribute('aria-selected') === 'true')).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: /Toda a equipe numa tela só\./i })).toBeInTheDocument();
+    expect(screen.getByText('1 / 6')).toBeInTheDocument();
+  });
+
+  it('troca de tela ao clicar numa aba', async () => {
+    const user = userEvent.setup();
+    render(<HomePage />);
+    await user.click(screen.getByRole('tab', { name: 'Contratos' }));
+    expect(screen.getByRole('heading', { name: /Sinal, saldo e prazo de cada noiva\./i })).toBeInTheDocument();
+    expect(screen.getByText('3 / 6')).toBeInTheDocument();
+  });
+
+  it('anda com as setas e dá a volta no fim', async () => {
+    const user = userEvent.setup();
+    render(<HomePage />);
+    await user.click(screen.getByRole('button', { name: 'Funcionalidade anterior' }));
+    expect(screen.getByText('6 / 6')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Quanto vai entrar e quanto vai sair\./i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Próxima funcionalidade' }));
+    expect(screen.getByText('1 / 6')).toBeInTheDocument();
+  });
+
+  it('navega pelo teclado, como um conjunto de abas deve fazer', async () => {
+    const user = userEvent.setup();
+    render(<HomePage />);
+    const primeira = screen.getByRole('tab', { name: 'Agenda' });
+    primeira.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Noivas e eventos' })).toHaveFocus();
+    expect(screen.getByText('2 / 6')).toBeInTheDocument();
+    await user.keyboard('{End}');
+    expect(screen.getByRole('tab', { name: 'Financeiro' })).toHaveFocus();
+    expect(screen.getByText('6 / 6')).toBeInTheDocument();
+  });
+
+  it('liga cada aba ao painel que ela controla', () => {
+    render(<HomePage />);
+    const aba = screen.getByRole('tab', { name: 'Agenda' });
+    const painel = screen.getByRole('tabpanel');
+    expect(aba).toHaveAttribute('aria-controls', painel.id);
+    expect(painel).toHaveAttribute('aria-labelledby', aba.id);
+  });
+});
