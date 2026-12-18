@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BTN_INK, FOCUS, Marca, WRAP } from './ui';
+import { BTN_INK, FOCUS, Marca, URL_LOGIN, WRAP } from './ui';
 
 const NAV = [
   { href: '#funcionalidades', label: 'Funcionalidades' },
@@ -34,7 +34,7 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-2">
           <a
-            href="#entrar"
+            href={URL_LOGIN}
             className={`hidden min-h-11 items-center px-3.5 font-medium text-gb-ink no-underline sm:inline-flex ${FOCUS} rounded-sm`}
           >
             Entrar
@@ -73,7 +73,7 @@ export function SiteHeader() {
               {item.label}
             </a>
           ))}
-          <a href="#entrar" onClick={fechar} className={LINK_MOBILE}>
+          <a href={URL_LOGIN} onClick={fechar} className={LINK_MOBILE}>
             Entrar
           </a>
           <a href="#teste" onClick={fechar} className={`${BTN_INK} mt-3 sm:hidden`}>
