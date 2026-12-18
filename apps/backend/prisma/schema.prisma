@@ -1741,3 +1741,21 @@ model AnamnesisAnswer {
   @@index([organizationId], name: "ix_aa_org")
   @@map("anamnesis_answers")
 }
+
+/// Quem pediu contato pelo site institucional. Ainda não é salão: sem organização,
+/// sem usuário. Tabela de plataforma, sem RLS — ver 20261218220000_site_lead.
+model SiteLead {
+  id        String   @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  fullName  String   @map("full_name") @db.VarChar(120)
+  phone     String   @db.VarChar(40)
+  phoneKey  String   @map("phone_key") @db.VarChar(20)
+  email     String   @db.VarChar(255)
+  segment   String   @db.VarChar(20)
+  userAgent String?  @map("user_agent") @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt], name: "ix_site_lead_created")
+  @@index([phoneKey], name: "ix_site_lead_phone_key")
+  @@index([email], name: "ix_site_lead_email")
+  @@map("site_lead")
+}

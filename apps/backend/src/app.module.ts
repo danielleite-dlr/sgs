@@ -28,6 +28,7 @@ import { ClinicModule } from './clinic/clinic.module';
 import { CommercialExtensionModule } from './commercial/whatsapp-ext/commercial-extension.module';
 import { envSchema } from './config/env.schema';
 import configuration from './config/configuration';
+import { SiteLeadModule } from './site-leads/site-lead.module';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import configuration from './config/configuration';
     CommercialModule,
     ClinicModule,
     CommercialExtensionModule,
+    SiteLeadModule,
     HealthModule,
   ],
 })
