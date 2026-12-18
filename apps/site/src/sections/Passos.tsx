@@ -24,7 +24,7 @@ export function Passos() {
             </div>
           ))}
         </div>
-        <div className="flex justify-center">
+        <div className="flex">
           <a href="#teste" className={BTN_PRIMARY}>
             Começar teste grátis
           </a>
