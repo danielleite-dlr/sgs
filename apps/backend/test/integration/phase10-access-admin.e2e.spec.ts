@@ -289,7 +289,9 @@ describe('10 — administração de acessos', () => {
     expect(pro.errors).toBeUndefined();
     const v = pro.data.memberAccess;
     expect(v.editable).toBe(true);
-    expect(v.items).toHaveLength(24);
+    // 26 itens: 24 do catálogo original + 'criar-contrato' (261217-cct) e
+    // 'excluir-comanda' (261217-exc).
+    expect(v.items).toHaveLength(26);
     const perfis = v.items.find((i: { id: string }) => i.id === 'profissionais-perfis');
     expect(perfis.adjustable).toBe(false);
 

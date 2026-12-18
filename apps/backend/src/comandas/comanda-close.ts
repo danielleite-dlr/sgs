@@ -315,12 +315,17 @@ export async function closeComandaTx(
   // atendimento de março — virava "último atendimento" no futuro e contava na ficha.
   // A comparação é por DIA local da org: fechar às 14h com atendimento às 14h30 do mesmo
   // dia continua concluindo, que é o caso normal do balcão.
+  // Exceção: quem já está EM ANDAMENTO conclui em qualquer data — alguém apertou "iniciar",
+  // então o atendimento aconteceu, mesmo que a data agendada esteja à frente.
   await tx.$executeRaw`
     UPDATE appointments
        SET status = 'completed', updated_at = now()
      WHERE comanda_id = ${comandaId}::uuid
        AND status IN ('scheduled', 'confirmed', 'in_progress')
-       AND (starts_at AT TIME ZONE ${tz})::date <= (${now}::timestamptz AT TIME ZONE ${tz})::date`;
+       AND (
+         status = 'in_progress'
+         OR (starts_at AT TIME ZONE ${tz})::date <= (${now}::timestamptz AT TIME ZONE ${tz})::date
+       )`;
 
   // Auditoria (quick 261209-log): o fechamento é o momento em que o dinheiro
   // entra no caixa. Até agora só a reabertura ficava registrada.

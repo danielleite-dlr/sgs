@@ -337,6 +337,35 @@ describe('quick 261217-exc - excluir comanda', () => {
     );
   });
 
+  it('atendimento de outro dia JÁ EM ANDAMENTO conclui no fechamento', async () => {
+    const comandaId = await openWithItem();
+    // Alguém apertou "iniciar" num atendimento marcado para daqui a três meses: aconteceu.
+    const futuro = await adminPrisma.appointment.create({
+      data: {
+        organizationId: w.orgId,
+        professionalId: w.members.proB,
+        clientId: w.clientId,
+        serviceId: w.serviceBId,
+        startsAt: new Date(Date.now() + 90 * 86_400_000),
+        endsAt: new Date(Date.now() + 90 * 86_400_000 + 3_600_000),
+        status: 'in_progress',
+        comandaId,
+      },
+      select: { id: true },
+    });
+
+    const att = gqlAs(w, w.tokens.attendant);
+    expect(
+      ((await att(ADD_PAY, { i: { comandaId, method: 'pix', amount: '100.00' } })).data
+        .addComandaPayment as Payload).errors,
+    ).toEqual([]);
+    expect(((await att(CLOSE, { id: comandaId })).data.closeComanda as Payload).errors).toEqual([]);
+
+    expect((await adminPrisma.appointment.findUnique({ where: { id: futuro.id } }))!.status).toBe(
+      'completed',
+    );
+  });
+
   it('comanda fechada pede reabertura e não entra no faturamento depois de excluída', async () => {
     const comandaId = await openWithItem();
     const att = gqlAs(w, w.tokens.attendant);
