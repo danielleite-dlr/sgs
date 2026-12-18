@@ -58,9 +58,11 @@ apps/backend/**/*.d.ts
 .claude/worktrees/
 .claude/settings.local.json
 
-# Staging (VPS) — segredos reais, nunca versionar
-.env.staging
-.env.staging.htpasswd
+# Staging (VPS) — segredos reais, nunca versionar.
+# O * cobre também cópias de segurança (.env.staging.antes-<algo>).
+.env.staging*
+# ...menos o modelo sem segredo, que é versionado de propósito.
+!.env.staging.example
 
 # E2E (Playwright)
 apps/e2e/.e2e-state/
