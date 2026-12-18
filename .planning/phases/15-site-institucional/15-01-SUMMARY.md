@@ -107,6 +107,41 @@ autoatendimento, "ocupação de cada cadeira", "relatórios completos" e as foto
 esfriando", inclusive os de 3 e 5 dias — o texto ao lado diz que só os parados ficam
 vermelhos. Convertido como está; decidir a regra no plano de ajustes.
 
+## Commits
+
+| Hash | Mensagem |
+| --- | --- |
+| de39140 | refactor(design-system): paleta da marca em preset compartilhado |
+| 5a1b71a | feat(site): site institucional do Gestor Beauty em app própria |
+| b76efd4 | chore(infra): serviço do site no compose e no deploy de staging |
+| 0acf418 | fix(build): contexto de build na raiz para o frontend achar o preset |
+
+## Incidente no deploy
+
+O primeiro deploy falhou ao construir a imagem do frontend: o Dockerfile dele tinha
+contexto `./apps/frontend`, onde `packages/shared` não existe, e o `tsc -b` do `pnpm build`
+não achava o preset. O verify do plano era `tsc --noEmit -p tsconfig.json`, que **não**
+cobre o `tailwind.config.ts` — por isso passou local e quebrou na imagem. Nada foi ao ar
+com defeito: o build falha antes de o compose trocar os containers, e o staging seguiu no ar
+durante as três tentativas.
+
+Três causas em cima da mesma mudança, todas no 0acf418: contexto do frontend movido para a
+raiz; `.dockerignore` na raiz (sem ele o `node_modules` do host era copiado por cima do da
+imagem e o `tsc` sumia); e o `tsconfig.node.json` listando o preset, com `rootDir` no
+monorepo e `outDir` em `node_modules/.tmp` para não largar um `.d.ts` solto em
+`packages/shared`. O preset também perdeu o `import type { Config } from 'tailwindcss'`,
+que não resolve onde o arquivo mora.
+
+**Lição para os próximos planos da fase:** o verify de build do frontend é `pnpm build`
+(ou `docker build`), não `tsc --noEmit`.
+
+## Deploy
+
+`./scripts/deploy-staging.sh` concluído em 2026-12-18. Backend, frontend e site de pé;
+`https://sgs.jessicaseixasmakeup.com.br` responde 200 e o site responde 200 em
+`127.0.0.1:8091`. O aviso do APK no fim do deploy é anterior a esta fase (falta rodar o
+workflow android.yml).
+
 ## Pendências para o orquestrador
 
 Nada foi commitado nem publicado. O site ainda não está em nenhum domínio: sobe com
