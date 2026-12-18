@@ -26,7 +26,7 @@ describe('Home do site', () => {
       /Cada negócio de beleza tem seu ritmo\./i,
       /Em uma tarde o salão está rodando\./i,
       /Nasceu dentro de um studio de beleza de verdade\./i,
-      /Escolha pelo tamanho da sua equipe\./i,
+      /Conte do seu negócio e a gente te chama\./i,
       /Perguntas frequentes\./i,
     ]) {
       expect(screen.getByRole('heading', { name: titulo })).toBeInTheDocument();
@@ -41,12 +41,10 @@ describe('Home do site', () => {
     expect(screen.getByAltText('Noiva sendo maquiada')).toBeInTheDocument();
   });
 
-  it('traz os três planos, com o do meio em destaque', () => {
+  it('não mostra mais preço nenhum na home (D-15.2)', () => {
     render(<HomePage />);
-    expect(screen.getByRole('heading', { name: 'Solo' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Studio' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Salão' })).toBeInTheDocument();
-    expect(screen.getByText('Mais escolhido')).toBeInTheDocument();
+    expect(screen.queryByText(/R\$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Solo' })).not.toBeInTheDocument();
   });
 
   it('responde às perguntas frequentes em blocos que abrem', () => {
@@ -178,7 +176,7 @@ describe('Cabeçalho no celular', () => {
     render(<HomePage />);
     await user.click(screen.getByRole('button', { name: 'Abrir menu' }));
     const menu = screen.getByRole('navigation', { name: 'Principal (celular)' });
-    await user.click(within(menu).getByRole('link', { name: 'Planos' }));
+    await user.click(within(menu).getByRole('link', { name: 'Fale com a gente' }));
     expect(document.getElementById('menu-do-site')).toHaveAttribute('hidden');
   });
 

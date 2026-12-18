@@ -2,6 +2,7 @@ import { ClipDaMarca } from '@/components/FotoRecortada';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { FOCUS } from '@/components/ui';
+import { Contato } from '@/sections/Contato';
 import { CtaTeste } from '@/sections/CtaTeste';
 import { Depoimentos } from '@/sections/Depoimentos';
 import { Duvidas } from '@/sections/Duvidas';
@@ -9,7 +10,6 @@ import { Funcionalidades } from '@/sections/Funcionalidades';
 import { Hero } from '@/sections/Hero';
 import { Historia } from '@/sections/Historia';
 import { Passos } from '@/sections/Passos';
-import { Planos } from '@/sections/Planos';
 import { Segmentos } from '@/sections/Segmentos';
 
 export default function HomePage() {
@@ -29,7 +29,7 @@ export default function HomePage() {
         <Segmentos />
         <Passos />
         <Historia />
-        <Planos />
+        <Contato />
         <Depoimentos />
         <Duvidas />
         <CtaTeste />

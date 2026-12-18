@@ -25,7 +25,7 @@ const COLUNAS: { titulo: string; links: { label: string; href: string }[] }[] = 
   {
     titulo: 'Recursos',
     links: [
-      { label: 'Planos e preços', href: '#planos' },
+      { label: 'Fale com a gente', href: '#comecar' },
       { label: 'Perguntas frequentes', href: '#duvidas' },
       { label: 'Central de ajuda', href: '#ajuda' },
       { label: 'Blog', href: '#blog' },

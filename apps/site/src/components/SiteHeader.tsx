@@ -4,7 +4,7 @@ import { BTN_INK, FOCUS, Marca, URL_LOGIN, WRAP } from './ui';
 const NAV = [
   { href: '#funcionalidades', label: 'Funcionalidades' },
   { href: '#segmentos', label: 'Para quem é' },
-  { href: '#planos', label: 'Planos' },
+  { href: '#comecar', label: 'Fale com a gente' },
   { href: '#duvidas', label: 'Dúvidas' },
 ];
 
