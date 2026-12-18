@@ -393,6 +393,7 @@ Recent decisions affecting current work:
 | 261217-exc | Excluir comanda (soft delete: vira cancelada com motivo e log); agendamento não iniciado cai junto, atendimento em andamento bloqueia; permissão comanda.delete para Admin e Gerente, liberável por pessoa pelo item de acesso 'Excluir comanda' | 2026-12-17 | 399b89d, 1fc9844, a080e0f, c319120, 918abd8 | [261217-exc-excluir-comanda](./quick/261217-exc-excluir-comanda/) |
 | 261217-pub | Listas do catálogo: e-mail sob o nome em Profissionais (telefone sem quebra) e, em Pacotes e Serviços, busca por nome, campo Público (noiva/debutante/social) com filtro e ícones de ação no lugar dos 3 pontinhos | 2026-12-17 | 4a6aae5, b61c06a | [261217-pub-listas-do-catalogo](./quick/261217-pub-listas-do-catalogo/) |
 | 261218-ngp | Grupos de noivas abrem só com eventos de hoje em diante; passado volta recuando "Evento de" ou pelo botão Ver anteriores | 2026-12-18 | a95b6b8 | [261218-ngp-grupos-de-noivas-de-hoje-em-diante](./quick/261218-ngp-grupos-de-noivas-de-hoje-em-diante/) |
+| 261218-rfz | Refazer a agenda do evento: grupo já agendado ganha o botão "Refazer agenda com IA", que cancela os agendamentos do evento (teste e cronograma do dia ficam) e devolve o painel de sugestão | 2026-12-18 | PENDENTE | [261218-rfz-refazer-agenda-do-evento](./quick/261218-rfz-refazer-agenda-do-evento/) |
 
 ## Session Continuity
 

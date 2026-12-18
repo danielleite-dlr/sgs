@@ -114,6 +114,21 @@ export class BridalResolver {
     return this.bridal.schedule(tenant.organizationId, tenant.memberId, input);
   }
 
+  /** Quick 261218-rfz: libera o painel de sugestão de novo (permissões do agendar). */
+  @Mutation('resetBridalEventSchedule')
+  @RequireAccess('NOIVAS_CONTRATOS')
+  @RequirePermission(PERMISSIONS.BRIDAL_WRITE, PERMISSIONS.APPOINTMENT_WRITE)
+  resetEventSchedule(
+    @CurrentTenant() tenant: TenantContext,
+    @Args('groupId') groupId: string,
+  ) {
+    return this.bridal.resetEventSchedule(
+      tenant.organizationId,
+      tenant.memberId,
+      groupId,
+    );
+  }
+
   @Mutation('cancelBridalGroup')
   @RequireAccess('NOIVAS_CONTRATOS')
   @RequirePermission(PERMISSIONS.CONTRACT_CANCEL)

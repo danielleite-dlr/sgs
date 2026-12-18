@@ -215,6 +215,23 @@ export const ScheduleBridalEventMutation = gql`
   ${BRIDAL_GROUP_FIELDS}
 `;
 
+/** Quick 261218-rfz: cancela a agenda do evento e devolve o grupo ao painel de sugestão. */
+export const ResetBridalEventScheduleMutation = gql`
+  mutation ResetBridalEventSchedule($groupId: UUID!) {
+    resetBridalEventSchedule(groupId: $groupId) {
+      group {
+        ...BridalGroupFields
+      }
+      errors {
+        code
+        message
+        field
+      }
+    }
+  }
+  ${BRIDAL_GROUP_FIELDS}
+`;
+
 export const CancelBridalGroupMutation = gql`
   mutation CancelBridalGroup($input: CancelBridalGroupInput!) {
     cancelBridalGroup(input: $input) {

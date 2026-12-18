@@ -8,6 +8,7 @@ import {
   ConfirmBridalScheduleMutation,
   SuggestBridalScheduleMutation,
 } from '../api/ai-schedule.api';
+import { ResetBridalEventScheduleMutation } from '../api/bridal.api';
 import { AiSuggestionPanel } from '../components/AiSuggestionPanel';
 import { group, member } from './bridal-fixtures';
 
@@ -84,6 +85,57 @@ const profsMock: MockedResponse = {
     },
   },
 };
+
+/** Quick 261218-rfz: grupo que já tem agenda do evento (o painel vira tabela). */
+const appointment = (id: string, over: Record<string, unknown> = {}) => ({
+  __typename: 'BridalAppointment',
+  id,
+  groupMemberId: 'm1',
+  clientName: 'Ana',
+  serviceName: 'Maquiagem',
+  professionalId: 'p1',
+  professionalName: 'Paula',
+  startsAt: '2026-12-05T11:00:00.000Z',
+  endsAt: '2026-12-05T12:00:00.000Z',
+  status: 'scheduled',
+  purpose: 'event',
+  covered: false,
+  comandaId: null,
+  comandaStatus: null,
+  ...over,
+});
+
+const scheduled = group({
+  id: 'g1',
+  members: g.members,
+  appointments: [appointment('a1'), appointment('a2', { id: 'a2', clientName: 'Bia' })],
+});
+
+function resetMock(errors: unknown[] = []): MockedResponse {
+  return {
+    request: { query: ResetBridalEventScheduleMutation },
+    variableMatcher: () => true,
+    result: {
+      data: {
+        resetBridalEventSchedule: {
+          __typename: 'BridalGroupPayload',
+          group: null,
+          errors,
+        },
+      },
+    },
+  };
+}
+
+function renderScheduled(mocks: MockedResponse[], onScheduled = () => undefined) {
+  return render(
+    <MockedProvider mocks={mocks}>
+      <MemoryRouter>
+        <AiSuggestionPanel group={scheduled} onScheduled={onScheduled} />
+      </MemoryRouter>
+    </MockedProvider>,
+  );
+}
 
 function renderPanel(extra: MockedResponse[] = [], suggest: MockedResponse = suggestMock()) {
   return render(
@@ -243,5 +295,62 @@ describe('AiSuggestionPanel', () => {
     );
     fireEvent.click(screen.getByTestId('ai-manual'));
     expect(screen.getAllByTestId(/^schedule-row-\d+$/)).toHaveLength(2);
+  });
+
+  it('261218-rfz: grupo com agenda mostra "Refazer agenda com IA" e refaz depois de confirmar', async () => {
+    useAuthStore.setState({ roleName: 'MANAGER' });
+    let refetched = 0;
+    renderScheduled([resetMock()], () => {
+      refetched += 1;
+    });
+    // o painel está no estado tabela: sem os botões de montar
+    expect(screen.queryByTestId('ai-suggest')).not.toBeInTheDocument();
+    expect(screen.getByText('2 atendimentos na agenda do evento.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('ai-reset'));
+    expect(await screen.findByTestId('ai-reset-dialog')).toHaveTextContent(
+      'Os 2 atendimentos do evento são cancelados',
+    );
+    fireEvent.click(screen.getByTestId('ai-reset-confirm'));
+    await waitFor(() => expect(refetched).toBe(1));
+  });
+
+  it('261218-rfz: erro do servidor fica na tela e a agenda não some', async () => {
+    useAuthStore.setState({ roleName: 'MANAGER' });
+    let refetched = 0;
+    renderScheduled(
+      [
+        resetMock([
+          {
+            __typename: 'UserError',
+            code: 'COMANDA_HAS_PAYMENTS',
+            message: 'Remova os pagamentos da comanda antes de cancelar.',
+            field: null,
+          },
+        ]),
+      ],
+      () => {
+        refetched += 1;
+      },
+    );
+    fireEvent.click(screen.getByTestId('ai-reset'));
+    fireEvent.click(await screen.findByTestId('ai-reset-confirm'));
+    await waitFor(() =>
+      expect(screen.getByTestId('ai-errors')).toHaveTextContent('Remova os pagamentos'),
+    );
+    expect(refetched).toBe(0);
+    expect(screen.getByTestId('appt-a1')).toBeInTheDocument();
+  });
+
+  it('261218-rfz: ATENDENTE vê "Refazer agenda" (sem IA) e PROFISSIONAL não vê botão', () => {
+    useAuthStore.setState({ roleName: 'ATTENDANT' });
+    const att = renderScheduled([]);
+    expect(screen.getByTestId('ai-reset')).toHaveTextContent('Refazer agenda');
+    expect(screen.queryByText('Refazer agenda com IA')).not.toBeInTheDocument();
+    att.unmount();
+
+    useAuthStore.setState({ roleName: 'PROFESSIONAL' });
+    renderScheduled([]);
+    expect(screen.queryByTestId('ai-reset')).not.toBeInTheDocument();
   });
 });

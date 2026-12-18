@@ -213,6 +213,8 @@ extend type Mutation {
   ): BridalGroupPayload!
   "Agenda o evento: um agendamento real por pessoa x servico x profissional x horario (D-03)."
   scheduleBridalEvent(input: ScheduleBridalEventInput!): BridalSchedulePayload!
+  "Refaz a agenda: cancela os agendamentos do evento (o teste fica) e devolve o grupo ao estado sem agenda."
+  resetBridalEventSchedule(groupId: UUID!): BridalGroupPayload!
   "Exige contrato ja cancelado; cancela os agendamentos e remove os deslocamentos."
   cancelBridalGroup(input: CancelBridalGroupInput!): BridalGroupPayload!
   "Exclusão definitiva e irreversível do grupo e de tudo dele (contratos, parcelas, pagamentos, caixa, agendamentos). As clientes continuam."

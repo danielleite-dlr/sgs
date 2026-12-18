@@ -389,3 +389,39 @@ export async function cancelGroupAppointmentsTx(
   await tx.timeBlock.deleteMany({ where: { bridalGroupId: a.groupId } });
   return appts.length;
 }
+
+/**
+ * Refazer a agenda (quick 261218-rfz): cancela só os agendamentos do EVENTO, deixando o
+ * teste da noiva e o bloqueio 'acompanhamento' da assistente de pé. Quem chama é que
+ * recompõe os deslocamentos (`rebuildTravelBlocksTx`). Retorna quantos cancelou.
+ */
+export async function cancelEventAppointmentsTx(
+  tx: TenantPrismaClient,
+  orgId: string,
+  memberId: string,
+  a: { groupId: string; reason: string },
+): Promise<number> {
+  const appts = await tx.appointment.findMany({
+    where: {
+      bridalGroupId: a.groupId,
+      purpose: 'event',
+      status: { in: [...CANCELLABLE_STATUSES] },
+    },
+    select: { id: true, professionalId: true },
+    orderBy: { id: 'asc' },
+  });
+  if (appts.length === 0) return 0;
+  await acquireScheduleLocks(
+    tx,
+    orgId,
+    appts.map((x) => x.professionalId),
+  );
+  for (const appt of appts) {
+    await cancelAppointmentTx(tx, {
+      appointmentId: appt.id,
+      memberId,
+      reason: a.reason,
+    });
+  }
+  return appts.length;
+}

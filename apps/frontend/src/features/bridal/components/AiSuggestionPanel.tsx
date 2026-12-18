@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApolloClient, useMutation } from '@apollo/client';
 import { toast } from 'sonner';
-import { Sparkles } from 'lucide-react';
+import { RotateCcw, Sparkles } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,6 +26,7 @@ import {
   type SuggestBridalScheduleResult,
 } from '../api/ai-schedule.api';
 import {
+  ResetBridalEventScheduleMutation,
   ScheduleBridalEventMutation,
   type BridalGroupData,
   type BridalGroupPayload,
@@ -67,6 +78,7 @@ export function AiSuggestionPanel({ group, onScheduled }: Props) {
   const [deposits, setDeposits] = useState<DepositDraft[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [professionals, setProfessionals] = useState<Record<string, ProfessionalOption[]>>({});
+  const [resetOpen, setResetOpen] = useState(false);
 
   const [suggest, { loading: suggesting }] =
     useMutation<SuggestBridalScheduleResult>(SuggestBridalScheduleMutation);
@@ -75,6 +87,9 @@ export function AiSuggestionPanel({ group, onScheduled }: Props) {
   const [scheduleManual, { loading: scheduling }] = useMutation<{
     scheduleBridalEvent: BridalGroupPayload;
   }>(ScheduleBridalEventMutation);
+  const [resetSchedule, { loading: resetting }] = useMutation<{
+    resetBridalEventSchedule: BridalGroupPayload;
+  }>(ResetBridalEventScheduleMutation);
 
   // O teste tem card próprio; contá-lo aqui esconderia os botões do agendamento do evento.
   const appointments = (group.appointments ?? []).filter(
@@ -212,9 +227,54 @@ export function AiSuggestionPanel({ group, onScheduled }: Props) {
     }
   }
 
+  /**
+   * Refazer (quick 261218-rfz): cancela os agendamentos do evento no servidor; o grupo
+   * volta ao estado sem agenda e o painel reabre com a sugestão da IA.
+   */
+  async function runReset() {
+    setErrors([]);
+    try {
+      const res = await resetSchedule({ variables: { groupId: group.id } });
+      const errs = res.data?.resetBridalEventSchedule.errors ?? [];
+      if (errs.length > 0) {
+        setErrors(errs.map(errorMessage));
+        return;
+      }
+      setResetOpen(false);
+      setMode('idle');
+      setRows([]);
+      toast.success('Agenda do evento desfeita');
+      onScheduled();
+    } catch {
+      setErrors(['Não foi possível desfazer a agenda. Tente novamente.']);
+    }
+  }
+
   if (hasSchedule) {
     return (
       <section aria-label="Agenda do evento" className="space-y-sm">
+        {canWrite && (
+          <div className="flex flex-wrap items-center justify-between gap-sm">
+            <p className="text-body text-neutral-500">
+              {appointments.length === 1
+                ? '1 atendimento na agenda do evento.'
+                : `${appointments.length} atendimentos na agenda do evento.`}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setErrors([]);
+                setResetOpen(true);
+              }}
+              disabled={resetting}
+              data-testid="ai-reset"
+            >
+              <RotateCcw className="mr-xs h-4 w-4" aria-hidden="true" />
+              {canSuggest ? 'Refazer agenda com IA' : 'Refazer agenda'}
+            </Button>
+          </div>
+        )}
         <div className="overflow-x-auto rounded-md border border-neutral-200">
           <table className="w-full text-sm">
             <thead className="bg-neutral-100 text-left text-overline uppercase text-neutral-500">
@@ -249,6 +309,39 @@ export function AiSuggestionPanel({ group, onScheduled }: Props) {
             </tbody>
           </table>
         </div>
+
+        <div aria-live="polite" role="alert" className="text-sm text-error" data-testid="ai-errors">
+          {errors.map((e) => (
+            <p key={e}>{e}</p>
+          ))}
+        </div>
+
+        <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
+          <AlertDialogContent data-testid="ai-reset-dialog">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Refazer a agenda do evento?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Os {appointments.length} atendimentos do evento são cancelados e o grupo volta
+                a pedir uma nova agenda{canSuggest ? ', com a sugestão da IA' : ''}. O teste da
+                noiva e o cronograma do dia continuam como estão. Comanda fechada ou com
+                pagamento precisa ser resolvida antes.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={resetting}>Voltar</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={(e) => {
+                  e.preventDefault(); // o diálogo só fecha quando o servidor aceita
+                  void runReset();
+                }}
+                disabled={resetting}
+                data-testid="ai-reset-confirm"
+              >
+                {resetting ? 'Refazendo…' : 'Refazer agenda'}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </section>
     );
   }

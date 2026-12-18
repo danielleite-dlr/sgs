@@ -15,6 +15,7 @@ import { syncContractCoverageTx } from "./bridal-coverage";
 import { applyPackageToBrideTx } from "./bridal-package";
 import {
   BRIDAL_SCHEDULE_TX_OPTIONS,
+  cancelEventAppointmentsTx,
   cancelGroupAppointmentsTx,
   createBridalScheduleTx,
   orgTimezone,
@@ -984,6 +985,79 @@ export class BridalService {
       const m = mapBridalError(e);
       if (m) return { group: null, appointmentIds: [], errors: [m] };
       throw e;
+    }
+  }
+
+  /**
+   * Refazer a agenda do evento (quick 261218-rfz): cancela os agendamentos do evento e
+   * devolve o grupo ao estado "sem agenda", em que o painel volta a oferecer a sugestão
+   * da IA e o montar manualmente. O teste da noiva e o cronograma do dia ficam.
+   */
+  async resetEventSchedule(
+    orgId: string,
+    memberId: string,
+    groupId: string,
+  ): Promise<BridalGroupPayload> {
+    const reason = "Refazer a agenda do evento";
+    const since = new Date().toISOString();
+    try {
+      const result = await this.tenant.runWithTenant(
+        orgId,
+        async (tx) => {
+          await requireActiveGroup(tx, groupId);
+          // Atendimento concluído é história: refazer apagaria o que já aconteceu.
+          const done = await tx.appointment.count({
+            where: {
+              bridalGroupId: groupId,
+              purpose: "event",
+              status: "completed",
+            },
+          });
+          if (done > 0) {
+            throw new BridalError(
+              "SCHEDULE_COMPLETED",
+              "Há atendimentos do evento já concluídos; não dá para refazer a agenda.",
+              "groupId",
+            );
+          }
+          const cancelled = await cancelEventAppointmentsTx(tx, orgId, memberId, {
+            groupId,
+            reason,
+          });
+          if (cancelled === 0) {
+            throw new BridalError(
+              "NO_EVENT_SCHEDULE",
+              "Este grupo não tem agenda do evento para refazer.",
+              "groupId",
+            );
+          }
+          await rebuildTravelBlocksTx(tx, orgId, memberId, groupId);
+          await syncContractCoverageTx(tx, orgId, groupId);
+          await recordAudit(tx, {
+            orgId,
+            actorMemberId: memberId,
+            action: "bridal.schedule.reset",
+            entityType: "bridal_group",
+            entityId: groupId,
+            reason,
+            metadata: { cancelledAppointments: cancelled },
+          });
+          return { group: await viewOf(tx, groupId), warning: null, errors: [] };
+        },
+        BRIDAL_SCHEDULE_TX_OPTIONS,
+      );
+      if (result.errors.length === 0) {
+        this.notify({
+          kind: "bridal.cancelled",
+          orgId,
+          actorMemberId: memberId,
+          since,
+          groupId,
+        });
+      }
+      return result;
+    } catch (e) {
+      return fail(e);
     }
   }
 
