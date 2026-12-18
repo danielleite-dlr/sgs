@@ -142,9 +142,24 @@ que não resolve onde o arquivo mora.
 `127.0.0.1:8091`. O aviso do APK no fim do deploy é anterior a esta fase (falta rodar o
 workflow android.yml).
 
+## Endereço (decisão da usuária, 2026-12-18)
+
+`gestorbeauty.jessicaseixasmakeup.com.br` passa a servir **o site**;
+`sgs.jessicaseixasmakeup.com.br` segue servindo **o sistema**. Os dois já tinham DNS e
+certificado e até aqui serviam a mesma coisa — a separação site/app começa agora, em vez
+de esperar o domínio próprio do 15-12. Nenhum código do repo apontava para o host
+trocado (conferido antes da mudança).
+
+O vhost está versionado em `infra/nginx/gestorbeauty-site.conf`, idêntico ao que está no
+ar. `/graphql`, `/public/`, `/health` e o APK continuam atendidos pelo backend nesse host —
+`/public/` é o que o formulário do 15-03 vai usar.
+
+**Quem entrava no sistema por `gestorbeauty.*` agora cai no site** e precisa usar `sgs.*`.
+O `X-Robots-Tag: noindex, nofollow` do host continua valendo, de propósito: é staging. Ele
+sai no domínio definitivo (15-02 e 15-12), senão um site institucional não indexa.
+
 ## Pendências para o orquestrador
 
-Nada foi commitado nem publicado. O site ainda não está em nenhum domínio: sobe com
-`docker compose -f docker-compose.staging.yml up -d site` e responde em `127.0.0.1:8091`.
 A landing antiga (`apps/frontend/src/features/landing/`) continua no ar na rota `/` do
-sistema — a troca é o 15-12.
+sistema — a troca é o 15-12. O link "Entrar" do site ainda aponta para a âncora `#entrar`
+do material aprovado; mandá-lo para `sgs.*` entra no plano de ajustes.
