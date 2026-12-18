@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { BTN_INK, FOCUS, Marca, URL_LOGIN, WRAP } from './ui';
 
 const NAV = [
-  { href: '#segmentos', label: 'Para quem é' },
   { href: '#funcionalidades', label: 'Funcionalidades' },
+  { href: '#segmentos', label: 'Para quem é' },
   { href: '#planos', label: 'Planos' },
   { href: '#duvidas', label: 'Dúvidas' },
 ];

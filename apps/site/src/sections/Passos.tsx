@@ -8,7 +8,7 @@ const PASSOS = [
 
 export function Passos() {
   return (
-    <section className="py-[80px]">
+    <section className="pb-[80px]">
       <div className={`${WRAP} flex flex-col gap-12`}>
         <SectionHead overline="Como começar" title="Em uma tarde o salão está rodando." />
         <div className="flex flex-wrap gap-10">

@@ -8,13 +8,13 @@ const DORES = [
 ];
 
 /**
- * Sem respiro de baixo: o que vem logo abaixo é Segmentos, no mesmo fundo
- * branco, e o respiro de topo dela já abre os 80px do ritmo da página. Somar os
- * dois deixaria um vazio grande demais no meio de duas seções sem divisa.
+ * O respiro de baixo é metade do das outras seções: logo abaixo vem a faixa de
+ * Funcionalidades, que já tem o respiro interno dela no topo — somados, os dois
+ * deixavam um vazio grande demais entre o fim desta lista e o conteúdo da faixa.
  */
 export function Dores() {
   return (
-    <section>
+    <section className="pb-[40px]">
       <div className={`${WRAP} flex flex-col gap-10`}>
         <h2 className="m-0 max-w-[640px] font-display text-[clamp(1.4rem,2.6vw,1.75rem)] font-semibold leading-[1.3] tracking-[-0.02em] text-gb-ink">
           O atendimento é bom. A gestão é que cansa.
