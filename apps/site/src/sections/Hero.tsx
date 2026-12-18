@@ -1,33 +1,31 @@
-import { BTN_OUTLINE, BTN_PRIMARY, H1 } from '@/components/ui';
-import { AgendaMock } from './mocks/AgendaMock';
+import { BTN_OUTLINE, BTN_PRIMARY, H1, LEAD, WRAP } from '@/components/ui';
+import tabletCelular from '@/assets/img/tablet-celular.webp';
 
 /**
- * Duas colunas: a promessa à esquerda, a tela do sistema à direita, cortada na borda
- * — a tela é mais larga que a coluna de propósito, para dar a sensação de continuar.
- * No celular as colunas empilham e a tela vai para baixo do texto.
+ * Duas colunas: a promessa à esquerda, o produto à direita.
  *
- * Da coluna da tela para a direita não há margem: ela vai até a borda da janela, de
- * propósito. O texto continua alinhado com as outras seções porque o recuo da esquerda
- * repete a conta do WRAP (max-w 1200 centrado + 24px de respiro).
+ * A tela da direita é uma foto do sistema em tablet e celular, no lugar do mock em
+ * HTML que ficava aqui: mostra de uma vez a agenda do dia (tablet) e o caixa com os
+ * próximos atendimentos (celular), e deixa claro que roda nos dois.
  *
- * A tela é a agenda, e não o painel: é nela que o sistema se explica sozinho em dois
- * segundos (equipe em colunas, dia cheio), que é o que a visitante quer ver.
- * A coluna de texto é estreita de propósito, para a tela ficar com a maior metade.
+ * As colunas empilham sozinhas no celular pelo `flex-wrap` — a da esquerda pede 400px
+ * e a da direita 480px, então abaixo de ~900px elas quebram.
+ *
+ * A imagem é a primeira coisa visível da página: carrega sem `lazy` e com as dimensões
+ * declaradas, para não empurrar o texto quando chega.
  */
 export function Hero() {
   return (
-    <section className="overflow-hidden pb-24 pt-14">
-      <div
-        className="grid w-full items-center gap-10 px-6 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] lg:gap-14 lg:pl-[max(1.5rem,calc((100%-1200px)/2+1.5rem))] lg:pr-0"
-      >
-        <div className="flex flex-col items-start gap-5">
+    <section className="overflow-hidden pb-10 pt-8">
+      <div className={`${WRAP} flex flex-wrap items-center gap-12`}>
+        <div className="flex min-w-0 max-w-[520px] flex-[1_1_400px] flex-col items-start gap-[22px]">
           <span className="rounded-full bg-gb-lilac px-3.5 py-2 text-sm font-medium text-primary">
             Para salão, estética e esmalteria
           </span>
           <h1 className={H1}>
             Agenda cheia e <span className="text-primary">caixa batendo</span> no fim do dia.
           </h1>
-          <p className="m-0 max-w-[420px] text-[17px] leading-relaxed text-gb-body">
+          <p className={`${LEAD} max-w-[460px]`}>
             Agenda, comanda, comissão e financeiro do seu negócio de beleza num lugar só.
           </p>
           <div className="flex flex-wrap gap-3">
@@ -40,8 +38,15 @@ export function Hero() {
           </div>
         </div>
 
-        <div className="min-w-0">
-          <AgendaMock largura={1180} alturaClasse="h-[320px] sm:h-[430px] lg:h-[600px]" />
+        <div className="flex min-w-0 flex-[1.3_1_480px] justify-center">
+          <img
+            src={tabletCelular}
+            alt="Tablet com a agenda do Gestor Beauty e celular com o caixa do dia e os próximos atendimentos"
+            width={1200}
+            height={1039}
+            fetchPriority="high"
+            className="block h-auto w-full max-w-[560px]"
+          />
         </div>
       </div>
     </section>
