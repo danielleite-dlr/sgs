@@ -27,8 +27,8 @@ export default function HomePage() {
       <main id="topo">
         <Hero />
         <Dores />
-        <Funcionalidades />
         <Segmentos />
+        <Funcionalidades />
         <Passos />
         <Historia />
         <Planos />
