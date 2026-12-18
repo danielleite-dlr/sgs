@@ -168,6 +168,21 @@ services:
     networks:
       - sgs_stg
 
+  # ─── Site institucional (fase 15) ────────────────────────────────────────────
+  # Estático e sem backend: serve só a página de vendas. O contexto é a raiz do
+  # monorepo porque o build lê o preset de marca de packages/shared.
+  site:
+    build:
+      context: .
+      dockerfile: apps/site/Dockerfile
+      target: production
+    container_name: sgs_stg_site
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${STG_SITE_PORT:-8091}:80"
+    networks:
+      - sgs_stg
+
   # ─── Migrations (one-off) ────────────────────────────────────────────────────
   # docker compose -f docker-compose.staging.yml --profile tools run --rm migrate
   migrate:

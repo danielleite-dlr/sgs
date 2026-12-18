@@ -39,8 +39,8 @@ $COMPOSE up -d postgres pgbouncer valkey meilisearch
 echo "▸ Aplicando migrations…"
 $COMPOSE --profile tools run --rm migrate
 
-echo "▸ Subindo backend e frontend…"
-$COMPOSE up -d backend frontend
+echo "▸ Subindo backend, frontend e site…"
+$COMPOSE up -d backend frontend site
 
 echo "▸ Aguardando o backend responder…"
 for i in $(seq 1 30); do
@@ -56,6 +56,9 @@ done
 
 echo "▸ Conferindo o frontend…"
 curl -fsS -m 5 -o /dev/null "http://127.0.0.1:${STG_FRONTEND_PORT:-8090}/" && echo "  frontend OK"
+
+echo "▸ Conferindo o site institucional…"
+curl -fsS -m 5 -o /dev/null "http://127.0.0.1:${STG_SITE_PORT:-8091}/" && echo "  site OK"
 
 echo "▸ Publicando o APK Android mais recente…"
 if [[ "${SKIP_APK:-}" == "1" ]]; then
