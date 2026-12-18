@@ -44,7 +44,7 @@ export function AppointmentCard({
   const nameEl = (
     <p
       data-testid={`appointment-name-${appointment.id}`}
-      className="min-w-0 truncate font-serif text-[15px] font-semibold leading-5 text-neutral-800"
+      className="min-w-0 truncate text-[15px] font-semibold leading-5 text-neutral-800"
     >
       {displayName}
     </p>

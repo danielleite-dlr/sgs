@@ -132,7 +132,7 @@ export function ReminderFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-[520px] overflow-y-auto">
-        <DialogTitle className="font-serif text-base font-bold text-neutral-800">
+        <DialogTitle className="text-base font-bold text-neutral-800">
           {editing ? 'Editar lembrete' : 'Novo lembrete'}
         </DialogTitle>
         <DialogDescription className="text-sm text-neutral-600">

@@ -1092,7 +1092,7 @@ describe('CreateMemberDialog', () => {
           createMember: {
             member: createdMember,
             existingAccount: true,
-            warning: 'Essa pessoa já tem conta no SGS e entra com a senha que já usa.',
+            warning: 'Essa pessoa já tem conta no Gestor Beauty e entra com a senha que já usa.',
             errors: [],
           },
         },
@@ -1110,7 +1110,7 @@ describe('CreateMemberDialog', () => {
 
     expect(
       await screen.findByText(
-        'Essa pessoa já tem conta no SGS e entra com a senha que já usa.',
+        'Essa pessoa já tem conta no Gestor Beauty e entra com a senha que já usa.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('temporary-password')).toBeNull();

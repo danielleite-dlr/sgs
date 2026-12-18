@@ -14,12 +14,26 @@ const tom = (config: string, nome: string, chave: string) =>
   bloco(config, nome).match(new RegExp(`(^|\\s)'?${chave}'?:\\s*'([^']*)'`))?.[2];
 
 describe('tokens Gestor Beauty (D-26)', () => {
-  it('index.html carrega Inter e Source Serif 4, sem Public Sans (D-26)', () => {
+  it('index.html carrega só a Sora, sem Inter, serifa ou Public Sans (261218-mrc)', () => {
     const html = ler('index.html');
-    expect(html).toContain('family=Inter:wght@400;500;600;700');
-    expect(html).toContain('family=Source+Serif+4:wght@600;700');
+    expect(html).toContain('family=Sora:wght@400;500;600;700');
+    expect(html).not.toContain('family=Inter');
+    expect(html).not.toContain('Source+Serif');
     expect(html).not.toContain('Public+Sans');
     expect(html).toContain('display=swap');
+  });
+
+  it('index.html traz Open Graph com imagem social 1200x630 (261218-mrc)', () => {
+    const html = ler('index.html');
+    expect(html).toContain('property="og:site_name" content="Gestor Beauty"');
+    expect(html).toContain('property="og:title"');
+    expect(html).toContain('property="og:description"');
+    expect(html).toContain('/og-gestor-beauty.png');
+    expect(html).toContain('property="og:image:width" content="1200"');
+    expect(html).toContain('property="og:image:height" content="630"');
+    expect(html).toContain('name="twitter:card" content="summary_large_image"');
+    // URL do og:image precisa ser absoluta para o crawler do WhatsApp.
+    expect(html).toMatch(/property="og:image" content="https:\/\//);
   });
 
   it('escala neutra da Previsão de caixa (fundo, linhas e texto)', () => {
@@ -65,11 +79,13 @@ describe('tokens Gestor Beauty (D-26)', () => {
     expect(config).toContain("destructive: { DEFAULT: '#C53030'");
   });
 
-  it('fonte do texto Inter e títulos em Source Serif 4', () => {
+  it('Sora no texto e nos títulos, sem serifa no fontFamily (261218-mrc)', () => {
     const config = ler('tailwind.config.ts');
-    expect(config).toMatch(/sans:\s*\['Inter',/);
-    expect(config).toMatch(/serif:\s*\['"Source Serif 4"'/);
+    expect(config).toMatch(/sans:\s*\['Sora',/);
+    expect(config).not.toMatch(/(^|\s)serif:/);
+    expect(config).not.toContain('Source Serif');
     expect(config).not.toContain('Public Sans');
+    expect(config).not.toContain("'Inter'");
   });
 
   it('raio 4/6/8 px e só sombra leve (D-26)', () => {

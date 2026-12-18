@@ -113,7 +113,7 @@ export function LandingTestimonials() {
               <span className="justify-self-start rounded-sm border border-dashed border-neutral-300 px-1.5 py-0.5 text-[0.68rem] font-semibold uppercase tracking-[0.06em] text-neutral-500">
                 Depoimento de exemplo
               </span>
-              <blockquote className="m-0 font-serif text-[1.08rem] leading-normal text-neutral-800">
+              <blockquote className="m-0 text-[1.08rem] leading-normal text-neutral-800">
                 {`“${t.text}”`}
               </blockquote>
               <footer className="flex items-center gap-3 border-t border-neutral-200 pt-4">

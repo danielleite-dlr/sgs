@@ -321,7 +321,7 @@ export function DayGrid({
                     </span>
                     <div className="min-w-0">
                       {/* Nome completo: quebra linha em vez de cortar (quick-261108-n4s). */}
-                      <span className="block whitespace-normal break-words font-serif text-[14px] font-semibold leading-5 text-neutral-800">
+                      <span className="block whitespace-normal break-words text-[14px] font-semibold leading-5 text-neutral-800">
                         {toDisplayName(pro.name)}
                       </span>
                       <span

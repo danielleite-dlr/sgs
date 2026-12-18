@@ -166,7 +166,7 @@ export function BridalScheduleEditor({
 
       {!readOnly && depositMembers.length > 0 && onDepositsChange && (
         <fieldset className="rounded-md border border-neutral-200 p-sm space-y-sm">
-          <legend className="px-xs font-serif text-headline-sm text-neutral-800">
+          <legend className="px-xs text-headline-sm text-neutral-800">
             Sinal de quem paga avulso (opcional)
           </legend>
           {depositMembers.map((m) => {

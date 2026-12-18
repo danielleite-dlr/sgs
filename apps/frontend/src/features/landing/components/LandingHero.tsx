@@ -121,7 +121,7 @@ function AgendaMock() {
       className="m-0 min-w-0 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 shadow-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 bg-white px-4 py-3">
-        <span className="font-serif text-[1.05rem] font-semibold">Sábado, 12 de dezembro</span>
+        <span className="text-[1.05rem] font-semibold">Sábado, 12 de dezembro</span>
         <span
           aria-hidden="true"
           className="inline-flex overflow-hidden rounded-md border border-neutral-200 text-[0.78rem] font-semibold"
@@ -139,7 +139,7 @@ function AgendaMock() {
         {COLUMNS.map((col) => (
           <div
             key={col.name}
-            className={`overflow-hidden text-ellipsis whitespace-nowrap border-b border-l border-neutral-200 bg-white p-2.5 font-serif text-[0.9rem] font-semibold ${col.hideOnMobile ? 'hidden sm:block' : ''}`}
+            className={`overflow-hidden text-ellipsis whitespace-nowrap border-b border-l border-neutral-200 bg-white p-2.5 text-[0.9rem] font-semibold ${col.hideOnMobile ? 'hidden sm:block' : ''}`}
           >
             {col.name}
             <small className="block font-sans text-[0.7rem] font-medium text-neutral-500">
@@ -175,7 +175,7 @@ function AgendaMock() {
                   >
                     {st.label}
                   </span>
-                  <b className="overflow-hidden text-ellipsis whitespace-nowrap font-serif text-[0.86rem] font-semibold text-neutral-800">
+                  <b className="overflow-hidden text-ellipsis whitespace-nowrap text-[0.86rem] font-semibold text-neutral-800">
                     {s.name}
                   </b>
                   <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[0.7rem] tabular-nums text-neutral-500">
@@ -207,7 +207,7 @@ export function LandingHero() {
       >
         <div className="grid min-w-0 gap-[22px]">
           <span className={OVERLINE}>Sistema de gestão para beleza</span>
-          <h1 className="font-serif text-[clamp(2.1rem,4.6vw,3.35rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-neutral-800 [text-wrap:balance]">
+          <h1 className="text-[clamp(2.1rem,4.6vw,3.35rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-neutral-800 [text-wrap:balance]">
             Agenda, comanda e caixa do seu studio no mesmo lugar.
           </h1>
           <p className={LEAD}>

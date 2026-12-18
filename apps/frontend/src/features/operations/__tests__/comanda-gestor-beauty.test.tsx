@@ -142,12 +142,12 @@ describe('Comanda no layout Gestor Beauty (06-05)', () => {
     expect(selo.className).not.toMatch(/\buppercase\b/);
   });
 
-  it('nome da cliente em serifa com toDisplayName', async () => {
+  it('nome da cliente em destaque com toDisplayName', async () => {
     const base = makeComanda({ items });
     await renderPage({ ...base, client: { ...base.client, fullName: 'MARIA SILVA' } });
     const card = screen.getByTestId('comanda-client-card');
     const nome = within(card).getByText('Maria Silva');
-    expect(nome).toHaveClass('font-serif');
+    expect(nome).toHaveClass('font-semibold');
     expect(screen.getByTestId('comanda-client-credit')).toHaveClass('tabular-nums');
   });
 
@@ -165,11 +165,11 @@ describe('Comanda no layout Gestor Beauty (06-05)', () => {
     expect(screen.getByTestId('comanda-item-i1').className).not.toMatch(/bg-neutral-50/);
   });
 
-  it('títulos dos cartões são h2 em serifa headline-sm e nenhum cartão tem sombra grande', async () => {
+  it('títulos dos cartões são h2 headline-sm e nenhum cartão tem sombra grande', async () => {
     await renderPage(makeComanda({ items }));
     for (const titulo of ['Cliente', 'Itens da comanda', 'Adicionar à comanda', 'Pagamento']) {
       const h2 = screen.getByRole('heading', { level: 2, name: titulo });
-      expect(h2).toHaveClass('font-serif', 'text-headline-sm');
+      expect(h2).toHaveClass('text-headline-sm');
       expect(h2.className).not.toMatch(/\btext-base\b/);
     }
     // D-26: cartão com cantos de 8 px e só a sombra leve (shadow-sm).
@@ -187,11 +187,11 @@ describe('Comanda no layout Gestor Beauty (06-05)', () => {
     }
   });
 
-  it('comissões: título em serifa e cabeçalho da tabela em overline', async () => {
+  it('comissões: título headline-sm e cabeçalho da tabela em overline', async () => {
     await renderPage(makeComanda(closedWithCommission));
     const bloco = screen.getByTestId('comanda-commissions');
     const h2 = within(bloco).getByRole('heading', { level: 2 });
-    expect(h2).toHaveClass('font-serif', 'text-headline-sm');
+    expect(h2).toHaveClass('text-headline-sm');
     const thead = bloco.querySelector('thead tr');
     expect(thead).toHaveClass('bg-neutral-100', 'text-overline', 'uppercase', 'text-neutral-500');
     const valor = within(bloco).getByText('R$ 32,00');
@@ -262,7 +262,6 @@ describe('Painel de pagamento no layout Gestor Beauty (06-05)', () => {
       }),
     );
     expect(screen.getByRole('heading', { level: 2, name: 'Pagamento' })).toHaveClass(
-      'font-serif',
       'text-headline-sm',
     );
     const btn = screen.getByTestId('comanda-close');

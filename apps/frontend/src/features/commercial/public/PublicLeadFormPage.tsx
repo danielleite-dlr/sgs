@@ -117,7 +117,7 @@ export function PublicLeadFormPage() {
   return (
     <main className={embed ? 'p-md' : 'mx-auto max-w-md p-lg'}>
       {!embed && orgName && (
-        <h1 className="mb-md font-serif text-headline-sm text-neutral-800">{orgName}</h1>
+        <h1 className="mb-md text-headline-sm text-neutral-800">{orgName}</h1>
       )}
 
       {state.kind === 'loading' && <Skeleton className="h-64 w-full" />}

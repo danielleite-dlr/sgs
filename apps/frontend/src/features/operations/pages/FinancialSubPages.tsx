@@ -294,7 +294,7 @@ function PagamentoConfigTab() {
       <div className="space-y-md">
         <ConfigSection title="Definição da nomenclatura">
           <p className="text-xs text-neutral-600 mb-sm">
-            Defina qual nomenclatura deve ser exibida no SGS para indicar os valores recebidos pelos
+            Defina qual nomenclatura deve ser exibida no Gestor Beauty para indicar os valores recebidos
             profissionais referentes à venda e realização de serviços, produtos e pacotes.
           </p>
           <div className="flex gap-md">

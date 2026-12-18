@@ -243,7 +243,7 @@ function DealSheetBody({
           {initials(deal.lead.fullName)}
         </span>
         <div className="min-w-0 flex-1">
-          <DialogPrimitive.Title className="truncate font-serif text-lg font-semibold text-neutral-900">
+          <DialogPrimitive.Title className="truncate text-lg font-semibold text-neutral-900">
             {deal.lead.fullName}
           </DialogPrimitive.Title>
           <Link

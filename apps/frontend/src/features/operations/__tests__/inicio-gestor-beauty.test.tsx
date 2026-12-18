@@ -106,8 +106,8 @@ describe('Início Gestor Beauty: PageHeader com rótulo e descrição', () => {
     // Ordem no DOM: rótulo, h1, descrição.
     expect(eyebrow.compareDocumentPosition(h1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(h1.compareDocumentPosition(desc) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // D-26: títulos em Source Serif 4 semibold, 28 px no celular e 36 px no computador.
-    temClasse(h1, 'font-serif', 'font-semibold', 'text-display', 'lg:text-display-lg');
+    // 261218-mrc: títulos em Sora semibold, 28 px no celular e 36 px no computador.
+    temClasse(h1, 'font-semibold', 'text-display', 'lg:text-display-lg');
   });
 
   it('sem as props novas, o cabeçalho continua igual (h1 serifado, sem <p> extra)', () => {
@@ -118,7 +118,7 @@ describe('Início Gestor Beauty: PageHeader com rótulo e descrição', () => {
     );
     expect(container.querySelectorAll('header p')).toHaveLength(0);
     const h1 = screen.getByRole('heading', { level: 1, name: 'Clientes' });
-    temClasse(h1, 'font-serif', 'text-headline-lg', 'text-neutral-800');
+    temClasse(h1, 'text-headline-lg', 'text-neutral-800');
   });
 });
 
@@ -164,12 +164,11 @@ describe('Início Gestor Beauty: ForecastCard', () => {
     expect(titulo.className).not.toMatch(/\bfont-sans\b/);
   });
 
-  it('saldo é o número de destaque em Inter semibold 28/36 px, tabular', async () => {
+  it('saldo é o número de destaque em Sora semibold 28/36 px, tabular', async () => {
     renderWith(<ForecastCard />);
     const saldo = await screen.findByTestId('forecast-balance');
     expect(saldo).toHaveTextContent('R$ 1.100,00');
     temClasse(saldo, 'font-semibold', 'text-display', 'lg:text-display-lg', 'tabular-nums', 'whitespace-nowrap', 'text-neutral-900');
-    expect(saldo.className).not.toMatch(/\bfont-serif\b/);
     expect(saldo.getAttribute('style') ?? '').not.toMatch(/color/);
   });
 

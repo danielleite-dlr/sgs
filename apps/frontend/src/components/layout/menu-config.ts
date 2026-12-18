@@ -80,7 +80,7 @@ export interface MenuItem {
  * Drives:
  *   - Desktop sidebar (SidebarNav)
  *   - Mobile drawer (AppDrawer)
- *   - Global search ("Buscar páginas no SGS")
+ *   - Global search ("Buscar páginas no Gestor Beauty")
  */
 const ALL_MENU: MenuItem[] = [
   {

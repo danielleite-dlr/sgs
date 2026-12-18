@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 // Estados de carregando e erro compartilhados pelos blocos do Início (cada bloco os usa
 // de forma independente: o erro de um não derruba os outros).
-export const SECTION_TITLE_CLASS = 'font-serif text-headline-sm font-semibold text-neutral-800';
+export const SECTION_TITLE_CLASS = 'text-headline-sm font-semibold text-neutral-800';
 
 export const LINK_CLASS =
   'inline-flex min-h-[44px] items-center self-start text-label font-semibold text-primary-500 underline-offset-4 hover:underline';

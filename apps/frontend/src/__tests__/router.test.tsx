@@ -59,7 +59,7 @@ describe('router phase 2', () => {
 
     try {
       // A marca aparece no menu lateral (computador) e no topo (celular); o jsdom mostra as duas.
-      expect(await screen.findByTestId('sidebar-brand')).toHaveAccessibleName('SGS — início');
+      expect(await screen.findByTestId('sidebar-brand')).toHaveAccessibleName('Gestor Beauty — início');
     } finally {
       r.dispose();
       unmount();

@@ -289,7 +289,7 @@ export function RemindersPage() {
     <div>
       <div className="mb-md flex flex-wrap items-start justify-between gap-sm">
         <div>
-          <h1 className="font-serif text-headline-lg text-neutral-800">Lembretes</h1>
+          <h1 className="text-headline-lg text-neutral-800">Lembretes</h1>
           <p className="text-sm text-neutral-600">Visualize e gerencie seus próximos follow-ups.</p>
         </div>
         <div className="flex flex-wrap items-center gap-xs">

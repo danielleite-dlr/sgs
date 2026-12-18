@@ -55,7 +55,7 @@ export function OpenComandasCard() {
                   <td className="p-sm tabular-nums">
                     <Link to={r.href} className={ROW_LINK}>{r.code}</Link>
                   </td>
-                  <td className="p-sm font-serif text-headline-sm">
+                  <td className="p-sm text-headline-sm">
                     <Link to={r.href} className={ROW_LINK}>{r.clientName}</Link>
                   </td>
                   <td className="p-sm">{r.professionals.join(', ')}</td>

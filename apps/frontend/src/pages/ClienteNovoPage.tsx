@@ -5,7 +5,7 @@ import { ClientForm } from '@/features/clients/components/ClientForm';
 export function ClienteNovoPage() {
   const { t } = useTranslation();
   useEffect(() => {
-    document.title = `${t('pages.clientes.newTitle')} — SGS`;
+    document.title = `${t('pages.clientes.newTitle')} — Gestor Beauty`;
   }, [t]);
   return <ClientForm />;
 }

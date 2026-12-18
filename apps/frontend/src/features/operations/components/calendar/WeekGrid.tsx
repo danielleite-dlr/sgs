@@ -110,7 +110,7 @@ export function WeekGrid({
                         {formatHM(new Date(a.startsAt))}
                       </span>
                       {" · "}
-                      <span className="font-serif font-semibold">
+                      <span className="font-semibold">
                         {toDisplayName(a.client.fullName)}
                       </span>
                       {" · "}

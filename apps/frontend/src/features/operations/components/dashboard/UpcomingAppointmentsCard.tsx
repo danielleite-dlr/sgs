@@ -61,7 +61,7 @@ export function UpcomingAppointmentsCard() {
                     <p className="font-semibold tabular-nums">{r.time}</p>
                     <p className="text-data tabular-nums text-neutral-700">{r.durationMinutes} min</p>
                   </td>
-                  <td className="p-sm font-serif text-headline-sm">{r.clientName}</td>
+                  <td className="p-sm text-headline-sm">{r.clientName}</td>
                   <td className="p-sm">{r.serviceName}</td>
                   <td className="p-sm">{r.professionalName}</td>
                   <td className="p-sm"><StatusBadge row={r} /></td>
@@ -80,7 +80,7 @@ export function UpcomingAppointmentsCard() {
                 <div className="min-w-0">
                   <p className="text-body">
                     <span className="font-semibold tabular-nums text-neutral-900">{r.time}</span>{' '}
-                    <span className="font-serif text-headline-sm text-neutral-900">{r.clientName}</span>
+                    <span className="text-headline-sm text-neutral-900">{r.clientName}</span>
                   </p>
                   <p className="text-data text-neutral-700">
                     {r.serviceName} • {r.professionalName} • {r.durationMinutes} min

@@ -62,7 +62,7 @@ export function NotificationsBell({ open: openProp, onOpenChange }: Notification
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
         <div className="flex items-center justify-between border-b border-neutral-200 px-md py-sm">
-          <h2 className="font-serif text-headline-sm text-neutral-800">Notificações</h2>
+          <h2 className="text-headline-sm text-neutral-800">Notificações</h2>
           <button
             type="button"
             disabled={count === 0 || markingAll}

@@ -23,7 +23,7 @@ export function AdminPage() {
   const [accessOpen, setAccessOpen] = useState(false);
 
   useEffect(() => {
-    document.title = 'Admin SGS';
+    document.title = 'Admin Gestor Beauty';
   }, []);
 
   return (

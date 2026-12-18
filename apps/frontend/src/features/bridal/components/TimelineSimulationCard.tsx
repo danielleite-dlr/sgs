@@ -48,7 +48,7 @@ export function TimelineSimulationCard({
       data-testid={`timeline-sim-${index}`}
     >
       <header className="mb-sm flex flex-wrap items-center justify-between gap-sm">
-        <h3 className="font-serif text-[15px] font-semibold text-neutral-800">
+        <h3 className="text-[15px] font-semibold text-neutral-800">
           Simulação {index + 1} — {sim.packageName}, saída {sim.departureTime}
         </h3>
         <Button type="button" variant="ghost" size="sm" onClick={onRemove}>

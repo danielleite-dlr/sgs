@@ -60,7 +60,7 @@ import { LeadFormDialog } from './LeadFormDialog';
 const SELECT_CLASS =
   'min-h-[40px] rounded-md border border-neutral-200 bg-white px-sm text-sm text-neutral-800';
 const CARD = 'rounded-lg border border-neutral-200 bg-white p-md';
-const SECTION_TITLE = 'font-serif text-lg font-semibold text-neutral-800';
+const SECTION_TITLE = 'text-lg font-semibold text-neutral-800';
 
 function Indicator({
   icon,
@@ -139,7 +139,7 @@ function DealCard({
       data-testid={`deal-${deal.id}`}
     >
       <div className="flex flex-wrap items-center gap-xs">
-        <h3 className="font-serif text-base font-semibold text-neutral-800">
+        <h3 className="text-base font-semibold text-neutral-800">
           {title}
           {deal.beneficiaryName ? ` — ${deal.beneficiaryName}` : ''}
         </h3>
@@ -284,7 +284,7 @@ export function LeadDetailPanel({ leadId, onDeleted }: Props) {
   if (!lead) {
     return (
       <div>
-        <h1 className="mb-sm font-serif text-headline-lg text-neutral-800">Lead não encontrado</h1>
+        <h1 className="mb-sm text-headline-lg text-neutral-800">Lead não encontrado</h1>
         <Link to="/comercial/leads" className="text-sm font-semibold text-primary underline">
           Voltar para a lista de leads
         </Link>
@@ -351,7 +351,7 @@ export function LeadDetailPanel({ leadId, onDeleted }: Props) {
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-serif text-headline-lg text-neutral-800">{lead.fullName}</h1>
+          <h1 className="truncate text-headline-lg text-neutral-800">{lead.fullName}</h1>
           <p className="flex items-center gap-xs text-xs text-neutral-600">
             <span
               aria-hidden

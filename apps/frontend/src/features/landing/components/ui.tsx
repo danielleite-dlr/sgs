@@ -14,9 +14,9 @@ export const LEAD = 'max-w-[60ch] text-[1.08rem] text-neutral-600';
 export const SECTION = 'py-[clamp(56px,8vw,96px)]';
 export const CARD = 'rounded-lg border border-neutral-200 bg-white shadow-sm';
 export const H2 =
-  'font-serif text-[clamp(1.65rem,3vw,2.3rem)] font-semibold leading-[1.18] tracking-[-0.015em] text-neutral-800 [text-wrap:balance]';
+  'text-[clamp(1.65rem,3vw,2.3rem)] font-semibold leading-[1.18] tracking-[-0.015em] text-neutral-800 [text-wrap:balance]';
 export const H3 =
-  'font-serif text-[1.2rem] font-semibold leading-[1.3] tracking-[-0.01em] text-neutral-800';
+  'text-[1.2rem] font-semibold leading-[1.3] tracking-[-0.01em] text-neutral-800';
 export const LINK_ARROW = `inline-flex min-h-11 items-center gap-1.5 text-[0.95rem] font-semibold text-primary no-underline hover:underline ${FOCUS} rounded-sm`;
 
 export function SectionHead({

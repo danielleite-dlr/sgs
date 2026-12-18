@@ -1043,7 +1043,7 @@ export function VisitFormDialog({
       >
         <header className="flex items-start justify-between gap-sm px-md py-md pr-14 border-b border-neutral-200 bg-white">
           <div className="min-w-0">
-            <DialogTitle className="font-serif text-headline-md text-neutral-800">
+            <DialogTitle className="text-headline-md text-neutral-800">
               Cadastrar agendamento
             </DialogTitle>
             <DialogDescription className="text-[12px] leading-4 text-neutral-500">
@@ -1197,7 +1197,7 @@ export function VisitFormDialog({
                 className="mt-xs flex min-h-[44px] items-center gap-xs rounded-md bg-neutral-100 px-sm"
               >
                 <span className="sr-only">Cliente selecionado: </span>
-                <span className="truncate font-serif text-[15px] font-semibold text-neutral-800">
+                <span className="truncate text-[15px] font-semibold text-neutral-800">
                   {toDisplayName(selectedClient.fullName)}
                 </span>
                 {selectedClient.phone && (

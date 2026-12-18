@@ -26,7 +26,7 @@ export function LandingSteps() {
         <div className="grid gap-4 min-[861px]:grid-cols-3">
           {STEPS.map((s, i) => (
             <article key={s.title} className={`${CARD} grid content-start gap-2.5 p-7`}>
-              <span className="grid size-9 place-items-center rounded-md border border-primary-100 bg-primary-50 font-serif text-base font-semibold tabular-nums text-primary">
+              <span className="grid size-9 place-items-center rounded-md border border-primary-100 bg-primary-50 text-base font-semibold tabular-nums text-primary">
                 {i + 1}
               </span>
               <h3 className={H3}>{s.title}</h3>

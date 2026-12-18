@@ -198,7 +198,7 @@ export function PipelinePage() {
 
       <div className="mb-md flex flex-wrap items-end justify-between gap-sm">
         <div>
-          <h1 className="font-serif text-headline-lg text-neutral-800">Pipeline Comercial</h1>
+          <h1 className="text-headline-lg text-neutral-800">Pipeline Comercial</h1>
           <p className="flex flex-wrap items-center gap-xs text-sm text-neutral-600">
             <span>
               {total.label}:{' '}

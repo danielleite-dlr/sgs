@@ -159,7 +159,7 @@ export function InlineCalendar({ selected, onSelect }: InlineCalendarProps) {
         >
           <ChevronLeft className="h-4 w-4" />
         </Button>
-        <span className="font-serif text-[15px] font-semibold text-neutral-800">
+        <span className="text-[15px] font-semibold text-neutral-800">
           {monthLabel}
         </span>
         <Button
@@ -1153,7 +1153,7 @@ export function SchedulePage() {
               type="button"
               className="flex flex-col items-center px-sm leading-tight hover:bg-neutral-50 rounded-md py-xs min-w-[120px] min-h-[44px]"
             >
-              <span className="font-serif text-headline-sm tabular-nums text-neutral-800">
+              <span className="text-headline-sm tabular-nums text-neutral-800">
                 {view === "week"
                   ? `${week.days[0].toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} – ${week.days[6].toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}`
                   : `${selectedDate.getDate()} ${selectedDate

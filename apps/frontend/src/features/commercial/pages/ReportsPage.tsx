@@ -64,7 +64,7 @@ function errorMessage(err: unknown, fallback: string): string {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className={CARD}>
-      <h2 className="mb-sm font-serif text-base font-bold text-neutral-800">{title}</h2>
+      <h2 className="mb-sm text-base font-bold text-neutral-800">{title}</h2>
       {children}
     </section>
   );
@@ -165,7 +165,7 @@ export function ReportsPage() {
   return (
     <div className="space-y-md">
       <div>
-        <h1 className="font-serif text-headline-lg text-neutral-800">Relatórios</h1>
+        <h1 className="text-headline-lg text-neutral-800">Relatórios</h1>
         <p className="text-sm text-neutral-600">Filtre e exporte os dados do pipeline.</p>
       </div>
 

@@ -46,7 +46,7 @@ export function ClienteDetailPage() {
 
   useEffect(() => {
     if (data?.client?.fullName) {
-      document.title = `${toDisplayName(data.client.fullName)} — SGS`;
+      document.title = `${toDisplayName(data.client.fullName)} — Gestor Beauty`;
     }
   }, [data]);
 

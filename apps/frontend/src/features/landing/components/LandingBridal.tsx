@@ -45,7 +45,7 @@ export function LandingBridal() {
                   {t.time}
                 </time>
                 <div>
-                  <b className="block font-serif font-semibold">{t.title}</b>
+                  <b className="block font-semibold">{t.title}</b>
                   <span className="text-[0.88rem] text-neutral-500">{t.text}</span>
                 </div>
               </li>
@@ -63,7 +63,7 @@ export function LandingBridal() {
           className={`${CARD} m-0 min-w-0 overflow-hidden`}
         >
           <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-neutral-200 px-5 py-4">
-            <b className="font-serif text-[1.15rem] font-semibold">Marina Alves</b>
+            <b className="text-[1.15rem] font-semibold">Marina Alves</b>
             <span className="text-[0.82rem] tabular-nums text-neutral-500">
               Comanda · 12/12 · aberta
             </span>

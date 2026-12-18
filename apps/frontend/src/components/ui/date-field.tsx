@@ -102,7 +102,7 @@ export function DateField({
             <p
               data-testid={`${picker}-title`}
               aria-live="polite"
-              className="font-serif text-[15px] font-semibold text-neutral-800"
+              className="text-[15px] font-semibold text-neutral-800"
             >
               {monthTitle(view.year, view.month)}
             </p>

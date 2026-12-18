@@ -36,7 +36,7 @@ export function PerfisAcessoPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
-    document.title = `${t('access.title')} — SGS`;
+    document.title = `${t('access.title')} — Gestor Beauty`;
   }, [t]);
 
   const { data, loading } = useQuery<AllMembersResult>(AllMembersQuery);
@@ -126,7 +126,7 @@ export function PerfisAcessoPage() {
 
         {isDesktop && panel && (
           <div className="rounded-md border border-neutral-200 bg-neutral-50 p-4">
-            <h2 className="mb-3 font-serif text-headline-sm text-neutral-800">
+            <h2 className="mb-3 text-headline-sm text-neutral-800">
               {t('access.openFor', { name: selected?.displayName })}
             </h2>
             {panel}

@@ -145,7 +145,7 @@ describe('casco Gestor Beauty: topo (D-16)', () => {
     expect(screen.getByTestId('top-date')).toHaveTextContent(
       'Quinta-feira, 12 de novembro de 2026',
     );
-    expect(screen.getAllByRole('button', { name: 'Buscar páginas no SGS' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Buscar páginas no Gestor Beauty' })).toHaveLength(1);
     for (const texto of ['Assine agora', 'Studio Beleza LTDA', 'Ajuda', 'Tutoriais']) {
       expect(screen.queryByText(texto)).toBeNull();
       expect(screen.queryByRole('button', { name: texto })).toBeNull();
@@ -249,7 +249,7 @@ describe('casco Gestor Beauty: PageHeader (D-13)', () => {
       </MemoryRouter>,
     );
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1).toHaveClass('font-serif', 'text-headline-lg', 'text-neutral-800');
+    expect(h1).toHaveClass('text-headline-lg', 'text-neutral-800');
     expect(h1.parentElement).toHaveClass('flex-col', 'sm:flex-row');
     expect(screen.getByRole('button', { name: 'Editar' }).parentElement).toHaveClass('flex-wrap');
 

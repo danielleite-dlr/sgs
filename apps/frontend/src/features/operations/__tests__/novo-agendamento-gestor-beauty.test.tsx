@@ -99,10 +99,10 @@ function renderDialog(
 }
 
 describe('Novo agendamento: cabeçalho e rótulos (D-13, UX-04)', () => {
-  it('título em serifa sem maiúsculas e um único botão Fechar', () => {
+  it('título headline-md sem maiúsculas e um único botão Fechar', () => {
     renderDialog();
     const title = screen.getByText('Cadastrar agendamento');
-    expect(title).toHaveClass('font-serif', 'text-headline-md');
+    expect(title).toHaveClass('text-headline-md');
     expect(title.className).not.toMatch(/uppercase/);
     expect(screen.getByText('Preencha os detalhes do atendimento')).not.toHaveClass('sr-only');
     // p-lg/gap-md do DialogContent são tokens que o cn não funde: zerar também no sm.

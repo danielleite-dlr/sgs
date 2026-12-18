@@ -1,9 +1,12 @@
 import { toDisplayName } from './format-name';
 
-/** Nome do estúdio no menu e no topo; sem organização, "SGS". */
+/** Em que fundo a marca vai ficar — não é a cor do logo (261218-mrc). */
+export type BrandTone = 'claro' | 'escuro';
+
+/** Nome do estúdio no menu e no topo; sem organização, "Gestor Beauty". */
 export function brandName(org: string | null | undefined): string {
   const nome = (org ?? '').trim();
-  return nome || 'SGS';
+  return nome || 'Gestor Beauty';
 }
 
 /**

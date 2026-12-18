@@ -35,8 +35,8 @@ export function PageHeader({
       className={cn(
         'min-w-0 break-words',
         variant === 'display'
-          ? 'font-serif text-display font-semibold text-neutral-900 lg:text-display-lg'
-          : 'font-serif text-headline-lg text-neutral-800',
+          ? 'text-display font-semibold text-neutral-900 lg:text-display-lg'
+          : 'text-headline-lg text-neutral-800',
       )}
     >
       {title}

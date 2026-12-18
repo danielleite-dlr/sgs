@@ -33,7 +33,7 @@ export function LandingFaq() {
           {FAQ.map((item) => (
             <details key={item.q} className="group border-t border-neutral-200 last:border-b">
               <summary
-                className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-[18px] font-serif text-[1.12rem] font-semibold text-neutral-800 [&::-webkit-details-marker]:hidden ${FOCUS}`}
+                className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-[18px] text-[1.12rem] font-semibold text-neutral-800 [&::-webkit-details-marker]:hidden ${FOCUS}`}
               >
                 {item.q}
                 <Plus

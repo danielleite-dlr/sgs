@@ -236,7 +236,7 @@ export function AdminClientsPage() {
 
   async function copyCredentials() {
     if (!credentials) return;
-    const text = `SGS — ${credentials.salon}\nAcesso: ${window.location.origin}/login\nE-mail: ${credentials.email}\nSenha: ${credentials.password}`;
+    const text = `Gestor Beauty — ${credentials.salon}\nAcesso: ${window.location.origin}/login\nE-mail: ${credentials.email}\nSenha: ${credentials.password}`;
     try {
       await navigator.clipboard.writeText(text);
       toast.success('Copiado.');

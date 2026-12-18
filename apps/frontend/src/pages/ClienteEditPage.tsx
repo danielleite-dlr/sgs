@@ -14,7 +14,7 @@ export function ClienteEditPage() {
   });
 
   useEffect(() => {
-    document.title = 'Editar cliente — SGS';
+    document.title = 'Editar cliente — Gestor Beauty';
   }, []);
 
   if (!id || error) return <Navigate to="/clientes" replace />;

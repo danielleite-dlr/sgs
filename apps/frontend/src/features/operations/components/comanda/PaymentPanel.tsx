@@ -157,7 +157,7 @@ export function PaymentPanel({
   return (
     <Card data-testid="payment-panel" className="max-w-none">
       <CardHeader className="pb-sm">
-        <CardTitle className="flex items-center gap-xs font-serif text-headline-sm text-neutral-800">
+        <CardTitle className="flex items-center gap-xs text-headline-sm text-neutral-800">
           <Wallet className="h-4 w-4 shrink-0 text-neutral-500" aria-hidden="true" />
           Pagamento
         </CardTitle>

@@ -25,7 +25,7 @@ interface TopHeaderProps {
 /**
  * Topo do layout Gestor Beauty (D-16, D-17), 56 px, branco com borda inferior.
  *
- *   Computador: │ Quinta-feira, 12 de novembro de 2026 │ … │ [Buscar páginas no SGS] 🔔 (A) │
+ *   Computador: │ Quinta-feira, 12 de novembro de 2026 │ … │ [Buscar no Gestor Beauty] 🔔 (A) │
  *   Celular:    │ [JS] Studio JS / data                 │ … │ 🔍 🔔 (A) │
  *
  * A marca do computador fica no menu lateral. Sem seletor de unidade, relógio ou
@@ -69,11 +69,11 @@ export function TopHeader({ notificationsOpen, onNotificationsOpenChange }: TopH
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            aria-label="Buscar páginas no SGS"
+            aria-label="Buscar páginas no Gestor Beauty"
             className="inline-flex h-11 w-11 items-center justify-center gap-sm rounded-md border border-neutral-200 bg-neutral-50 text-body text-neutral-500 transition-colors hover:border-neutral-500 hover:text-neutral-800 lg:w-[320px] lg:justify-start lg:px-[14px]"
           >
             <Search className="h-4 w-4 shrink-0" />
-            <span className="hidden truncate lg:inline">Buscar páginas no SGS</span>
+            <span className="hidden truncate lg:inline">Buscar páginas no Gestor Beauty</span>
           </button>
 
           {FEATURES.notificacoes && (

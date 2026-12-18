@@ -189,7 +189,6 @@ describe('Financeiro no layout Gestor Beauty (06-06)', () => {
     expect(screen.getByTestId('financial-chart')).toHaveClass('rounded-lg', 'border-neutral-200', 'shadow-sm');
     screen.getAllByRole('heading', { level: 2 }).forEach((h) => {
       expect(h).toHaveClass('text-headline-sm', 'font-semibold', 'text-neutral-800');
-      expect(h).not.toHaveClass('font-serif');
     });
     expect(screen.queryByText(/exportar/i)).toBeNull();
     expect(screen.queryByText(/meta/i)).toBeNull();

@@ -45,9 +45,9 @@
     line-height: 20px;
   }
 
-  /* D-07/D-26 — títulos de página e de seção em serifa (CardTitle e DialogTitle renderizam h2) */
+  /* 261218-mrc — títulos de página e de seção em Sora 700 (CardTitle e DialogTitle
+     renderizam h2). A serifa de D-07/D-26 saiu junto com o Inter. */
   h1, h2 {
-    font-family: theme('fontFamily.serif');
     font-weight: 700;
   }
 

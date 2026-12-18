@@ -270,7 +270,7 @@ export function PrevisaoPage() {
             data-testid="forecast-cost-groups"
             aria-label="Saídas por grupo de custo"
           >
-            <h2 className="mb-sm font-serif text-headline-sm text-neutral-800">
+            <h2 className="mb-sm text-headline-sm text-neutral-800">
               Saídas por grupo de custo
             </h2>
             <dl className="grid grid-cols-1 gap-md sm:grid-cols-3">
@@ -311,7 +311,7 @@ export function PrevisaoPage() {
                 className="rounded-lg border border-neutral-200 bg-white p-md shadow-sm"
                 aria-label={`Semana ${i + 1}`}
               >
-                <h2 className="font-serif text-headline-sm text-neutral-800">
+                <h2 className="text-headline-sm text-neutral-800">
                   Semana {i + 1} · {weekLabel(b.start, b.end)}
                 </h2>
                 <p className="text-body tabular-nums text-neutral-600">

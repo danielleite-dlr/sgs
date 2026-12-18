@@ -41,7 +41,7 @@ describe('cartão e tabela', () => {
       expect(cls.split(/\s+/), grande).not.toContain(grande);
     }
     temClasses(cls, ['rounded-lg', 'shadow-sm', 'border', 'border-neutral-200', 'bg-white']);
-    temClasses(screen.getByText('Resumo do dia').className, ['font-serif']);
+    temClasses(screen.getByText('Resumo do dia').className, ['text-headline-md']);
     semSombra(cartao);
     expect(container.firstElementChild).toBe(cartao);
   });
@@ -93,7 +93,7 @@ describe('diálogo e folha', () => {
     const overlay = conteudo.previousElementSibling as HTMLElement;
     temClasses(overlay.className, ['bg-[rgba(31,41,55,0.40)]']);
     temClasses(screen.getByRole('button', { name: 'Fechar' }).className, ['h-11', 'w-11']);
-    temClasses(screen.getByText('Novo agendamento').className, ['font-serif', 'text-headline-md']);
+    temClasses(screen.getByText('Novo agendamento').className, ['text-headline-md']);
     semSombra(document.body);
   });
 

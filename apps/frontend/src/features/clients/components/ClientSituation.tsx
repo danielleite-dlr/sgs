@@ -83,7 +83,7 @@ export function ClientSituationView({ overview: o }: { overview: ClientOverviewD
 
   return (
     <section className="mb-md space-y-md" data-testid="client-situation" aria-label="Situação">
-      <h2 className="font-serif text-[17px] font-semibold text-neutral-800">Situação</h2>
+      <h2 className="text-[17px] font-semibold text-neutral-800">Situação</h2>
 
       {hasStats && (
         <dl

@@ -107,9 +107,9 @@ const config: Config = {
         '2xl': '48px',
         '3xl': '64px',
       },
+      // Sora é a fonte da marca (261218-mrc); a interface acompanha e a serifa saiu.
       fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        serif: ['"Source Serif 4"', 'Georgia', 'ui-serif', 'serif'],
+        sans: ['Sora', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       fontSize: {

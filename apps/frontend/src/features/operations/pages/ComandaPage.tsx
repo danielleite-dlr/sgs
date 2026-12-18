@@ -64,7 +64,7 @@ const STATUS_BADGE: Record<string, 'info' | 'success' | 'error' | 'neutral'> = {
 };
 
 // Títulos dos cartões em serifa (D-07); ícone lucide neutro (D-18).
-const CARD_TITLE_CLASS = 'flex items-center gap-xs font-serif text-headline-sm text-neutral-800';
+const CARD_TITLE_CLASS = 'flex items-center gap-xs text-headline-sm text-neutral-800';
 const CARD_ICON_CLASS = 'h-4 w-4 shrink-0 text-neutral-500';
 
 function firstError(p: ComandaPayloadResult | undefined): string | null {
@@ -286,11 +286,11 @@ export function ComandaPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-xs">
-              <p className="break-words font-serif text-[17px] font-semibold leading-6 text-neutral-800">
+              <p className="break-words text-[17px] font-semibold leading-6 text-neutral-800">
                 <Link
                   to={`/clientes/${comanda.client.id}`}
                   state={{ voltar: true }}
-                  className="font-serif text-[17px] font-semibold leading-6 text-neutral-800 hover:underline"
+                  className="text-[17px] font-semibold leading-6 text-neutral-800 hover:underline"
                   data-testid="comanda-client-link"
                 >
                   {toDisplayName(comanda.client.fullName)}
@@ -464,7 +464,7 @@ export function ComandaPage() {
                 onAdd={() => setDiscountDialog('set')}
               />
               <div className="mt-sm flex items-baseline justify-between gap-sm border-t border-neutral-200 pt-sm">
-                <span className="font-serif text-headline-sm text-neutral-800">Total</span>
+                <span className="text-headline-sm text-neutral-800">Total</span>
                 <span className="whitespace-nowrap text-headline-sm tabular-nums text-neutral-800">
                   {brl(comanda.total)}
                 </span>

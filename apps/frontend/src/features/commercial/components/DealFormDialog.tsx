@@ -155,7 +155,7 @@ export function DealFormDialog({ open, onOpenChange, leadId, deal, defaultSource
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-[640px] overflow-y-auto">
-        <DialogTitle className="font-serif text-base font-bold text-neutral-800">
+        <DialogTitle className="text-base font-bold text-neutral-800">
           {editing ? 'Editar negócio' : 'Novo negócio'}
         </DialogTitle>
         <DialogDescription className="text-sm text-neutral-600">

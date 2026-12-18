@@ -36,11 +36,11 @@ export function OfflineOverlay() {
     >
       <div
         aria-hidden="true"
-        className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary font-serif text-2xl font-semibold text-white"
+        className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-2xl font-semibold text-white"
       >
         GB
       </div>
-      <h1 id="sgs-offline-title" className="font-serif text-headline-sm text-neutral-800">
+      <h1 id="sgs-offline-title" className="text-headline-sm text-neutral-800">
         {t('native.offline.title')}
       </h1>
       <p id="sgs-offline-desc" className="max-w-xs text-neutral-500">

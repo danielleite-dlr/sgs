@@ -17,9 +17,9 @@ describe('brandInitials', () => {
 });
 
 describe('brandName', () => {
-  it('devolve o nome da organização ou "SGS"', () => {
-    expect(brandName(null)).toBe('SGS');
-    expect(brandName('  ')).toBe('SGS');
+  it('devolve o nome da organização ou "Gestor Beauty"', () => {
+    expect(brandName(null)).toBe('Gestor Beauty');
+    expect(brandName('  ')).toBe('Gestor Beauty');
     expect(brandName('Studio JS')).toBe('Studio JS');
   });
 });

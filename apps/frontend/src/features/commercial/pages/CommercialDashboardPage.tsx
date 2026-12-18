@@ -185,7 +185,7 @@ export function CommercialDashboardPage() {
     <div className="space-y-md">
       <div className="flex flex-wrap items-start justify-between gap-sm">
         <div>
-          <h1 className="font-serif text-headline-lg text-neutral-800">
+          <h1 className="text-headline-lg text-neutral-800">
             Olá{firstName ? `, ${firstName}` : ''}!
           </h1>
           <p className="flex flex-wrap items-center gap-xs text-sm text-neutral-600">
@@ -230,7 +230,7 @@ export function CommercialDashboardPage() {
       {isManager && !loading && (
         <section aria-label="Resultado com filtro" className="space-y-sm">
           <div className="flex flex-wrap items-center gap-sm">
-            <h2 className="font-serif text-lg font-semibold text-neutral-800">Resultado com filtro</h2>
+            <h2 className="text-lg font-semibold text-neutral-800">Resultado com filtro</h2>
             <PillGroup
               label="Período do resultado"
               options={RESULT_PERIOD_OPTIONS}
@@ -273,7 +273,7 @@ export function CommercialDashboardPage() {
 
       {isManager && !loading && (
         <section aria-label="Prazo do funil" className="space-y-sm">
-          <h2 className="font-serif text-lg font-semibold text-neutral-800">Prazo do funil</h2>
+          <h2 className="text-lg font-semibold text-neutral-800">Prazo do funil</h2>
           <div className="grid grid-cols-1 gap-sm sm:grid-cols-3">
             <StatCard
               icon={<Clock className="h-4 w-4" />}
@@ -304,7 +304,7 @@ export function CommercialDashboardPage() {
       <div className="grid grid-cols-1 gap-md lg:grid-cols-3">
         <section id="proximas-acoes" aria-label="Próximas ações" className={cn(CARD, 'lg:col-span-2')}>
           <div className="mb-sm flex flex-wrap items-center justify-between gap-sm">
-            <h2 className="flex items-center gap-xs font-serif text-lg font-semibold text-neutral-800">
+            <h2 className="flex items-center gap-xs text-lg font-semibold text-neutral-800">
               <AlertCircle className="h-4 w-4 text-warning-600" aria-hidden />
               Próximas ações
             </h2>
@@ -397,7 +397,7 @@ export function CommercialDashboardPage() {
         </section>
 
         <section aria-label="Status do Pipeline" className={CARD}>
-          <h2 className="mb-sm font-serif text-lg font-semibold text-neutral-800">Status do Pipeline</h2>
+          <h2 className="mb-sm text-lg font-semibold text-neutral-800">Status do Pipeline</h2>
           {byStage.length === 0 ? (
             <p className="text-sm text-neutral-500">Nenhuma etapa encontrada.</p>
           ) : (
@@ -428,7 +428,7 @@ export function CommercialDashboardPage() {
 
       <Dialog open={popupOpen} onOpenChange={setPopupOpen}>
         <DialogContent className="max-w-sm">
-          <DialogTitle className="flex items-center gap-xs font-serif text-lg text-neutral-800">
+          <DialogTitle className="flex items-center gap-xs text-lg text-neutral-800">
             <Bell className="h-5 w-5 text-warning-600" aria-hidden />
             Atenção
           </DialogTitle>

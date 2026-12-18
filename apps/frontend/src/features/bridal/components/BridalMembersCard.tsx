@@ -212,7 +212,7 @@ export function BridalMembersCard({ group }: Props) {
 
   return (
     <section aria-label="Pessoas do grupo" className="space-y-sm">
-      <h2 className="font-serif text-headline-sm text-neutral-800">Pessoas do grupo</h2>
+      <h2 className="text-headline-sm text-neutral-800">Pessoas do grupo</h2>
       <div
         aria-live="polite"
         role="alert"
@@ -246,7 +246,7 @@ export function BridalMembersCard({ group }: Props) {
                     <Link
                       to={`/clientes/${m.clientId}`}
                       state={{ voltar: true }}
-                      className="font-serif text-[15px] font-semibold text-neutral-800 hover:underline"
+                      className="text-[15px] font-semibold text-neutral-800 hover:underline"
                       data-testid={`client-link-${m.id}`}
                     >
                       {toDisplayName(m.clientName)}

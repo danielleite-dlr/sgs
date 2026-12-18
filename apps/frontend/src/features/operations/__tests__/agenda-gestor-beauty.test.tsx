@@ -92,7 +92,8 @@ describe('bloco de agendamento (D-11, D-19)', () => {
     expect(card.className).not.toMatch(/shadow/);
     expect(card).toHaveAttribute('aria-label', 'maria silva, Penteado, 09:00 a 10:30');
     const nome = within(card).getByText('Maria Silva');
-    expect(nome.className).toMatch(/\bfont-serif\b/);
+    expect(nome.className).toMatch(/\bfont-semibold\b/);
+    expect(nome.className).toMatch(/\btext-\[15px\]/);
     expect(within(card).getByText('Penteado').className).toMatch(/\btext-neutral-600\b/);
     const hora = screen.getByTestId('appointment-time-a1');
     expect(hora).toHaveTextContent('09:00 - 10:30 • 90 min');
@@ -225,10 +226,10 @@ function renderGrid(date: Date, over: Partial<DayGridProps> = {}) {
 describe('grade do dia (D-19)', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('cabeçalho da coluna com nome em serifa e contagem de atendimentos', () => {
+  it('cabeçalho da coluna com nome em semibold e contagem de atendimentos', () => {
     renderGrid(new Date(2026, 10, 4));
     const nome = screen.getByText('Bia Souza');
-    expect(nome.className).toMatch(/\bfont-serif\b/);
+    expect(nome.className).toMatch(/\bfont-semibold\b/);
     expect(nome.className).not.toMatch(/uppercase/);
     expect(screen.getByTestId('lane-count-p1')).toHaveTextContent('2 atendimentos');
     expect(screen.getByTestId('lane-count-p2')).toHaveTextContent('1 atendimento');
@@ -277,7 +278,7 @@ describe('semana (D-11)', () => {
     expect(card.style.borderLeft).toContain('3px solid');
     expect(card.className).toContain('bg-[var(--appt-bg,#FFFFFF)]');
     expect(card.className).toContain('hover:bg-[var(--appt-bg-hover,#F9FAFB)]');
-    expect(within(card).getByText('Ana Paula').className).toMatch(/\bfont-serif\b/);
+    expect(within(card).getByText('Ana Paula').className).toMatch(/\bfont-semibold\b/);
   });
 });
 

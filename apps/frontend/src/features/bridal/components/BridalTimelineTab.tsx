@@ -264,7 +264,7 @@ export function BridalTimelineTab({ group, onChanged }: Props) {
         className="rounded-md border border-neutral-200 bg-white p-md"
         data-testid="timeline-official"
       >
-        <h2 className="mb-sm font-serif text-headline-sm text-neutral-800">Cronograma oficial</h2>
+        <h2 className="mb-sm text-headline-sm text-neutral-800">Cronograma oficial</h2>
         {!official ? (
           <p className="text-body text-neutral-500">
             Ainda não há cronograma confirmado. Gere uma simulação e confirme quando o studio der o
@@ -316,7 +316,7 @@ export function BridalTimelineTab({ group, onChanged }: Props) {
         className="rounded-md border border-neutral-200 bg-white p-md"
         data-testid="timeline-form"
       >
-        <h2 className="mb-sm font-serif text-headline-sm text-neutral-800">Nova simulação</h2>
+        <h2 className="mb-sm text-headline-sm text-neutral-800">Nova simulação</h2>
         {!active && <p className="mb-sm text-body text-neutral-500">O grupo não está ativo.</p>}
         <div className="grid gap-sm sm:grid-cols-2">
           <div>

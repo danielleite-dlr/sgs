@@ -102,11 +102,11 @@ describe('Grupo de noivas no padrão Gestor Beauty', () => {
     expect(dd.querySelector('span')?.className).toContain('text-warning-700');
   });
 
-  it('pessoas: nome em serifa e caixa normal, cobertura em selo com ponto', async () => {
+  it('pessoas: nome em destaque e caixa normal, cobertura em selo com ponto', async () => {
     useAuthStore.setState({ roleName: 'MANAGER' });
     renderPage(noiva);
     const linha = await screen.findByTestId('member-m1');
-    const nome = linha.querySelector('.font-serif') as HTMLElement;
+    const nome = linha.querySelector('[data-testid="client-link-m1"]') as HTMLElement;
     expect(nome.textContent).toBe('Julia Souza');
     expect(nome.className).not.toContain('uppercase');
     expect(screen.getByTestId('member-m2')).toHaveTextContent('Bia da Silva');
@@ -114,7 +114,7 @@ describe('Grupo de noivas no padrão Gestor Beauty', () => {
     expect(screen.getByTestId('coverage-badge-m1').className).toContain('before:bg-success-500');
     expect(screen.getByTestId('coverage-badge-m2').className).toContain('before:bg-status-done');
     expect(screen.getByRole('heading', { level: 2, name: 'Pessoas do grupo' }).className).toContain(
-      'font-serif text-headline-sm',
+      'text-headline-sm',
     );
     expect(linha.closest('thead, table')?.querySelector('thead')?.className).toContain(
       'bg-neutral-100 text-left text-overline uppercase text-neutral-500',
@@ -167,7 +167,7 @@ describe('Grupo de noivas no padrão Gestor Beauty', () => {
       </MockedProvider>,
     );
     const h2 = await screen.findByRole('heading', { level: 2, name: 'Cronograma oficial' });
-    expect(h2.className).toContain('font-serif text-headline-sm');
+    expect(h2.className).toContain('text-headline-sm');
     expect(screen.getByRole('heading', { level: 2, name: 'Nova simulação' })).toBeInTheDocument();
     expect(screen.getByTestId('timeline-package').className).toContain('h-11');
     expect(screen.getByText('Pacote').className).toContain('text-overline uppercase');

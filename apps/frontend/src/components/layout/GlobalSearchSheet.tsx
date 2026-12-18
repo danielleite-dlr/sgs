@@ -59,7 +59,7 @@ export function GlobalSearchSheet({ open, onOpenChange }: GlobalSearchSheetProps
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
       <CommandInput
-        placeholder="Buscar páginas no SGS…"
+        placeholder="Buscar páginas no Gestor Beauty…"
         value={query}
         onValueChange={setQuery}
       />

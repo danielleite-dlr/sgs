@@ -520,7 +520,7 @@ export function StagesSettingsTab() {
     <div className="mt-md space-y-md">
       <div className="flex flex-wrap items-start justify-between gap-sm">
         <div>
-          <h2 className="font-serif text-lg font-semibold text-neutral-800">Funil de vendas</h2>
+          <h2 className="text-lg font-semibold text-neutral-800">Funil de vendas</h2>
           <p className="text-sm text-neutral-600">
             Gerencie as etapas, cores e prazos do pipeline. Negócio parado além do prazo fica em
             alerta. Ganho e Perdido são etapas de sistema e ficam sempre no fim.

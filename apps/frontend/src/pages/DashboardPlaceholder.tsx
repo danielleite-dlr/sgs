@@ -352,7 +352,7 @@ function HomeFooter() {
       <nav className="flex flex-wrap items-center gap-x-md gap-y-xs" aria-label="Links institucionais">
         <a className="hover:text-primary-500 transition-colors" href="#">Meu site</a>
         <span className="text-neutral-300">|</span>
-        <a className="hover:text-primary-500 transition-colors" href="#">SGS Ajuda</a>
+        <a className="hover:text-primary-500 transition-colors" href="#">Ajuda do Gestor Beauty</a>
         <span className="text-neutral-300">|</span>
         <a className="hover:text-primary-500 transition-colors" href="#">Blog</a>
         <span className="text-neutral-300">|</span>

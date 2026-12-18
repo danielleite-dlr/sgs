@@ -50,7 +50,7 @@ export function UpcomingContractsCard() {
               >
                 <span className="text-overline uppercase text-neutral-700">{c.label}</span>
                 <span className="flex items-baseline justify-between gap-sm">
-                  <span className="font-serif text-headline-sm font-semibold text-neutral-900">
+                  <span className="text-headline-sm font-semibold text-neutral-900">
                     {c.brideName}
                   </span>
                   <span className="whitespace-nowrap text-data tabular-nums text-neutral-900">

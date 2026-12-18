@@ -48,7 +48,7 @@ export function ChangePasswordPage() {
   } = useForm<FormValues>({ resolver: zodResolver(schema), mode: 'onBlur' });
 
   useEffect(() => {
-    document.title = 'Trocar senha — SGS';
+    document.title = 'Trocar senha — Gestor Beauty';
   }, []);
 
   async function onSubmit(values: FormValues) {

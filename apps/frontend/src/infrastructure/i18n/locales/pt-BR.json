@@ -32,12 +32,12 @@
     }
   },
   "common": {
-    "appName": "SGS",
+    "appName": "Gestor Beauty",
     "loading": "Carregando…",
     "error": "Algo deu errado. Tente novamente."
   },
   "login": {
-    "pageTitle": "Entrar — SGS",
+    "pageTitle": "Entrar — Gestor Beauty",
     "cardHeading": "Entrar na sua conta",
     "emailLabel": "E-mail",
     "emailPlaceholder": "seu@email.com",
@@ -58,7 +58,7 @@
     "installIphoneHint": "Use o Gestor Beauty pela tela de início do iPhone, com notificações."
   },
   "signup": {
-    "pageTitle": "Criar conta — SGS",
+    "pageTitle": "Criar conta — Gestor Beauty",
     "step1": {
       "cardHeading": "Crie sua conta",
       "stepIndicator": "Passo 1 de 2",
@@ -93,7 +93,7 @@
     }
   },
   "verifyEmail": {
-    "pageTitle": "Verifique seu e-mail — SGS",
+    "pageTitle": "Verifique seu e-mail — Gestor Beauty",
     "cardHeading": "Verifique seu e-mail",
     "body": "Enviamos um link de verificação para {{email}}. Acesse sua caixa de entrada e clique no link para ativar sua conta.",
     "resendCta": "Reenviar e-mail",
@@ -103,13 +103,13 @@
     "backToLogin": "Voltar ao login"
   },
   "verifyEmailSuccess": {
-    "pageTitle": "E-mail verificado — SGS",
+    "pageTitle": "E-mail verificado — Gestor Beauty",
     "cardHeading": "E-mail verificado com sucesso!",
     "body": "Sua conta está ativa. Agora você pode entrar na plataforma.",
     "primaryCta": "Entrar agora"
   },
   "invitation": {
-    "pageTitle": "Convite — SGS",
+    "pageTitle": "Convite — Gestor Beauty",
     "cardHeading": "Você foi convidado para {{salonName}}",
     "body": "{{inviterName}} convidou você para entrar na equipe. Crie sua senha para aceitar o convite.",
     "nameLabel": "Seu nome",
@@ -126,7 +126,7 @@
     }
   },
   "notFound": {
-    "pageTitle": "Página não encontrada — SGS",
+    "pageTitle": "Página não encontrada — Gestor Beauty",
     "heading": "Página não encontrada",
     "body": "O endereço que você acessou não existe ou foi movido.",
     "primaryCta": "Voltar ao início"
@@ -356,43 +356,43 @@
   },
   "pages": {
     "dashboard": {
-      "tab": "Painel — SGS",
+      "tab": "Painel — Gestor Beauty",
       "h1": "Painel"
     },
     "categorias": {
-      "tab": "Categorias — SGS",
+      "tab": "Categorias — Gestor Beauty",
       "h1": "Categorias",
       "newCta": "Nova categoria"
     },
     "servicos": {
-      "tab": "Serviços — SGS",
+      "tab": "Serviços — Gestor Beauty",
       "h1": "Serviços",
       "newCta": "Novo serviço"
     },
     "pacotes": {
-      "tab": "Pacotes — SGS",
+      "tab": "Pacotes — Gestor Beauty",
       "h1": "Pacotes",
       "newCta": "Novo pacote"
     },
     "produtos": {
-      "tab": "Produtos — SGS",
+      "tab": "Produtos — Gestor Beauty",
       "h1": "Produtos",
       "newCta": "Novo produto"
     },
     "comissoes": {
-      "tab": "Comissões — SGS",
+      "tab": "Comissões — Gestor Beauty",
       "h1": "Comissões",
       "newCta": "Nova regra"
     },
     "clientes": {
-      "tab": "Clientes — SGS",
+      "tab": "Clientes — Gestor Beauty",
       "h1": "Clientes",
       "newCta": "Novo cliente",
       "newTitle": "Novo cliente",
       "editTitle": "Editar cliente"
     },
     "profissionais": {
-      "tab": "Profissionais — SGS",
+      "tab": "Profissionais — Gestor Beauty",
       "h1": "Profissionais",
       "newCta": "Cadastrar profissional"
     }
@@ -1020,7 +1020,7 @@
       "existingTitle": "Membro adicionado",
       "createdBody": "{{name}} foi cadastrado(a) no salão.",
       "sendHint": "No primeiro acesso, a pessoa será solicitada a trocar essa senha.",
-      "existingFallback": "Essa pessoa já tem conta no SGS e entra com a senha que já usa.",
+      "existingFallback": "Essa pessoa já tem conta no Gestor Beauty e entra com a senha que já usa.",
       "done": "Concluir"
     },
     "resetPassword": {
