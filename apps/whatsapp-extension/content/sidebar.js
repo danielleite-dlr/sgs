@@ -35,7 +35,7 @@ var SGSSidebar = (function () {
     }
     input:focus, select:focus, textarea:focus { border-color: #a855f7; box-shadow: 0 0 0 2px #f3e8ff; }
     textarea { resize: vertical; min-height: 54px; }
-    .hd { background: linear-gradient(135deg, #6b21a8, #9333ea); color: #fff; padding: 12px; flex-shrink: 0; }
+    .hd { background: linear-gradient(135deg, #6b21a8, #A855F7); color: #fff; padding: 12px; flex-shrink: 0; }
     .hd-top { display: flex; gap: 10px; align-items: flex-start; }
     .av { width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,.2);
       display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
