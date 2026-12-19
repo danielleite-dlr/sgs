@@ -1,5 +1,5 @@
 import { Icone } from '@/components/Icone';
-import { BTN_OUTLINE, BTN_PRIMARY, H2, OVERLINE, WRAP } from '@/components/ui';
+import { BTN_OUTLINE, BTN_PRIMARY, DIAS_TESTE, H2, OVERLINE, WRAP } from '@/components/ui';
 
 const PLANOS = [
   {
@@ -35,7 +35,7 @@ export function Planos() {
           <div className={OVERLINE}>Planos</div>
           <h2 className={H2}>Escolha pelo tamanho da sua equipe.</h2>
           <p className="m-0 text-lg leading-relaxed text-gb-body">
-            Todos começam com [X] dias de teste grátis.
+            Todos começam com {DIAS_TESTE} dias de teste grátis.
           </p>
         </div>
 

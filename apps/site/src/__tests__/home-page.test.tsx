@@ -15,7 +15,7 @@ describe('Home do site', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: /Agenda cheia e caixa batendo no fim do dia\./i }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Testar grátis por \[X\] dias/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Testar grátis por 7 dias/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Ver como funciona/i })).toBeInTheDocument();
   });
 

@@ -1,4 +1,4 @@
-import { BTN_OUTLINE, BTN_PRIMARY, H1, LEAD, WRAP } from '@/components/ui';
+import { BTN_OUTLINE, BTN_PRIMARY, DIAS_TESTE, H1, LEAD, WRAP } from '@/components/ui';
 import tabletCelular from '@/assets/img/tablet-celular.webp';
 
 /**
@@ -30,7 +30,7 @@ export function Hero() {
           </p>
           <div className="flex flex-wrap gap-3">
             <a href="#teste" className={BTN_PRIMARY}>
-              Testar grátis por [X] dias
+              Testar grátis por {DIAS_TESTE} dias
             </a>
             <a href="#funcionalidades" className={BTN_OUTLINE}>
               Ver como funciona

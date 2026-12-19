@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { BTN_PRIMARY, FOCUS, SectionHead, WRAP } from '@/components/ui';
+import { BTN_PRIMARY, DIAS_TESTE, FOCUS, SectionHead, WRAP } from '@/components/ui';
 
 const SEGMENTOS = [
   { valor: 'salao', rotulo: 'Salão de beleza' },
@@ -98,7 +98,7 @@ export function Contato() {
       <div className={`${WRAP} flex flex-col gap-12`}>
         <SectionHead overline="Comece agora" title="Conte do seu negócio e a gente te chama.">
           <p className="m-0 text-lg leading-relaxed text-gb-body">
-            Deixe seu contato e falamos com você para liberar o teste.
+            Deixe seu contato e falamos com você para liberar seu teste grátis de {DIAS_TESTE} dias.
           </p>
         </SectionHead>
 

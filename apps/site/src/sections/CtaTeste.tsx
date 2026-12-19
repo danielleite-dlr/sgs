@@ -1,4 +1,4 @@
-import { BTN_ON_DARK, BTN_VIVID, WRAP } from '@/components/ui';
+import { BTN_ON_DARK, BTN_VIVID, DIAS_TESTE, WRAP } from '@/components/ui';
 
 export function CtaTeste() {
   return (
@@ -9,7 +9,7 @@ export function CtaTeste() {
             Teste no seu salão <span className="text-primary-300">antes de decidir.</span>
           </h2>
           <p className="m-0 text-lg text-gb-on-dark">
-            [X] dias grátis com todas as funcionalidades.
+            {DIAS_TESTE} dias grátis com todas as funcionalidades.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <a href="#teste" className={BTN_VIVID}>

@@ -14,6 +14,12 @@ export const WRAP = 'mx-auto w-full max-w-[1200px] px-6';
  */
 export const URL_LOGIN = '/login';
 
+/**
+ * Duração do teste grátis. Fica aqui porque aparece no herói, no bloco escuro do
+ * fim, no formulário e nos planos: é decisão comercial, muda num lugar só.
+ */
+export const DIAS_TESTE = 7;
+
 /** O material não define foco visível; sem isso ninguém navega a página pelo teclado. */
 export const FOCUS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2';
