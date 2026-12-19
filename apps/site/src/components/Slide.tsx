@@ -28,7 +28,7 @@ export function Slide({ titulo, texto, itens, children }: SlideProps) {
             ))}
           </ul>
           <div className="mt-2 flex">
-            <a href="#teste" className={BTN_PRIMARY}>
+            <a href="#comecar" className={BTN_PRIMARY}>
               Testar grátis
             </a>
           </div>

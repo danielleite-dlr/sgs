@@ -39,7 +39,7 @@ export function SiteHeader() {
           >
             Entrar
           </a>
-          <a href="#teste" className={`${BTN_PRIMARY} hidden sm:inline-flex`}>
+          <a href="#comecar" className={`${BTN_PRIMARY} hidden sm:inline-flex`}>
             Testar grátis
           </a>
           <button
@@ -76,7 +76,7 @@ export function SiteHeader() {
           <a href={URL_LOGIN} onClick={fechar} className={LINK_MOBILE}>
             Entrar
           </a>
-          <a href="#teste" onClick={fechar} className={`${BTN_PRIMARY} mt-3 sm:hidden`}>
+          <a href="#comecar" onClick={fechar} className={`${BTN_PRIMARY} mt-3 sm:hidden`}>
             Testar grátis
           </a>
         </nav>

@@ -12,7 +12,7 @@ export function CtaTeste() {
             {DIAS_TESTE} dias grátis com todas as funcionalidades.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
-            <a href="#teste" className={BTN_VIVID}>
+            <a href="#comecar" className={BTN_VIVID}>
               Começar agora
             </a>
             <a href="#contato" className={BTN_ON_DARK}>

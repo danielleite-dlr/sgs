@@ -25,7 +25,7 @@ export function Passos() {
           ))}
         </div>
         <div className="flex">
-          <a href="#teste" className={BTN_PRIMARY}>
+          <a href="#comecar" className={BTN_PRIMARY}>
             Começar teste grátis
           </a>
         </div>

@@ -62,14 +62,29 @@ describe('Home do site', () => {
     expect(screen.getByText('[WhatsApp de atendimento]')).toBeInTheDocument();
   });
 
-  it('leva ao sistema por "Entrar" e ao teste pelo topo', () => {
+  it('leva ao sistema por "Entrar" e ao formulário pelo topo', () => {
     render(<HomePage />);
     const cabecalho = screen.getByRole('banner');
     expect(within(cabecalho).getByRole('link', { name: 'Entrar' })).toHaveAttribute(
       'href',
       '/login',
     );
-    expect(within(cabecalho).getByRole('link', { name: 'Testar grátis' })).toHaveAttribute('href', '#teste');
+    expect(within(cabecalho).getByRole('link', { name: 'Testar grátis' })).toHaveAttribute(
+      'href',
+      '#comecar',
+    );
+  });
+
+  it('todo botão de teste grátis desce para o formulário', () => {
+    const { container } = render(<HomePage />);
+    // Antes todos apontavam para #teste, o bloco escuro do fim, que não pedia
+    // nada: quem clicava chegava num lugar sem campo para preencher.
+    const ctas = Array.from(container.querySelectorAll('a[href^="#"]')).filter((a) =>
+      /testar grátis|começar/i.test(a.textContent ?? ''),
+    );
+    expect(ctas.length).toBeGreaterThanOrEqual(5);
+    for (const cta of ctas) expect(cta).toHaveAttribute('href', '#comecar');
+    expect(container.querySelector('#comecar')).not.toBeNull();
   });
 });
 

@@ -29,7 +29,7 @@ export function Hero() {
             Agenda, comanda, comissão e financeiro do seu negócio de beleza num lugar só.
           </p>
           <div className="flex flex-wrap gap-3">
-            <a href="#teste" className={BTN_PRIMARY}>
+            <a href="#comecar" className={BTN_PRIMARY}>
               Testar grátis por {DIAS_TESTE} dias
             </a>
             <a href="#funcionalidades" className={BTN_OUTLINE}>

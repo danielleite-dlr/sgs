@@ -74,7 +74,7 @@ export function Planos() {
                 ))}
               </ul>
               <div className="mt-auto flex pt-2">
-                <a href="#teste" className={`${p.destaque ? BTN_PRIMARY : BTN_OUTLINE} w-full`}>
+                <a href="#comecar" className={`${p.destaque ? BTN_PRIMARY : BTN_OUTLINE} w-full`}>
                   Começar teste grátis
                 </a>
               </div>
