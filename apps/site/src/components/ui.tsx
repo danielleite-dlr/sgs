@@ -33,8 +33,6 @@ export const BTN_PRIMARY = `${BTN} border-primary bg-primary text-white hover:bg
 export const BTN_OUTLINE = `${BTN} border-gb-line bg-white text-gb-ink hover:bg-gb-wash`;
 /** Roxo vivo: ação principal sobre o bloco escuro do fim da página. */
 export const BTN_VIVID = `${BTN} border-gb-vivid bg-gb-vivid text-white hover:bg-primary hover:border-primary`;
-/** Contorno sobre fundo escuro. */
-export const BTN_ON_DARK = `${BTN} border-gb-dark-line bg-transparent text-white hover:bg-white/10`;
 
 // Tamanho do material da hero nova (18/12): volta a crescer porque a tela da direita
 // deixou de sangrar até a borda e virou foto centrada de 560px.
