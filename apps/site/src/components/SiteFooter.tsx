@@ -139,7 +139,7 @@ export function SiteFooter() {
         </div>
 
         <div className="flex flex-wrap justify-between gap-3 border-t border-gb-dark-line pt-6 text-sm text-gb-on-dark-faint">
-          <span>© 2026 Gestor Beauty · [Razão social] · CNPJ [00.000.000/0000-00] · Osasco, SP</span>
+          <span>© 2026 Gestor Beauty · CNPJ 44.137.840/0001-76 · Osasco, SP</span>
           <span className="flex flex-wrap gap-4">
             <a href="#termos" className={`${LINK} text-sm`}>Termos de uso</a>
             <a href="#privacidade" className={`${LINK} text-sm`}>Privacidade</a>
