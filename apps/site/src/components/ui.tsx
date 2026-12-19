@@ -29,8 +29,6 @@ const BTN =
 
 /** Roxo: ação principal dentro da página. */
 export const BTN_PRIMARY = `${BTN} border-primary bg-primary text-white hover:bg-primary-600 hover:border-primary-600`;
-/** Roxo escuro: "Testar grátis" do topo. */
-export const BTN_INK = `${BTN} border-gb-ink bg-gb-ink text-white hover:bg-primary-800 hover:border-primary-800`;
 /** Contorno claro: ação secundária sobre fundo branco. */
 export const BTN_OUTLINE = `${BTN} border-gb-line bg-white text-gb-ink hover:bg-gb-wash`;
 /** Roxo vivo: ação principal sobre o bloco escuro do fim da página. */
