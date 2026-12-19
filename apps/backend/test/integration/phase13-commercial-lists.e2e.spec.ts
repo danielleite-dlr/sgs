@@ -20,7 +20,15 @@ const REPORT = `query($f: CommercialReportFilter!) {
   commercialReport(filter: $f) { rows { dealId leadName } }
 }`;
 
-const today = () => new Date().toISOString().slice(0, 10);
+/**
+ * Dia LOCAL da organização, não o dia em UTC. O relatório filtra por
+ * `America/Sao_Paulo`; `toISOString()` devolve o dia em UTC, e das 21h à
+ * meia-noite daqui os dois são dias diferentes. O filtro de "hoje" caía no dia
+ * seguinte e não achava o que o próprio teste tinha acabado de criar — o CI
+ * roda em UTC e começou a esbarrar nisso nos builds da noite.
+ */
+const today = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
 describe('listas do Comercial no modelo Atimos', () => {
   let w: Phase9World;

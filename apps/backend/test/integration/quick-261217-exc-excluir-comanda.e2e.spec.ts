@@ -188,13 +188,33 @@ describe('quick 261217-exc - excluir comanda', () => {
     );
   });
 
+  /**
+   * Quanto do offset pedido ainda cabe no dia local da org.
+   * O fechamento compara DIA local (`America/Sao_Paulo`, ver comanda-close.ts):
+   * um atendimento "daqui a 2h" criado às 22h30 nasce no dia seguinte e deixa de
+   * ser do próprio dia. O CI roda em UTC e passou a cair nessa janela.
+   */
+  function aindaHoje(offsetMinutes: number): number {
+    const [h, m] = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'America/Sao_Paulo',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    })
+      .format(new Date())
+      .split(':')
+      .map(Number);
+    // Dois minutos de folga: o teste não pode virar o dia enquanto roda.
+    return Math.max(0, Math.min(offsetMinutes, 24 * 60 - (h * 60 + m) - 2));
+  }
+
   /** Agendamento ligado à comanda, com o item do serviço preso a ele (como a agenda cria). */
   async function linkAppointment(
     comandaId: string,
     status: string,
     offsetMinutes = 60,
   ): Promise<string> {
-    const startsAt = new Date(Date.now() + offsetMinutes * 60_000);
+    const startsAt = new Date(Date.now() + aindaHoje(offsetMinutes) * 60_000);
     const appt = await adminPrisma.appointment.create({
       data: {
         organizationId: w.orgId,
