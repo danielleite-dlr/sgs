@@ -40,6 +40,24 @@ export interface ContractFormState {
   installments: { dueDate: string; cents: number | null }[];
   /** prazo do restante digitado ("" = padrão das configurações) */
   days: string;
+  /** Edição (261222-edc): remarcação do evento. Só vai quando muda. */
+  eventDate?: string | null;
+  eventTime?: string | null;
+  /** Edição: correção da ficha da contratante. Só vai quando muda. */
+  contractor?: ContractContractorDraft | null;
+}
+
+/** Dados da contratante no formulário, já sem máscara onde o backend pede cru. */
+export interface ContractContractorDraft {
+  fullName?: string;
+  cpf?: string;
+  rg?: string;
+  address?: string;
+  postalCode?: string;
+  email?: string;
+  phone?: string;
+  phone2?: string;
+  phone3?: string;
 }
 
 export type ContractSaveInput =
@@ -73,7 +91,14 @@ export function buildContractSaveInput(s: ContractFormState): ContractSaveInput 
     balanceDueDaysBefore: s.days !== '' ? Number(s.days) : undefined,
   };
   if (s.contractId) {
-    return { kind: 'update', id: s.contractId, input: { ...common, items } };
+    // 261222-edc: evento e ficha da contratante só viajam quando mudaram — assim uma
+    // edição de valores não mexe na ficha nem remarca nada sem querer.
+    const edits = {
+      ...(s.eventDate ? { eventDate: s.eventDate } : {}),
+      ...(s.eventTime !== undefined && s.eventTime !== null ? { eventTime: s.eventTime } : {}),
+      ...(s.contractor ? { contractor: s.contractor } : {}),
+    };
+    return { kind: 'update', id: s.contractId, input: { ...common, ...edits, items } };
   }
   let target: Record<string, unknown>;
   if (s.newGroup) {

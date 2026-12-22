@@ -262,6 +262,23 @@ input CreateContractInput {
   installments: [ContractInstallmentInput!]
 }
 
+"""
+Dados da contratante que entram no contrato. Gravam na ficha da cliente (é de lá que o
+contrato os lê, não de uma cópia). Campo omitido = mantém; string vazia = limpa.
+"""
+input ContractContractorInput {
+  fullName: String
+  cpf: String
+  rg: String
+  address: String
+  postalCode: String
+  email: String
+  "Celular 1"
+  phone: String
+  phone2: String
+  phone3: String
+}
+
 input UpdateContractInput {
   packageId: UUID
   items: [ContractItemInput!]
@@ -272,6 +289,12 @@ input UpdateContractInput {
   paymentMode: String
   discountDescription: String
   installments: [ContractInstallmentInput!]
+  "Remarca o evento do grupo e recalcula o prazo do saldo (YYYY-MM-DD)."
+  eventDate: String
+  "Horário do evento HH:MM; vazio limpa."
+  eventTime: String
+  "Corrige os dados da contratante na ficha da cliente."
+  contractor: ContractContractorInput
 }
 
 type ContractPayload {

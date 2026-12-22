@@ -3,10 +3,13 @@ import { Injectable } from "@nestjs/common";
 import { syncContractCoverageTx } from "../bridal/bridal-coverage";
 import { applyPackageToBrideTx } from "../bridal/bridal-package";
 import { mapBridalError } from "../bridal/bridal-errors";
+import { rescheduleGroupTx } from "../bridal/bridal-reschedule";
 import {
   createBridalGroupTx,
   type BridalPersonInput,
 } from "../bridal/bridal.service";
+import { ClientFieldError, updateClientTx } from "../clients/client-tx";
+import type { UpdateClientInput } from "../clients/dto/client.input";
 import { prorateServiceUnits } from "../comandas/comanda-items";
 import { recordAudit } from "../common/audit-log";
 import { fromCents, parseMoneyInput, toCents } from "../common/money";
@@ -96,15 +99,40 @@ export interface CreateContractInput {
   installments?: InstallmentInput[] | null;
 }
 
+/**
+ * Dados da contratante que entram no contrato (261222-edc). Gravam na ficha da cliente:
+ * o contrato lê de lá, não guarda cópia. Omitido = mantém; vazio = limpa.
+ */
+export interface ContractContractorInput {
+  fullName?: string | null;
+  cpf?: string | null;
+  rg?: string | null;
+  address?: string | null;
+  postalCode?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  phone2?: string | null;
+  phone3?: string | null;
+}
+
 export type UpdateContractInput = Omit<
   CreateContractInput,
   "groupId" | "newGroup"
->;
+> & {
+  /** Remarca o evento do grupo; o prazo do saldo é recalculado a partir dela. */
+  eventDate?: string | null;
+  eventTime?: string | null;
+  contractor?: ContractContractorInput | null;
+};
 
 /** Prévia: as formas do create (groupId/newGroup) ou a edição de um rascunho (contractId). */
 export interface ContractPreviewInput extends CreateContractInput {
   /** Exclusivo com groupId/newGroup; os dados do input sobrepõem o contrato. */
   contractId?: string | null;
+  /** Só com contractId: remarcação e ficha da contratante, para a prévia ao vivo. */
+  eventDate?: string | null;
+  eventTime?: string | null;
+  contractor?: ContractContractorInput | null;
 }
 
 export interface ContractPreviewData {
@@ -121,6 +149,52 @@ export type ContractPreviewResult =
 export const PREVIEW_CODE = "PRÉVIA";
 
 type TxMode = "commit" | "preview";
+
+const CONTRACTOR_FIELDS = [
+  "fullName",
+  "cpf",
+  "rg",
+  "address",
+  "postalCode",
+  "email",
+  "phone",
+  "phone2",
+  "phone3",
+] as const;
+
+/**
+ * Input da contratante → patch da ficha (261222-edc). Campo ausente fica de fora
+ * (updateClientTx mantém o valor atual); campo vazio vira null, que é como se limpa.
+ * O nome é a exceção: vazio volta a ser "mantém", porque o contrato não funciona sem ele
+ * e apagar por engano custaria caro (updateClientTx faz `fullName ?? existing`).
+ */
+function contractorPatch(
+  id: string,
+  input: ContractContractorInput,
+): UpdateClientInput {
+  const patch: Record<string, string | null> = { id };
+  for (const f of CONTRACTOR_FIELDS) {
+    const v = input[f];
+    if (v === undefined) continue;
+    patch[f] = v === null || v.trim() === "" ? null : v.trim();
+  }
+  // o DTO tipa os campos como string | undefined, mas aceita null (é assim que a ficha
+  // da cliente limpa um campo); o cast só reconhece isso.
+  return patch as unknown as UpdateClientInput;
+}
+
+/**
+ * Erro da ficha da contratante virando erro do contrato (261222-edc). O `field` ganha o
+ * prefixo `contractor.` para o modal marcar o campo certo do bloco de dados.
+ */
+function mapContractorError(e: unknown): ContractUserError | null {
+  if (!(e instanceof ClientFieldError)) return null;
+  return {
+    code: e.code,
+    message: e.message,
+    field: e.field ? `contractor.${e.field}` : "contractor",
+  };
+}
 
 /** Erro sentinela: carrega o resultado da prévia para fora e força o rollback. */
 class PreviewRollback extends Error {
@@ -584,7 +658,7 @@ export class ContractsService {
   ) {}
 
   private fail(e: unknown): ContractPayload {
-    const m = mapContractError(e);
+    const m = mapContractError(e) ?? mapContractorError(e);
     if (m) return { contract: null, errors: [m] };
     const b = mapBridalError(e);
     if (b) return { contract: null, errors: [b] };
@@ -1023,14 +1097,43 @@ export class ContractsService {
       );
     }
 
+    // 261222-edc: corrigir a ficha da contratante e remarcar o evento fazem parte da
+    // mesma edição — uma transação, uma nova versão. A contratante é a responsável no
+    // debutante e a noiva no resto (mesma regra de pickContractor no render).
+    if (input.contractor) {
+      const contractorClientId =
+        group.eventKind === "debutante"
+          ? group.responsibleClientId
+          : current.brideClientId;
+      if (!contractorClientId) {
+        throw new ContractError(
+          "CONTRACTOR_MISSING",
+          "Este contrato ainda não tem contratante definida.",
+          "contractor",
+        );
+      }
+      await updateClientTx(
+        tx,
+        orgId,
+        contractorPatch(contractorClientId, input.contractor),
+      );
+    }
+    let eventDateYmd = group.eventDate.toISOString().slice(0, 10);
+    if (input.eventDate != null || input.eventTime !== undefined) {
+      const moved = await rescheduleGroupTx(tx, orgId, memberId, group.id, {
+        ...(input.eventDate != null ? { eventDate: input.eventDate } : {}),
+        ...(input.eventTime !== undefined
+          ? { eventTime: input.eventTime }
+          : {}),
+      });
+      eventDateYmd = moved.eventDate;
+    }
+
     const days = checkDays(
       input.balanceDueDaysBefore ?? current.balanceDueDaysBefore,
     );
     // sempre a partir da data atual do evento (o evento pode ter sido remarcado)
-    const dueDate = balanceDueDate(
-      group.eventDate.toISOString().slice(0, 10),
-      days,
-    );
+    const dueDate = balanceDueDate(eventDateYmd, days);
 
     if (drafts) {
       await tx.contractItem.deleteMany({ where: { contractId: id } });
@@ -1134,6 +1237,9 @@ export class ContractsService {
                 paymentMode: input.paymentMode,
                 discountDescription: input.discountDescription,
                 installments: input.installments,
+                eventDate: input.eventDate,
+                eventTime: input.eventTime,
+                contractor: input.contractor,
               },
               "preview",
             )
@@ -1156,7 +1262,8 @@ export class ContractsService {
       throw new Error("contract preview: transaction finished without result");
     } catch (e) {
       if (e instanceof PreviewRollback) return e.result;
-      const m = mapContractError(e) ?? mapBridalError(e);
+      const m =
+        mapContractError(e) ?? mapContractorError(e) ?? mapBridalError(e);
       if (m) return { errors: [m] };
       throw e;
     }

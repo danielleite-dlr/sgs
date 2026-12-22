@@ -30,6 +30,10 @@ input ContractPreviewInput {
   paymentMode: String
   discountDescription: String
   installments: [ContractInstallmentInput!]
+  "Só com contractId: remarcação do evento e ficha da contratante, para a prévia ao vivo."
+  eventDate: String
+  eventTime: String
+  contractor: ContractContractorInput
 }
 
 type ContractPreviewPdf {

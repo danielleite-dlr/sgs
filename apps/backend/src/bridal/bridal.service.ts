@@ -12,6 +12,7 @@ import {
   type AssistantCandidate,
 } from "./bridal-assistant";
 import { syncContractCoverageTx } from "./bridal-coverage";
+import { syncContractAfterRescheduleTx } from "../contracts/contract-reschedule-sync";
 import { applyPackageToBrideTx } from "./bridal-package";
 import {
   BRIDAL_SCHEDULE_TX_OPTIONS,
@@ -819,6 +820,10 @@ export class BridalService {
         before.eventDate.toISOString().slice(0, 10),
       );
       await syncContractCoverageTx(tx, orgId, id);
+      // 261222-edc: evento remarcado, contrato vivo acompanha (prazo do saldo e texto).
+      if (before.eventDate.getTime() !== fields.eventDate.getTime()) {
+        await syncContractAfterRescheduleTx(tx, orgId, memberId, id);
+      }
       return { groupId: id, warning };
     });
   }

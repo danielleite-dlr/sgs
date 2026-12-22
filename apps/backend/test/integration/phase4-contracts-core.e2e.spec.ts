@@ -894,6 +894,208 @@ describe('Fase 4 - núcleo do contrato da noiva', () => {
       expect(items).toBe(c.items.length);
     });
   });
+  describe('261222-edc - editar dados da contratante e remarcar pelo contrato', () => {
+    const CONTRACTOR = `mutation($id: UUID!, $input: UpdateContractInput!) {
+      updateContract(id: $id, input: $input) {
+        contract { id status currentVersion eventDate balanceDueDate currentText }
+        errors { code message field }
+      }
+    }`;
+
+    const withContract = async () => {
+      const g = gqlAs(w, w.tokens.admin);
+      const grp = await newGroup();
+      const r = await g(CREATE, {
+        input: {
+          groupId: grp.groupId,
+          depositAmount: '300.00',
+          items: [{ groupMemberId: grp.brideMemberId, serviceId: w.serviceId, unitPrice: '1500.00' }],
+        },
+      });
+      expect(r.data.createContract.errors).toEqual([]);
+      return { g, grp, c: r.data.createContract.contract };
+    };
+
+    it('corrige CPF, RG, CEP e e-mail: grava na ficha e entra no texto da nova versão', async () => {
+      const { g, grp, c } = await withContract();
+      await adminPrisma.client.update({
+        where: { id: grp.brideClientId },
+        data: { rg: null, postalCode: null, email: null },
+      });
+
+      const r = await g(CONTRACTOR, {
+        id: c.id,
+        input: {
+          contractor: {
+            cpf: '529.982.247-25',
+            rg: '12.345.678-9',
+            postalCode: '06010-010',
+            email: 'NOIVA@Exemplo.com',
+            address: 'Rua Nova, 42',
+            phone3: '(11) 90000-0003',
+          },
+        },
+      });
+      expect(r.data.updateContract.errors).toEqual([]);
+      const up = r.data.updateContract.contract;
+      expect(up.currentVersion).toBe(c.currentVersion + 1);
+
+      const cli = await adminPrisma.client.findUniqueOrThrow({ where: { id: grp.brideClientId } });
+      expect(cli.cpf).toBe('52998224725');
+      expect(cli.rg).toBe('12.345.678-9');
+      expect(cli.postalCode).toBe('06010-010');
+      expect(cli.email).toBe('noiva@exemplo.com');
+      expect(cli.phone3).toBe('(11) 90000-0003');
+      // o que foi corrigido entra no snapshot da versão nova (é dele que sai o PDF;
+      // o texto corrido só carrega nome e CPF da contratante)
+      expect(up.currentText).toContain('529.982.247-25');
+      const version = await adminPrisma.contractVersion.findFirstOrThrow({
+        where: { contractId: c.id },
+        orderBy: { version: 'desc' },
+      });
+      const snap = version.snapshot as unknown as {
+        contractor: Record<string, string | null>;
+      };
+      expect(snap.contractor).toMatchObject({
+        rg: '12.345.678-9',
+        postalCode: '06010-010',
+        address: 'Rua Nova, 42',
+        email: 'noiva@exemplo.com',
+        phone3: '(11) 90000-0003',
+      });
+    });
+
+    it('CPF inválido: erro no campo da contratante e nada gravado', async () => {
+      const { g, grp, c } = await withContract();
+      const before = await adminPrisma.client.findUniqueOrThrow({
+        where: { id: grp.brideClientId },
+      });
+
+      const r = await g(CONTRACTOR, {
+        id: c.id,
+        input: { contractor: { cpf: '111.111.111-11', address: 'Rua Que Não Deve Gravar, 1' } },
+      });
+      expect(r.data.updateContract.contract).toBeNull();
+      expect(r.data.updateContract.errors[0]).toMatchObject({
+        code: 'CPF_INVALID',
+        field: 'contractor.cpf',
+      });
+      const after = await adminPrisma.client.findUniqueOrThrow({
+        where: { id: grp.brideClientId },
+      });
+      expect(after.address).toBe(before.address);
+      expect(after.cpf).toBe(before.cpf);
+    });
+
+    it('campo omitido mantém, vazio limpa e nome vazio não apaga o nome', async () => {
+      const { g, grp, c } = await withContract();
+      const r = await g(CONTRACTOR, {
+        id: c.id,
+        input: { contractor: { rg: '', fullName: '   ' } },
+      });
+      expect(r.data.updateContract.errors).toEqual([]);
+      const cli = await adminPrisma.client.findUniqueOrThrow({ where: { id: grp.brideClientId } });
+      expect(cli.rg).toBeNull();
+      expect(cli.cpf).not.toBeNull();
+      expect(cli.fullName.trim().length).toBeGreaterThan(1);
+    });
+
+    it('remarcar pelo contrato move a data do grupo e o prazo do saldo junto', async () => {
+      const { g, grp, c } = await withContract();
+      const novo = localDay(90);
+
+      const r = await g(CONTRACTOR, {
+        id: c.id,
+        input: { eventDate: novo, eventTime: '18:30' },
+      });
+      expect(r.data.updateContract.errors).toEqual([]);
+      const up = r.data.updateContract.contract;
+      expect(up.eventDate).toBe(novo);
+      const esperado = new Date(`${novo}T00:00:00Z`);
+      esperado.setUTCDate(esperado.getUTCDate() - 10);
+      expect(up.balanceDueDate).toBe(esperado.toISOString().slice(0, 10));
+
+      const group = await adminPrisma.bridalGroup.findUniqueOrThrow({
+        where: { id: grp.groupId },
+      });
+      expect(group.eventDate.toISOString().slice(0, 10)).toBe(novo);
+      expect(group.eventTime).toBe('18:30');
+    });
+
+    it('remarcar leva o "pronta até" junto, na mesma hora do dia novo', async () => {
+      const { g, grp, c } = await withContract();
+      // 14:00 em São Paulo (UTC-3) no dia do evento
+      const readyBy = new Date(`${eventDate}T17:00:00.000Z`);
+      await adminPrisma.bridalGroup.update({
+        where: { id: grp.groupId },
+        data: { readyBy, companionsReadyBy: readyBy },
+      });
+
+      const novo = localDay(75);
+      const r = await g(CONTRACTOR, { id: c.id, input: { eventDate: novo } });
+      expect(r.data.updateContract.errors).toEqual([]);
+
+      const group = await adminPrisma.bridalGroup.findUniqueOrThrow({
+        where: { id: grp.groupId },
+      });
+      expect(group.readyBy?.toISOString()).toBe(`${novo}T17:00:00.000Z`);
+      expect(group.companionsReadyBy?.toISOString()).toBe(`${novo}T17:00:00.000Z`);
+    });
+
+    it('data inválida é recusada e o grupo fica como estava', async () => {
+      const { g, grp, c } = await withContract();
+      const r = await g(CONTRACTOR, { id: c.id, input: { eventDate: '2026-02-31' } });
+      expect(r.data.updateContract.errors[0]).toMatchObject({ code: 'INVALID_EVENT_DATE' });
+      const group = await adminPrisma.bridalGroup.findUniqueOrThrow({
+        where: { id: grp.groupId },
+      });
+      expect(group.eventDate.toISOString().slice(0, 10)).toBe(eventDate);
+    });
+
+    it('BUG: remarcar o evento pelo GRUPO leva o contrato junto (prazo, texto e aceite)', async () => {
+      const { grp, c } = await withContract();
+      await attachPackage(w, c.id);
+      const g = gqlAs(w, w.tokens.admin);
+      // link gerado e aceito: é o estado em que o erro doía
+      const link = await g(LINK, { id: c.id });
+      expect(link.data.generateContractLink.errors).toEqual([]);
+      await adminPrisma.contract.update({
+        where: { id: c.id },
+        data: { status: 'active', acceptedVersion: 1, acceptedAt: new Date() },
+      });
+
+      const novo = localDay(120);
+      const up = await g(
+        `mutation($id: UUID!, $input: BridalGroupFieldsInput!) {
+          updateBridalGroup(id: $id, input: $input) { errors { code message } }
+        }`,
+        {
+          id: grp.groupId,
+          input: { name: 'Noiva remarcada', eventDate: novo, eventTime: '16:00' },
+        },
+      );
+      expect(up.data.updateBridalGroup.errors).toEqual([]);
+
+      const ct = await adminPrisma.contract.findUniqueOrThrow({ where: { id: c.id } });
+      const esperado = new Date(`${novo}T00:00:00Z`);
+      esperado.setUTCDate(esperado.getUTCDate() - ct.balanceDueDaysBefore);
+      expect(ct.balanceDueDate.toISOString().slice(0, 10)).toBe(
+        esperado.toISOString().slice(0, 10),
+      );
+      // texto novo, aceite pendente de novo e link antigo revogado
+      expect(ct.currentVersion).toBeGreaterThan(1);
+      expect(ct.status).toBe('awaiting_acceptance');
+      const version = await adminPrisma.contractVersion.findFirstOrThrow({
+        where: { contractId: c.id },
+        orderBy: { version: 'desc' },
+      });
+      expect(version.renderedText).toContain(novo.split('-').reverse().join('/'));
+      const tokens = await adminPrisma.contractAccessToken.findMany({
+        where: { contractId: c.id },
+      });
+      expect(tokens.every((t) => t.revokedAt !== null)).toBe(true);
+    });
+  });
 });
 
 const FIELDS2 = `id totalAmount depositAmount paymentMode discountDescription eventKind

@@ -378,6 +378,7 @@ export const ContractGroupQuery = gql`
       id
       name
       eventDate
+      eventTime
       status
       contractId
       packageId
@@ -667,6 +668,7 @@ export interface ContractGroupResult {
     id: string;
     name: string;
     eventDate: string;
+    eventTime: string | null;
     status: string;
     contractId: string | null;
     packageId: string | null;

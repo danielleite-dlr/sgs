@@ -59,6 +59,14 @@ import {
   buildContractSaveInput,
   type ContractFormState,
 } from '../lib/contract-preview';
+import {
+  CONTRACTOR_EDIT_FIELDS,
+  contractorDraftFrom,
+  contractorPatch,
+  maskContractorValue,
+  type ContractorDraft,
+} from '../lib/contractor-edit';
+import { ClientByIdQuery, type ClientByIdResult } from '@/features/clients/api/clients.api';
 import { useContractPreview } from '../lib/use-contract-preview';
 import { ContractPreviewButton, ContractPreviewPanel } from './ContractPreviewPanel';
 
@@ -187,6 +195,7 @@ function ContractForm({
         id: '',
         name: '',
         eventDate: nc.eventDate,
+        eventTime: nc.eventTime ?? null,
         status: 'active',
         contractId: null,
         packageId: null,
@@ -275,6 +284,25 @@ function ContractForm({
   const [addMember, setAddMember] = useState('');
   const [addService, setAddService] = useState('');
   const [error, setError] = useState('');
+
+  // 261222-edc: editando, a data do evento e a ficha da contratante entram no modal.
+  // A ficha vem da cliente (é de lá que o contrato lê) e volta pelo updateContract.
+  const [eventDate, setEventDate] = useState(contract ? group.eventDate.slice(0, 10) : '');
+  const [eventTime, setEventTime] = useState(contract ? (group.eventTime ?? '') : '');
+  const contractorClientId = contract?.contractorClientId ?? contract?.brideClientId ?? '';
+  const contractorQuery = useQuery<ClientByIdResult>(ClientByIdQuery, {
+    variables: { id: contractorClientId },
+    skip: !contract || !contractorClientId,
+    fetchPolicy: 'cache-and-network',
+  });
+  const loadedContractor = contractorQuery.data?.client ?? null;
+  const [contractorDraft, setContractorDraft] = useState<ContractorDraft | null>(null);
+  const originalContractor = useMemo(
+    () => contractorDraftFrom(loadedContractor),
+    [loadedContractor],
+  );
+  // Enquanto ninguém digitou, o formulário mostra a ficha como veio.
+  const contractorValues = contractorDraft ?? originalContractor;
 
   // O backend aplica o pacote do contrato no grupo (package_id + serviços da noiva):
   // refaz o grupo para a página dele não ficar com dados velhos no cache.
@@ -373,6 +401,11 @@ function ContractForm({
     depositCents,
     installments: resolvedRows,
     days,
+    // só viajam quando mudaram de verdade (ver buildContractSaveInput)
+    eventDate: contract && eventDate !== group.eventDate.slice(0, 10) ? eventDate : null,
+    eventTime:
+      contract && eventTime !== (group.eventTime ?? '') ? eventTime : null,
+    contractor: contract ? contractorPatch(contractorValues, originalContractor) : null,
   };
   const previewInput = buildContractPreviewInput(formState);
   // Telas largas: PDF ao lado, regerado sozinho; celular: botão "Ver prévia".
@@ -423,11 +456,92 @@ function ContractForm({
     <div className="space-y-md lg:max-h-[75vh] lg:overflow-y-auto lg:pr-sm">
       {isNew ? (
         <NewContractEventFields value={nc} onChange={setNc} />
+      ) : contract ? (
+        <div className="space-y-sm">
+          <p className="text-sm text-neutral-700">
+            Grupo <span className="font-semibold">{group.name}</span>
+          </p>
+          <div className="grid grid-cols-2 gap-sm">
+            <div>
+              <Label htmlFor="contract-event-date" className="text-xs font-semibold text-neutral-700">
+                Data do evento
+              </Label>
+              <Input
+                id="contract-event-date"
+                type="date"
+                value={eventDate}
+                className="mt-xs"
+                onChange={(e) => setEventDate(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="contract-event-time" className="text-xs font-semibold text-neutral-700">
+                Horário do evento
+              </Label>
+              <Input
+                id="contract-event-time"
+                type="time"
+                value={eventTime}
+                className="mt-xs"
+                onChange={(e) => setEventTime(e.target.value)}
+              />
+            </div>
+          </div>
+          {eventDate !== group.eventDate.slice(0, 10) && (
+            <p className="text-xs text-warning-700" data-testid="reschedule-note">
+              O evento sai de {formatDateOnly(group.eventDate)} e o prazo do restante é
+              recalculado. Os atendimentos já agendados seguem no dia antigo — refaça a
+              agenda pelo grupo.
+            </p>
+          )}
+        </div>
       ) : (
         <p className="text-sm text-neutral-700">
           Grupo <span className="font-semibold">{group.name}</span> · evento em{' '}
           {formatDateOnly(group.eventDate)}
         </p>
+      )}
+
+      {contract && (
+        <fieldset className="rounded-md border border-neutral-200 p-sm" data-testid="contractor-fields">
+          <legend className="px-xs text-xs font-semibold text-neutral-700">
+            Dados da contratante
+          </legend>
+          <p className="mb-sm text-xs text-neutral-600">
+            Entram no contrato e ficam salvos na ficha da cliente.
+          </p>
+          {!loadedContractor && contractorQuery.loading ? (
+            <p className="text-sm text-neutral-600" aria-busy="true">
+              Carregando dados da contratante…
+            </p>
+          ) : (
+          <div className="grid grid-cols-2 gap-sm">
+            {CONTRACTOR_EDIT_FIELDS.map(({ field, label, wide, inputMode, autoComplete }) => {
+              const id = `contractor-${field}`;
+              return (
+                <div key={field} className={wide ? 'col-span-2' : undefined}>
+                  <Label htmlFor={id} className="text-xs font-semibold text-neutral-700">
+                    {label}
+                  </Label>
+                  <Input
+                    id={id}
+                    className="mt-xs"
+                    value={contractorValues[field]}
+                    inputMode={inputMode}
+                    autoComplete={autoComplete ?? 'off'}
+                    onChange={(e) =>
+                      setContractorDraft({
+                        ...contractorValues,
+                        [field]: maskContractorValue(field, e.target.value),
+                      })
+                    }
+                  />
+                </div>
+              );
+            })}
+          </div>
+          )}
+        </fieldset>
       )}
 
       <div>
@@ -437,7 +551,6 @@ function ContractForm({
         <select
           id="contract-package"
           value={packageId}
-          disabled={!!contract}
           onChange={(e) => {
             setPackageId(e.target.value);
             setDepositManual(false);
