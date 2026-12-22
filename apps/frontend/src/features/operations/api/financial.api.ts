@@ -84,6 +84,50 @@ export const CommissionTotalsQuery = gql`
       total
       records
       noRuleCount
+      paidTotal
+      openTotal
+    }
+  }
+`;
+
+// ─── 261222-cpg: pagamento de comissão à profissional ─────────────────────────
+
+const COMMISSION_PAYMENT_FIELDS = `
+  id
+  memberId
+  memberName
+  amount
+  paidOn
+  method
+  note
+  reversesPaymentId
+  reversed
+  createdByName
+  createdAt
+`;
+
+export const CommissionPaymentsQuery = gql`
+  query CommissionPayments($from: String!, $to: String!, $memberId: UUID) {
+    commissionPayments(from: $from, to: $to, memberId: $memberId) {
+      ${COMMISSION_PAYMENT_FIELDS}
+    }
+  }
+`;
+
+export const RecordCommissionPaymentMutation = gql`
+  mutation RecordCommissionPayment($input: RecordCommissionPaymentInput!) {
+    recordCommissionPayment(input: $input) {
+      payment { ${COMMISSION_PAYMENT_FIELDS} }
+      errors { code message field }
+    }
+  }
+`;
+
+export const ReverseCommissionPaymentMutation = gql`
+  mutation ReverseCommissionPayment($input: ReverseCommissionPaymentInput!) {
+    reverseCommissionPayment(input: $input) {
+      payment { ${COMMISSION_PAYMENT_FIELDS} }
+      errors { code message field }
     }
   }
 `;
@@ -216,6 +260,40 @@ export interface CommissionMemberTotal {
   total: string;
   records: number;
   noRuleCount: number;
+  /** 261222-cpg: pagamentos com data no período (estornos descontados). */
+  paidTotal: string;
+  /** total - paidTotal; negativo = pagou-se mais do que o período rendeu. */
+  openTotal: string;
+}
+
+export interface CommissionPaymentEntry {
+  id: string;
+  memberId: string;
+  memberName: string;
+  /** Positivo = pagamento; negativo = estorno. */
+  amount: string;
+  paidOn: string;
+  method: string;
+  note: string | null;
+  reversesPaymentId: string | null;
+  reversed: boolean;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface CommissionPaymentsResult {
+  commissionPayments: CommissionPaymentEntry[];
+}
+
+export interface CommissionPaymentPayloadResult {
+  recordCommissionPayment?: {
+    payment: CommissionPaymentEntry | null;
+    errors: { code: string; message: string; field: string | null }[];
+  };
+  reverseCommissionPayment?: {
+    payment: CommissionPaymentEntry | null;
+    errors: { code: string; message: string; field: string | null }[];
+  };
 }
 
 export interface CommissionTotalsResult {

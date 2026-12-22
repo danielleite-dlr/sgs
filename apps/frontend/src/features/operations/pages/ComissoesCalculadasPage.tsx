@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@apollo/client';
+import { useMutation, useQuery } from '@apollo/client';
+import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ChevronLeft, FileText, MessageCircle } from 'lucide-react';
@@ -24,6 +25,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { isoToBrDate } from '../lib/input-masks';
 import { isPathEnabled } from '@/config/features';
 import { useAuthStore } from '@/infrastructure/stores/auth.store';
 import { useHasPermission } from '../operations-permissions';
@@ -34,8 +36,14 @@ import {
   CommissionTotalsQuery,
   type CommissionRecordsResult,
   type CommissionTotalsResult,
+  CommissionPaymentsQuery,
+  ReverseCommissionPaymentMutation,
+  type CommissionPaymentsResult,
+  type CommissionPaymentPayloadResult,
 } from '../api/financial.api';
+import { paymentMethodLabel } from '../lib/operations-labels';
 import { PeriodFilter } from '../components/PeriodFilter';
+import { CommissionPaymentDialog } from '../components/CommissionPaymentDialog';
 import { CommissionPrintReport, PRINT_BODY_CLASS } from '../components/CommissionPrintReport';
 import { defaultPeriod, type PeriodValue } from '../lib/period-value';
 import {
@@ -67,6 +75,14 @@ function printReport(title: string) {
   window.print();
 }
 
+/** Em aberto: devendo fica em destaque; quitado ou adiantado, discreto. */
+function openClass(value: string): string {
+  const n = Number(value);
+  if (n > 0) return 'text-warning-700';
+  if (n < 0) return 'text-neutral-500';
+  return 'text-success-700';
+}
+
 export function ComissoesCalculadasPage() {
   const { t } = useTranslation();
   const roleName = useAuthStore((s) => s.roleName);
@@ -79,6 +95,13 @@ export function ComissoesCalculadasPage() {
   const [period, setPeriod] = useState<PeriodValue>(() => defaultPeriod());
   const [memberId, setMemberId] = useState<string>(ALL);
   const [showReversals, setShowReversals] = useState(false);
+  // 261222-cpg: quem paga é Admin/Gerente (commissionPayment.write)
+  const canPay = useHasPermission('commissionPayment.write') && !isProfessional;
+  const [payTarget, setPayTarget] = useState<{
+    memberId: string;
+    memberName: string;
+    open: string;
+  } | null>(null);
 
   const members = useQuery<MembersQueryResult>(MembersQuery, { skip: !canRead || isProfessional });
   const professionals = (members.data?.members ?? []).filter((m) => m.isProfessional);
@@ -94,6 +117,22 @@ export function ComissoesCalculadasPage() {
     variables: { from: period.from, to: period.to, memberId: filterId },
     skip: !canRead || !showRecords,
   });
+
+  const payments = useQuery<CommissionPaymentsResult>(CommissionPaymentsQuery, {
+    variables: { from: period.from, to: period.to, memberId: filterId },
+    skip: !canRead,
+  });
+  const paymentRows = payments.data?.commissionPayments ?? [];
+  const [reversePayment] = useMutation<CommissionPaymentPayloadResult>(
+    ReverseCommissionPaymentMutation,
+    {
+      refetchQueries: [
+        { query: CommissionTotalsQuery, variables: { from: period.from, to: period.to, memberId: filterId } },
+        { query: CommissionPaymentsQuery, variables: { from: period.from, to: period.to, memberId: filterId } },
+      ],
+      awaitRefetchQueries: true,
+    },
+  );
 
   const totalRows = totals.data?.commissionTotals ?? [];
   const hasNoRule = totalRows.some((r) => r.noRuleCount > 0);
@@ -233,12 +272,18 @@ export function ComissoesCalculadasPage() {
                     <TableHead className={`${HEAD} text-right`}>
                       {t('operations.commissions.totalEarned', 'Total ganho')}
                     </TableHead>
+                    <TableHead className={`${HEAD} text-right`}>Já pago</TableHead>
+                    <TableHead className={`${HEAD} text-right`}>Em aberto</TableHead>
+                    {canPay && <TableHead className={`${HEAD} text-right`}>Ações</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {totalRows.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={3} className="text-center py-xl text-neutral-500 text-sm">
+                      <TableCell
+                        colSpan={canPay ? 6 : 5}
+                        className="text-center py-xl text-neutral-500 text-sm"
+                      >
                         {t('operations.commissions.empty', 'Nenhuma comissão no período.')}
                       </TableCell>
                     </TableRow>
@@ -285,6 +330,38 @@ export function ComissoesCalculadasPage() {
                           <TableCell className="text-sm font-semibold text-neutral-800 text-right">
                             {brl(r.total)}
                           </TableCell>
+                          <TableCell
+                            className="text-sm text-neutral-700 text-right tabular-nums"
+                            data-testid={`commission-paid-${r.memberId}`}
+                          >
+                            {brl(r.paidTotal)}
+                          </TableCell>
+                          <TableCell
+                            className={`text-sm font-semibold text-right tabular-nums ${openClass(r.openTotal)}`}
+                            data-testid={`commission-open-${r.memberId}`}
+                          >
+                            {brl(r.openTotal)}
+                          </TableCell>
+                          {canPay && (
+                            <TableCell className="text-right">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                data-testid={`commission-pay-${r.memberId}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPayTarget({
+                                    memberId: r.memberId,
+                                    memberName: r.memberName,
+                                    open: r.openTotal,
+                                  });
+                                }}
+                              >
+                                Registrar pagamento
+                              </Button>
+                            </TableCell>
+                          )}
                         </TableRow>
                       );
                     })
@@ -302,11 +379,118 @@ export function ComissoesCalculadasPage() {
                       <TableCell className="text-sm font-semibold text-neutral-800 text-right">
                         {brl(sumMemberTotals(totalRows).total)}
                       </TableCell>
+                      <TableCell className="text-sm font-semibold text-neutral-800 text-right tabular-nums">
+                        {brl(sumMemberTotals(totalRows).paidTotal)}
+                      </TableCell>
+                      <TableCell
+                        className={`text-sm font-semibold text-right tabular-nums ${openClass(
+                          sumMemberTotals(totalRows).openTotal,
+                        )}`}
+                      >
+                        {brl(sumMemberTotals(totalRows).openTotal)}
+                      </TableCell>
+                      {canPay && <TableCell />}
                     </TableRow>
                   </TableFooter>
                 )}
               </Table>
             </div>
+          )}
+
+          {paymentRows.length > 0 && (
+            <div
+              className="border border-neutral-200 rounded-lg overflow-hidden bg-white"
+              data-testid="commission-payments"
+            >
+              <div className="px-md py-sm border-b border-neutral-200 bg-neutral-50">
+                <h2 className="text-sm font-semibold text-neutral-800">
+                  Pagamentos no período
+                </h2>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-neutral-50">
+                    <TableHead className={HEAD}>Data</TableHead>
+                    <TableHead className={HEAD}>Profissional</TableHead>
+                    <TableHead className={HEAD}>Forma</TableHead>
+                    <TableHead className={HEAD}>Observação</TableHead>
+                    <TableHead className={`${HEAD} text-right`}>Valor</TableHead>
+                    {canPay && <TableHead className={`${HEAD} text-right`}>Ações</TableHead>}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paymentRows.map((p) => {
+                    const isReversal = p.reversesPaymentId !== null;
+                    return (
+                      <TableRow key={p.id} data-testid={`commission-payment-${p.id}`}>
+                        <TableCell className="text-sm text-neutral-700 tabular-nums">
+                          {isoToBrDate(p.paidOn)}
+                        </TableCell>
+                        <TableCell className="text-sm text-neutral-800">
+                          {p.memberName}
+                          {isReversal && (
+                            <Badge variant="warning" className="ml-sm">
+                              Estorno
+                            </Badge>
+                          )}
+                          {p.reversed && !isReversal && (
+                            <Badge variant="outline" className="ml-sm">
+                              Estornado
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-sm text-neutral-700">
+                          {paymentMethodLabel(p.method)}
+                        </TableCell>
+                        <TableCell className="text-sm text-neutral-600">{p.note ?? '—'}</TableCell>
+                        <TableCell
+                          className={`text-sm font-semibold text-right tabular-nums ${
+                            isReversal ? 'text-neutral-500' : 'text-neutral-800'
+                          }`}
+                        >
+                          {brl(p.amount)}
+                        </TableCell>
+                        {canPay && (
+                          <TableCell className="text-right">
+                            {!isReversal && !p.reversed && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                data-testid={`commission-payment-reverse-${p.id}`}
+                                onClick={() => {
+                                  void reversePayment({
+                                    variables: { input: { paymentId: p.id } },
+                                  }).then((res) => {
+                                    const errs = res.data?.reverseCommissionPayment?.errors ?? [];
+                                    if (errs.length > 0) toast.error(errs[0].message);
+                                    else toast.success('Pagamento estornado.');
+                                  });
+                                }}
+                              >
+                                Estornar
+                              </Button>
+                            )}
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+
+          {payTarget && (
+            <CommissionPaymentDialog
+              open
+              onOpenChange={(v) => !v && setPayTarget(null)}
+              memberId={payTarget.memberId}
+              memberName={payTarget.memberName}
+              suggested={payTarget.open}
+              period={{ from: period.from, to: period.to }}
+              filterId={filterId}
+            />
           )}
 
           {!showRecords ? (

@@ -61,6 +61,7 @@ model Organization {
   clientCreditMovements       ClientCreditMovement[]
   cashMovements               CashMovement[]
   commissionRecords           CommissionRecord[]
+  commissionPayments          CommissionPayment[]
   auditLogs                   AuditLog[]
   platformLogs                PlatformLog[]
   contractSettings            ContractSettings?
@@ -232,6 +233,8 @@ model Member {
   comandaDiscountsGranted     Comanda[]              @relation("ComandaDiscountBy")
   comandaDiscountEvents       ComandaDiscountEvent[] @relation("ComandaDiscountEventActor")
   commissionRecords           CommissionRecord[]     @relation("CommissionRecordMember")
+  commissionPayments          CommissionPayment[]    @relation("CommissionPaymentMember")
+  commissionPaymentsCreated   CommissionPayment[]    @relation("CommissionPaymentCreatedBy")
   contractSettingsUpdated     ContractSettings[]     @relation("ContractSettingsUpdatedBy")
   bridalGroupsCreated         BridalGroup[]          @relation("BridalGroupCreatedBy")
   bridalGroupsAssisted        BridalGroup[]          @relation("BridalGroupAssistant")
@@ -908,6 +911,34 @@ model CommissionRecord {
   @@index([organizationId, memberId, calculatedAt], name: "ix_cr_org_member_calculated")
   @@index([comandaId], name: "ix_cr_comanda")
   @@map("commission_records")
+}
+
+/// Quick 261222-cpg: pagamento de comissão à profissional. Tabela própria e não
+/// cash_movements — aquele livro é de entradas de cliente e o financialSummary
+/// soma `received` dele sem filtrar kind.
+model CommissionPayment {
+  id                String   @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  memberId          String   @map("member_id") @db.Uuid
+  /// Positivo = pagamento; negativo = estorno.
+  amount            Decimal  @db.Decimal(12, 2)
+  /// Data local do pagamento; é por ela que a tela filtra.
+  paidOn            DateTime @map("paid_on") @db.Date
+  method            String   @db.VarChar(20)
+  note              String?  @db.Text
+  reversesPaymentId String?  @map("reverses_payment_id") @db.Uuid
+  createdBy         String?  @map("created_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization        @relation(fields: [organizationId], references: [id])
+  member       Member              @relation("CommissionPaymentMember", fields: [memberId], references: [id])
+  creator      Member?             @relation("CommissionPaymentCreatedBy", fields: [createdBy], references: [id])
+  reverses     CommissionPayment?  @relation("CommissionPaymentReversal", fields: [reversesPaymentId], references: [id])
+  reversedBy   CommissionPayment[] @relation("CommissionPaymentReversal")
+
+  @@index([organizationId, memberId, paidOn], name: "ix_compay_org_member_paid")
+  @@index([organizationId, paidOn], name: "ix_compay_org_paid")
+  @@map("commission_payments")
 }
 
 /**

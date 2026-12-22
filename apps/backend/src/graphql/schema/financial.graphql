@@ -4,12 +4,16 @@ extend type Query {
   cashMovements(from: String!, to: String!): [CashMovementEntry!]!
   commissionRecords(from: String!, to: String!, memberId: UUID): [CommissionRecordEntry!]!
   commissionTotals(from: String!, to: String!, memberId: UUID): [CommissionMemberTotal!]!
+  "Pagamentos de comissão com data no período; memberId filtra uma profissional."
+  commissionPayments(from: String!, to: String!, memberId: UUID): [CommissionPaymentEntry!]!
   clientCreditBalances: [ClientCreditBalance!]!
   clientCreditMovements(clientId: UUID!): [ClientCreditMovementEntry!]!
 }
 
 extend type Mutation {
   adjustClientCredit(input: AdjustClientCreditInput!): ClientCreditPayload!
+  recordCommissionPayment(input: RecordCommissionPaymentInput!): CommissionPaymentPayload!
+  reverseCommissionPayment(input: ReverseCommissionPaymentInput!): CommissionPaymentPayload!
 }
 
 "Faturado = comandas fechadas (data de fechamento); Recebido = cash_movements (data do movimento)."
@@ -25,6 +29,8 @@ type FinancialSummary {
   closedComandas: Int!
   averageTicket: String!
   commissionsTotal: String!
+  "Quick 261222-cpg: comissões pagas às profissionais no período (saída; não entra em receivedTotal)."
+  commissionsPaidTotal: String!
   buckets: [FinancialBucket!]!
   receivedByMethod: [MethodTotal!]!
 }
@@ -98,6 +104,50 @@ type CommissionMemberTotal {
   "Atendimentos: accruals não estornados; teste de noiva incluso conta junto com o dia da noiva"
   records: Int!
   noRuleCount: Int!
+  "Quick 261222-cpg: pagamentos à profissional com data no período (estornos já descontados)."
+  paidTotal: String!
+  "total - paidTotal; negativo quando se pagou mais do que o período rendeu."
+  openTotal: String!
+}
+
+"Pagamento de comissão à profissional (261222-cpg)."
+type CommissionPaymentEntry {
+  id: UUID!
+  memberId: UUID!
+  memberName: String!
+  "Positivo = pagamento; negativo = estorno."
+  amount: String!
+  "Data local do pagamento (YYYY-MM-DD)."
+  paidOn: String!
+  method: String!
+  note: String
+  "Preenchido no estorno: pagamento que ele desfaz."
+  reversesPaymentId: UUID
+  "true quando já existe estorno deste pagamento."
+  reversed: Boolean!
+  createdByName: String
+  createdAt: DateTime!
+}
+
+input RecordCommissionPaymentInput {
+  memberId: UUID!
+  "Maior que zero."
+  amount: String!
+  "YYYY-MM-DD; padrão = hoje no fuso da organização."
+  paidOn: String
+  "cash | pix | credit_card | debit_card | transfer"
+  method: String!
+  note: String
+}
+
+input ReverseCommissionPaymentInput {
+  paymentId: UUID!
+  note: String
+}
+
+type CommissionPaymentPayload {
+  payment: CommissionPaymentEntry
+  errors: [UserError!]!
 }
 
 type ClientCreditBalance {

@@ -61,6 +61,8 @@ export const PERMISSIONS = {
   COMMISSION_RECORD_READ: 'commissionRecord.read',
   // ===== Phase 5: previsão financeira =====
   FINANCIAL_EXPENSE_WRITE: 'financial.expenseWrite',
+  // Quick 261222-cpg: registrar/estornar pagamento de comissão à profissional
+  COMMISSION_PAYMENT_WRITE: 'commissionPayment.write',
 
   // ===== Phase 4: Bridal & Contracts =====
   BRIDAL_READ: 'bridal.read',
@@ -144,6 +146,7 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.FINANCIAL_READ,
     PERMISSIONS.FINANCIAL_EXPENSE_WRITE,
     PERMISSIONS.COMMISSION_RECORD_READ,
+    PERMISSIONS.COMMISSION_PAYMENT_WRITE,
     // Phase 4 — bridal & contracts
     PERMISSIONS.BRIDAL_READ,
     PERMISSIONS.BRIDAL_WRITE,
@@ -202,6 +205,7 @@ export const ROLE_PERMISSIONS: Record<
     PERMISSIONS.FINANCIAL_READ,
     PERMISSIONS.FINANCIAL_EXPENSE_WRITE,
     PERMISSIONS.COMMISSION_RECORD_READ,
+    PERMISSIONS.COMMISSION_PAYMENT_WRITE,
     // Phase 4 — bridal & contracts
     PERMISSIONS.BRIDAL_READ,
     PERMISSIONS.BRIDAL_WRITE,

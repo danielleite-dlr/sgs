@@ -4,12 +4,16 @@ import { MockedProvider, type MockedResponse } from '@apollo/client/testing';
 import { MemoryRouter } from 'react-router-dom';
 import { MembersQuery } from '@/features/catalog/api/members.api';
 import { useAuthStore } from '@/infrastructure/stores/auth.store';
-import { CommissionRecordsQuery, CommissionTotalsQuery } from '../api/financial.api';
+import {
+  CommissionPaymentsQuery,
+  CommissionRecordsQuery,
+  CommissionTotalsQuery,
+} from '../api/financial.api';
 import { ComissoesCalculadasPage } from '../pages/ComissoesCalculadasPage';
 
 const totals = [
-  { __typename: 'CommissionMemberTotal', memberId: 'a', memberName: 'Ana', memberPhone: '(11) 97777-6666', total: '40.00', records: 2, noRuleCount: 0 },
-  { __typename: 'CommissionMemberTotal', memberId: 'b', memberName: 'Bia', memberPhone: null, total: '5.00', records: 1, noRuleCount: 1 },
+  { __typename: 'CommissionMemberTotal', memberId: 'a', memberName: 'Ana', memberPhone: '(11) 97777-6666', total: '40.00', records: 2, noRuleCount: 0, paidTotal: '0.00', openTotal: '40.00' },
+  { __typename: 'CommissionMemberTotal', memberId: 'b', memberName: 'Bia', memberPhone: null, total: '5.00', records: 1, noRuleCount: 1, paidTotal: '0.00', openTotal: '5.00' },
 ];
 
 const record = (id: string, day: string, client: string, item: string, amount: string) => ({
@@ -91,6 +95,12 @@ function renderPage(
       request: { query: CommissionRecordsQuery },
       variableMatcher: () => true,
       result: { data: { commissionRecords: recs } },
+      maxUsageCount: 5,
+    },
+    {
+      request: { query: CommissionPaymentsQuery },
+      variableMatcher: () => true,
+      result: { data: { commissionPayments: [] } },
       maxUsageCount: 5,
     },
     ...extra,

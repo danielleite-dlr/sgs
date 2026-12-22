@@ -92,6 +92,58 @@ export class FinancialResolver {
     });
   }
 
+  @Query('commissionPayments')
+  @RequireAccess('fin-comissoes')
+  @RequirePermission(PERMISSIONS.COMMISSION_RECORD_READ)
+  commissionPayments(
+    @CurrentTenant() tenant: TenantContext,
+    @Args('from') from: string,
+    @Args('to') to: string,
+    @Args('memberId') memberId?: string,
+  ) {
+    return this.financial.commissionPayments(tenant.organizationId, {
+      from,
+      to,
+      // a profissional só enxerga os próprios pagamentos
+      memberId: scopeProfessionalFilter(tenant, memberId),
+    });
+  }
+
+  @Mutation('recordCommissionPayment')
+  @RequireAccess('fin-comissoes')
+  @RequirePermission(PERMISSIONS.COMMISSION_PAYMENT_WRITE)
+  recordCommissionPayment(
+    @CurrentTenant() tenant: TenantContext,
+    @Args('input')
+    input: {
+      memberId: string;
+      amount: string;
+      paidOn?: string | null;
+      method: string;
+      note?: string | null;
+    },
+  ) {
+    return this.financial.recordCommissionPayment(
+      tenant.organizationId,
+      tenant.memberId,
+      input,
+    );
+  }
+
+  @Mutation('reverseCommissionPayment')
+  @RequireAccess('fin-comissoes')
+  @RequirePermission(PERMISSIONS.COMMISSION_PAYMENT_WRITE)
+  reverseCommissionPayment(
+    @CurrentTenant() tenant: TenantContext,
+    @Args('input') input: { paymentId: string; note?: string | null },
+  ) {
+    return this.financial.reverseCommissionPayment(
+      tenant.organizationId,
+      tenant.memberId,
+      input,
+    );
+  }
+
   @Query('clientCreditBalances')
   @RequireAccess('fin-credito')
   @RequirePermission(PERMISSIONS.CREDIT_READ)
