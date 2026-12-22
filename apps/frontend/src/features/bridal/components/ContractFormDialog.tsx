@@ -209,7 +209,7 @@ function ContractForm({
           },
         ],
       },
-    [groupProp, nc.eventDate, brideName, brideFallback],
+    [groupProp, nc.eventDate, nc.eventTime, brideName, brideFallback],
   );
   const personOf = (i: ItemRow) =>
     i.groupMemberId === BRIDE_DRAFT_ID ? brideName || brideFallback : i.personName;
