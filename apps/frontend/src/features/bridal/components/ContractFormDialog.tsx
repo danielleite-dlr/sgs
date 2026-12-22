@@ -61,10 +61,13 @@ import {
 } from '../lib/contract-preview';
 import {
   CONTRACTOR_EDIT_FIELDS,
+  contractorDraftErrors,
   contractorDraftFrom,
+  contractorFieldFilled,
   contractorPatch,
   maskContractorValue,
   type ContractorDraft,
+  type ContractorField,
 } from '../lib/contractor-edit';
 import { ClientByIdQuery, type ClientByIdResult } from '@/features/clients/api/clients.api';
 import { useContractPreview } from '../lib/use-contract-preview';
@@ -303,6 +306,14 @@ function ContractForm({
   );
   // Enquanto ninguém digitou, o formulário mostra a ficha como veio.
   const contractorValues = contractorDraft ?? originalContractor;
+  const [contractorTouched, setContractorTouched] = useState<
+    Partial<Record<ContractorField, boolean>>
+  >({});
+  const contractorErrors = useMemo(
+    () => contractorDraftErrors(contractorValues),
+    [contractorValues],
+  );
+  const contractorErrorFields = Object.keys(contractorErrors) as ContractorField[];
 
   // O backend aplica o pacote do contrato no grupo (package_id + serviços da noiva):
   // refaz o grupo para a página dele não ficar com dados velhos no cache.
@@ -407,13 +418,28 @@ function ContractForm({
       contract && eventTime !== (group.eventTime ?? '') ? eventTime : null,
     contractor: contract ? contractorPatch(contractorValues, originalContractor) : null,
   };
-  const previewInput = buildContractPreviewInput(formState);
+  // A prévia não morre por causa de um campo meio digitado: o campo com erro fica de
+  // fora do patch e ela segue com o valor que já está na ficha.
+  const previewInput = buildContractPreviewInput(
+    contractorErrorFields.length && contract
+      ? {
+          ...formState,
+          contractor: contractorPatch(contractorValues, originalContractor, contractorErrorFields),
+        }
+      : formState,
+  );
   // Telas largas: PDF ao lado, regerado sozinho; celular: botão "Ver prévia".
   const isLg = useMediaQuery('(min-width: 1024px)');
   const preview = useContractPreview(previewInput, { auto: isLg });
 
   async function submit() {
     setError('');
+    const firstBad = contractorErrorFields[0];
+    if (firstBad) {
+      setContractorTouched((t) => ({ ...t, [firstBad]: true }));
+      setError(contractorErrors[firstBad] ?? 'Corrija os dados da contratante.');
+      return;
+    }
     const save = buildContractSaveInput(formState);
     if (save.kind === 'incomplete') {
       setError(save.error);
@@ -450,6 +476,7 @@ function ContractForm({
     !busy &&
     (packageDriven || items.length > 0) &&
     installmentsError === null &&
+    contractorErrorFields.length === 0 &&
     (!isNew || newGroupResult.ok);
 
   const formColumn = (
@@ -518,6 +545,13 @@ function ContractForm({
           <div className="grid grid-cols-2 gap-sm">
             {CONTRACTOR_EDIT_FIELDS.map(({ field, label, wide, inputMode, autoComplete }) => {
               const id = `contractor-${field}`;
+              const fieldError = contractorErrors[field];
+              // Vermelho quando o valor já está completo (não no primeiro dígito do CPF)
+              // ou quando a pessoa saiu do campo.
+              const showError =
+                !!fieldError &&
+                (contractorTouched[field] ||
+                  contractorFieldFilled(field, contractorValues[field]));
               return (
                 <div key={field} className={wide ? 'col-span-2' : undefined}>
                   <Label htmlFor={id} className="text-xs font-semibold text-neutral-700">
@@ -529,6 +563,9 @@ function ContractForm({
                     value={contractorValues[field]}
                     inputMode={inputMode}
                     autoComplete={autoComplete ?? 'off'}
+                    aria-invalid={showError || undefined}
+                    aria-describedby={showError ? `${id}-error` : undefined}
+                    onBlur={() => setContractorTouched((t) => ({ ...t, [field]: true }))}
                     onChange={(e) =>
                       setContractorDraft({
                         ...contractorValues,
@@ -536,6 +573,15 @@ function ContractForm({
                       })
                     }
                   />
+                  {showError && (
+                    <p
+                      id={`${id}-error`}
+                      data-testid={`${id}-error`}
+                      className="mt-xs text-xs text-error-600"
+                    >
+                      {fieldError}
+                    </p>
+                  )}
                 </div>
               );
             })}

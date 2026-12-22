@@ -232,3 +232,80 @@ describe('ContractFormDialog — editar dados do contrato gerado (261222-edc)', 
     expect(((captured.vars as Vars).input as Vars).packageId).toBe('p1');
   });
 });
+
+describe('ContractFormDialog — erro no próprio campo da contratante (261222-cpf)', () => {
+  beforeEach(() => {
+    useAuthStore.setState({ roleName: 'MANAGER', permissions: [] });
+  });
+
+  it('CPF completo e inválido marca o campo e bloqueia o salvar', async () => {
+    const captured = { vars: null as Vars | null };
+    renderEdit(captured);
+    await screen.findByTestId('contractor-fields');
+    const cpf = screen.getByLabelText('CPF');
+    await waitFor(() => expect(cpf).toHaveValue('529.982.247-25'));
+
+    fireEvent.change(cpf, { target: { value: '47344457818' } });
+
+    expect(await screen.findByTestId('contractor-cpf-error')).toHaveTextContent(
+      'CPF inválido. Verifique os números.',
+    );
+    expect(cpf).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('contract-submit')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('contract-submit'));
+    expect(captured.vars).toBeNull();
+  });
+
+  it('CPF pela metade ainda não fica vermelho', async () => {
+    renderEdit({ vars: null });
+    await screen.findByTestId('contractor-fields');
+    const cpf = screen.getByLabelText('CPF');
+    await waitFor(() => expect(cpf).toHaveValue('529.982.247-25'));
+
+    fireEvent.change(cpf, { target: { value: '473444' } });
+
+    expect(screen.queryByTestId('contractor-cpf-error')).not.toBeInTheDocument();
+    expect(cpf).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('sair do campo acusa o que ficou incompleto', async () => {
+    renderEdit({ vars: null });
+    await screen.findByTestId('contractor-fields');
+    await waitFor(() =>
+      expect(screen.getByLabelText('CPF')).toHaveValue('529.982.247-25'),
+    );
+    const cep = screen.getByLabelText('CEP');
+
+    fireEvent.change(cep, { target: { value: '0601' } });
+    expect(screen.queryByTestId('contractor-postalCode-error')).not.toBeInTheDocument();
+
+    fireEvent.blur(cep);
+    expect(await screen.findByTestId('contractor-postalCode-error')).toHaveTextContent(
+      'CEP inválido.',
+    );
+  });
+
+  it('corrigido o número, o erro some e o salvar manda o CPF sem máscara', async () => {
+    const captured = { vars: null as Vars | null };
+    renderEdit(captured);
+    await screen.findByTestId('contractor-fields');
+    const cpf = screen.getByLabelText('CPF');
+    await waitFor(() => expect(cpf).toHaveValue('529.982.247-25'));
+
+    fireEvent.change(cpf, { target: { value: '47344457818' } });
+    await screen.findByTestId('contractor-cpf-error');
+
+    fireEvent.change(cpf, { target: { value: '47344457881' } });
+    await waitFor(() =>
+      expect(screen.queryByTestId('contractor-cpf-error')).not.toBeInTheDocument(),
+    );
+    expect(cpf).not.toHaveAttribute('aria-invalid');
+
+    fireEvent.click(screen.getByTestId('contract-submit'));
+    await waitFor(() => expect(captured.vars).not.toBeNull());
+    expect(((captured.vars as Vars).input as Vars).contractor).toEqual({
+      cpf: '47344457881',
+    });
+  });
+});
