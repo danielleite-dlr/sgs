@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DateField } from '@/components/ui/date-field';
+import { Label } from '@/components/ui/label';
 import { FIELD_LABEL_CLASS } from '@/lib/field-classes';
 import { cn } from '@/lib/utils';
 import { SEGMENT_SELECTED_CLASS } from '../lib/chart-theme';
-import { brDateToIso, isoToBrDate, maskDateBR } from '../lib/input-masks';
+import { brDateToIso, isoToBrDate } from '../lib/input-masks';
 import type { PeriodValue } from '../lib/period-value';
 import {
   ORG_TIMEZONE_DEFAULT,
@@ -70,28 +71,32 @@ export function PeriodFilter({
       </div>
       {customOpen && (
         <div className="flex flex-wrap items-end gap-sm">
-          <label className={cn('flex flex-col gap-xs', FIELD_LABEL_CLASS)}>
-            De
-            <Input
-              className="w-[140px] tabular-nums"
-              placeholder="dd/mm/aaaa"
-              inputMode="numeric"
+          <div className="flex flex-col gap-xs">
+            <Label htmlFor="period-custom-from-input" className={FIELD_LABEL_CLASS}>
+              De
+            </Label>
+            <DateField
+              id="period-custom-from-input"
               value={fromBr}
-              onChange={(e) => setFromBr(maskDateBR(e.target.value))}
+              onChange={setFromBr}
               data-testid="period-custom-from"
+              pickerTestId="period-custom-from-picker"
+              inputClassName="w-[140px]"
             />
-          </label>
-          <label className={cn('flex flex-col gap-xs', FIELD_LABEL_CLASS)}>
-            Até
-            <Input
-              className="w-[140px] tabular-nums"
-              placeholder="dd/mm/aaaa"
-              inputMode="numeric"
+          </div>
+          <div className="flex flex-col gap-xs">
+            <Label htmlFor="period-custom-to-input" className={FIELD_LABEL_CLASS}>
+              Até
+            </Label>
+            <DateField
+              id="period-custom-to-input"
               value={toBr}
-              onChange={(e) => setToBr(maskDateBR(e.target.value))}
+              onChange={setToBr}
               data-testid="period-custom-to"
+              pickerTestId="period-custom-to-picker"
+              inputClassName="w-[140px]"
             />
-          </label>
+          </div>
           <Button
             type="button"
             disabled={!customValid}
