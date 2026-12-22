@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { recordAudit } from '../common/audit-log';
 import { TenantContextService } from '../database/tenant-context.service';
@@ -38,6 +39,22 @@ export interface ContractLetterheadMeta {
   uploadedAt: Date;
 }
 
+/**
+ * O que a tela sabe sobre a credencial da ZapSign. O token em si **nunca** sai do
+ * backend: a usuária confere pelos 4 últimos caracteres que ela mesma colou.
+ */
+export interface ContractZapSignView {
+  configured: boolean;
+  tokenLast4: string | null;
+  sandbox: boolean;
+  signerName: string;
+  signerEmail: string;
+  /** URL que a usuária cadastra no painel da ZapSign; null enquanto não há token. */
+  webhookUrl: string | null;
+  /** Cabeçalho secreto que a ZapSign deve mandar de volta, para provar a origem. */
+  webhookHeader: string | null;
+}
+
 export interface ContractSettingsView {
   balanceDueDaysBefore: number;
   templateBody: string;
@@ -60,9 +77,18 @@ export interface ContractSettingsView {
   textVariables: string[];
   letterheadSha256: string | null;
   letterhead: ContractLetterheadMeta | null;
+  zapsign: ContractZapSignView;
 }
 
 type StudioInput = Partial<Record<keyof ContractStudio, string | null>>;
+
+export interface UpdateZapSignInput {
+  /** Novo token. '' ou null apaga a credencial; ausente mantém a que está lá. */
+  apiToken?: string | null;
+  sandbox?: boolean | null;
+  signerName?: string | null;
+  signerEmail?: string | null;
+}
 
 export interface UpdateContractSettingsInput {
   balanceDueDaysBefore?: number | null;
@@ -77,6 +103,7 @@ export interface UpdateContractSettingsInput {
   studio?: StudioInput | null;
   withdrawalNoticeDays?: number | null;
   texts?: Partial<Record<ContractTextSection, string | null>> | null;
+  zapsign?: UpdateZapSignInput | null;
 }
 
 interface SettingsRow {
@@ -103,6 +130,11 @@ interface SettingsRow {
   text_trial_note: string | null;
   text_clauses: string | null;
   letterhead_sha256: string | null;
+  zapsign_api_token: string | null;
+  zapsign_sandbox: boolean;
+  zapsign_signer_name: string | null;
+  zapsign_signer_email: string | null;
+  zapsign_webhook_secret: string | null;
 }
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -131,6 +163,11 @@ const DEFAULTS: SettingsRow = {
   text_trial_note: null,
   text_clauses: null,
   letterhead_sha256: null,
+  zapsign_api_token: null,
+  zapsign_sandbox: true,
+  zapsign_signer_name: null,
+  zapsign_signer_email: null,
+  zapsign_webhook_secret: null,
 };
 
 type TextColumn = 'text_title' | 'text_intro' | 'text_parties' | 'text_trial_note' | 'text_clauses';
@@ -180,6 +217,7 @@ const TEXT_MESSAGES: Record<string, (detail: string) => string> = {
 
 function toView(
   r: SettingsRow,
+  orgId: string,
   letterhead: ContractLetterheadMeta | null = null,
 ): ContractSettingsView {
   const templateBody = r.template_body ?? DEFAULT_BRIDAL_TEMPLATE;
@@ -220,6 +258,36 @@ function toView(
     textVariables: [...CONTRACT_TEXT_VARIABLES],
     letterheadSha256: r.letterhead_sha256,
     letterhead,
+    zapsign: zapsignView(r, orgId),
+  };
+}
+
+/**
+ * Base pública do sistema. `/public/` é servido pelo mesmo domínio do frontend (ver
+ * infra/nginx/sgs-staging.conf), então é de FRONTEND_URL que sai a URL do callback.
+ */
+function publicBaseUrl(): string {
+  return (process.env.FRONTEND_URL ?? '').replace(/\/+$/, '');
+}
+
+/**
+ * A URL do callback leva o id da empresa. É ele que diz de quem é o evento: as tabelas
+ * têm FORCE ROW LEVEL SECURITY, então não há como procurar o pedido "em todas as
+ * empresas" para descobrir a dona. Quem autentica continua sendo o header secreto.
+ */
+function zapsignView(r: SettingsRow, orgId: string): ContractZapSignView {
+  const token = r.zapsign_api_token;
+  const base = publicBaseUrl();
+  return {
+    configured: !!token,
+    tokenLast4: token ? token.slice(-4) : null,
+    sandbox: r.zapsign_sandbox,
+    signerName: r.zapsign_signer_name ?? '',
+    signerEmail: r.zapsign_signer_email ?? '',
+    webhookUrl: token && base ? `${base}/public/zapsign/webhook/${orgId}` : null,
+    webhookHeader: r.zapsign_webhook_secret
+      ? `X-SGS-Webhook-Secret: ${r.zapsign_webhook_secret}`
+      : null,
   };
 }
 
@@ -233,7 +301,9 @@ async function loadRow(tx: TenantPrismaClient, orgId: string): Promise<SettingsR
            studio_name, studio_cnpj, studio_address, studio_representative,
            studio_representative_rg, forum_city, forum_uf::text AS forum_uf,
            withdrawal_notice_days, text_title, text_intro, text_parties,
-           text_trial_note, text_clauses, letterhead_sha256
+           text_trial_note, text_clauses, letterhead_sha256,
+           zapsign_api_token, zapsign_sandbox, zapsign_signer_name,
+           zapsign_signer_email, zapsign_webhook_secret
       FROM contract_settings WHERE organization_id = ${orgId}::uuid`;
   return rows[0] ?? null;
 }
@@ -271,7 +341,7 @@ async function viewFromRow(
       };
     }
   }
-  return toView(row, letterhead);
+  return toView(row, orgId, letterhead);
 }
 
 /** Configuração efetiva (linha da org ou padrões) dentro de uma transação de tenant. */
@@ -296,6 +366,50 @@ function checkInt(v: number, min: number, max: number, field: string): number {
 }
 
 /** Aplica o input do studio em `next`, validando e normalizando cada campo. */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/**
+ * Credencial da ZapSign. Apagar o token apaga junto o segredo do webhook: o callback
+ * antigo deixa de ser aceito, que é o que se espera de uma credencial revogada.
+ *
+ * O segredo nasce no primeiro token gravado e só então — não antes, para não haver
+ * segredo guardado de empresa que nunca usou a integração.
+ */
+function applyZapSign(next: SettingsRow, input: UpdateZapSignInput): void {
+  if (input.apiToken !== undefined) {
+    const token = input.apiToken?.trim() ?? '';
+    if (!token) {
+      next.zapsign_api_token = null;
+      next.zapsign_webhook_secret = null;
+    } else {
+      if (token.length < 10 || token.length > 200) {
+        throw new ContractError(
+          'INVALID_ZAPSIGN_TOKEN',
+          'O token da ZapSign não parece válido. Copie de novo do painel deles.',
+          'zapsign.apiToken',
+        );
+      }
+      next.zapsign_api_token = token;
+      next.zapsign_webhook_secret ??= randomBytes(24).toString('base64url');
+    }
+  }
+  if (input.sandbox != null) next.zapsign_sandbox = input.sandbox;
+  if (input.signerName !== undefined) {
+    next.zapsign_signer_name = input.signerName?.trim() || null;
+  }
+  if (input.signerEmail !== undefined) {
+    const email = input.signerEmail?.trim() || null;
+    if (email && !EMAIL_RE.test(email)) {
+      throw new ContractError(
+        'INVALID_ZAPSIGN_EMAIL',
+        'Informe um e-mail válido para quem assina pelo studio.',
+        'zapsign.signerEmail',
+      );
+    }
+    next.zapsign_signer_email = email;
+  }
+}
+
 function applyStudio(next: SettingsRow, studio: StudioInput): void {
   const target = next as unknown as Record<string, string | null>;
   for (const key of Object.keys(STUDIO_COLUMN) as (keyof ContractStudio)[]) {
@@ -409,6 +523,7 @@ export class ContractSettingsService {
           next.withdrawal_notice_days = d;
         }
         if (input.studio) applyStudio(next, input.studio);
+        if (input.zapsign) applyZapSign(next, input.zapsign);
         if (input.texts) {
           const [issue] = validateContractTexts(input.texts);
           if (issue) {
@@ -495,6 +610,11 @@ export class ContractSettingsService {
           textParties: next.text_parties,
           textTrialNote: next.text_trial_note,
           textClauses: next.text_clauses,
+          zapsignApiToken: next.zapsign_api_token,
+          zapsignSandbox: next.zapsign_sandbox,
+          zapsignSignerName: next.zapsign_signer_name,
+          zapsignSignerEmail: next.zapsign_signer_email,
+          zapsignWebhookSecret: next.zapsign_webhook_secret,
           updatedBy: memberId,
         };
         await tx.contractSettings.upsert({

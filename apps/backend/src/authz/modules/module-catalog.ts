@@ -93,6 +93,7 @@ export const MODULES: readonly ModuleDef[] = [
       P.COMMISSION_READ,
       P.COMMISSION_WRITE,
       P.COMMISSION_RECORD_READ,
+      P.COMMISSION_PAYMENT_WRITE,
     ],
     requires: ["comanda"],
   },

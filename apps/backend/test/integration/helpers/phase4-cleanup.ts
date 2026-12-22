@@ -20,6 +20,9 @@ export async function deletePhase4Rows(orgFilterSql: string): Promise<void> {
     `UPDATE appointments SET contract_id = NULL, bridal_group_id = NULL WHERE ${org} AND (contract_id IS NOT NULL OR bridal_group_id IS NOT NULL)`,
     `DELETE FROM contract_payments WHERE ${org} AND reverses_payment_id IS NOT NULL`,
     `DELETE FROM contract_payments WHERE ${org}`,
+    // Fase 16: apontam para contracts e contract_versions; saem antes deles.
+    `DELETE FROM contract_signature_signers WHERE ${org}`,
+    `DELETE FROM contract_signature_requests WHERE ${org}`,
     `DELETE FROM contract_versions WHERE ${org}`,
     `DELETE FROM contract_items WHERE ${org}`,
     `DELETE FROM contract_deposit_installments WHERE ${org}`,

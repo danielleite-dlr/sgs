@@ -147,6 +147,16 @@ export function makeSettings(over: Record<string, unknown> = {}) {
     defaultTexts: { __typename: 'ContractTexts', ...STUDIO_TEXTS },
     textVariables: ['noiva', 'total', 'prazo_desistencia_dias'],
     letterhead: null,
+    zapsign: {
+      __typename: 'ContractZapSign',
+      configured: false,
+      tokenLast4: null,
+      sandbox: true,
+      signerName: '',
+      signerEmail: '',
+      webhookUrl: null,
+      webhookHeader: null,
+    },
     ...over,
   };
 }

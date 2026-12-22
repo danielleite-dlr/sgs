@@ -232,3 +232,101 @@ describe('LetterheadUpload', () => {
     await waitFor(() => expect(mutation.result).toHaveBeenCalled());
   });
 });
+
+describe('ContractSettingsTab — ZapSign (fase 16)', () => {
+  const CONFIGURED = makeSettings({
+    zapsign: {
+      __typename: 'ContractZapSign',
+      configured: true,
+      tokenLast4: '9abc',
+      sandbox: true,
+      signerName: 'Jéssica',
+      signerEmail: 'studio@exemplo.com',
+      webhookUrl: 'https://sgs.exemplo.com/public/zapsign/webhook',
+      webhookHeader: 'X-SGS-Webhook-Secret: segredo',
+    },
+  });
+
+  it('sem token, diz que não há nenhum e avisa do ambiente de teste', async () => {
+    renderTab([queryMock()]);
+    expect(await screen.findByTestId('zapsign-state')).toHaveTextContent(
+      'Nenhum token configurado ainda',
+    );
+    expect(screen.getByTestId('zapsign-sandbox')).toBeChecked();
+    expect(screen.getByText(/nada do que for assinado tem valor jurídico/)).toBeInTheDocument();
+    // sem token não há o que cadastrar no painel deles
+    expect(screen.queryByTestId('zapsign-webhook')).not.toBeInTheDocument();
+  });
+
+  it('colar o token envia só zapsign.apiToken', async () => {
+    const mutation = updateMock(
+      { ...BASE_INPUT, zapsign: { apiToken: 'token-da-zapsign-123' } },
+      { settings: CONFIGURED, errors: [] },
+    );
+    const original = mutation.result;
+    const spy = vi.fn(() => original);
+    mutation.result = spy as unknown as MockedResponse['result'];
+    renderTab([queryMock(), mutation, queryMock(CONFIGURED)]);
+
+    fireEvent.change(await screen.findByLabelText('Token da API'), {
+      target: { value: 'token-da-zapsign-123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar configurações' }));
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+  });
+
+  it('com token, mostra só os 4 últimos e o que cadastrar no painel da ZapSign', async () => {
+    renderTab([queryMock(CONFIGURED)]);
+    expect(await screen.findByTestId('zapsign-state')).toHaveTextContent('termina em 9abc');
+    const webhook = screen.getByTestId('zapsign-webhook');
+    expect(webhook).toHaveTextContent('https://sgs.exemplo.com/public/zapsign/webhook');
+    expect(webhook).toHaveTextContent('X-SGS-Webhook-Secret: segredo');
+  });
+
+  it('marcar "apagar o token" envia apiToken vazio', async () => {
+    const cleared = makeSettings();
+    const mutation = updateMock(
+      { ...BASE_INPUT, zapsign: { apiToken: '' } },
+      { settings: cleared, errors: [] },
+    );
+    const original = mutation.result;
+    const spy = vi.fn(() => original);
+    mutation.result = spy as unknown as MockedResponse['result'];
+    renderTab([queryMock(CONFIGURED), mutation, queryMock(cleared)]);
+
+    fireEvent.click(await screen.findByTestId('zapsign-clear'));
+    expect(screen.getByLabelText('Trocar o token')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar configurações' }));
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+  });
+
+  it('e-mail inválido volta do servidor no próprio campo', async () => {
+    const mutation = updateMock(
+      { ...BASE_INPUT, zapsign: { signerEmail: 'não-é-email' } },
+      {
+        settings: null,
+        errors: [
+          {
+            __typename: 'UserError',
+            code: 'INVALID_ZAPSIGN_EMAIL',
+            message: 'Informe um e-mail válido para quem assina pelo studio.',
+            field: 'zapsign.signerEmail',
+          },
+        ],
+      },
+    );
+    renderTab([queryMock(CONFIGURED), mutation]);
+    fireEvent.change(await screen.findByLabelText('E-mail de quem assina'), {
+      target: { value: 'não-é-email' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar configurações' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Informe um e-mail válido para quem assina pelo studio.',
+    );
+    expect(screen.getByLabelText('E-mail de quem assina')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+  });
+});

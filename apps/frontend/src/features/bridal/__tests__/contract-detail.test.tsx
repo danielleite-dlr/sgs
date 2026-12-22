@@ -8,7 +8,8 @@ import {
   ContractCancellationPreviewQuery,
   ContractQuery,
   ContractReadinessQuery,
-  GenerateContractLinkMutation,
+  ContractSignatureQuery,
+  GenerateContractSignatureLinkMutation,
   RecordContractPaymentMutation,
   type ContractData,
 } from '../api/contracts.api';
@@ -62,13 +63,22 @@ const readinessMock = (
   },
 });
 
+/** Fase 16: o card consulta o último envio para assinatura ao abrir. */
+const signatureMock = (request: unknown = null): MockedResponse => ({
+  request: { query: ContractSignatureQuery, variables: { contractId: 'ct1' } },
+  maxUsageCount: 10,
+  result: { data: { contractSignature: request } },
+});
+
 function renderPage(
   contract: ContractData,
   extra: MockedResponse[] = [],
   readiness: MockedResponse = readinessMock(),
+  signature: MockedResponse = signatureMock(),
 ) {
   const mocks: MockedResponse[] = [
     readiness,
+    signature,
     {
       request: { query: ContractQuery, variables: { id: 'ct1' } },
       result: { data: { contract: withTypenames(contract) } },
@@ -112,31 +122,122 @@ describe('ContractDetailPage', () => {
     expect(within(text).getByText('Contratado:').tagName).toBe('STRONG');
   });
 
-  it('Gerar link mostra a URL e Copiar link chama clipboard.writeText', async () => {
+  it('gera o link de assinatura e copia o da cliente (fase 16)', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    renderPage(CONTRACT, [
-      {
-        request: { query: GenerateContractLinkMutation, variables: { id: 'ct1' } },
-        result: {
-          data: {
-            generateContractLink: {
-              __typename: 'ContractLinkPayload',
-              url: 'https://app.test/aceite/org/tok',
-              expiresAt: '2030-02-01T00:00:00.000Z',
-              contract: withTypenames(CONTRACT),
-              errors: [],
+    const REQUEST = {
+      __typename: 'ContractSignatureRequest',
+      id: 'sr1',
+      provider: 'zapsign',
+      status: 'pending',
+      sandbox: false,
+      version: 1,
+      hasSignedFile: false,
+      refusedReason: null,
+      createdAt: '2030-01-20T12:00:00.000Z',
+      signers: [
+        {
+          __typename: 'ContractSignatureSigner',
+          party: 'contractor',
+          name: 'Ana Souza',
+          email: 'ana@exemplo.com',
+          signUrl: 'https://app.zapsign.com.br/verificar/abc',
+          status: 'new',
+          signedAt: null,
+        },
+        {
+          __typename: 'ContractSignatureSigner',
+          party: 'studio',
+          name: 'Jéssica',
+          email: 'studio@exemplo.com',
+          signUrl: 'https://app.zapsign.com.br/verificar/def',
+          status: 'new',
+          signedAt: null,
+        },
+      ],
+    };
+    renderPage(
+      CONTRACT,
+      [
+        {
+          request: {
+            query: GenerateContractSignatureLinkMutation,
+            variables: { contractId: 'ct1' },
+          },
+          result: {
+            data: {
+              generateContractSignatureLink: {
+                __typename: 'ContractSignaturePayload',
+                request: REQUEST,
+                errors: [],
+              },
             },
           },
         },
+      ],
+      readinessMock(),
+      // A primeira leitura vem vazia; depois do envio o refetch traz o pedido.
+      {
+        request: { query: ContractSignatureQuery, variables: { contractId: 'ct1' } },
+        maxUsageCount: 10,
+        newData: (() => {
+          let calls = 0;
+          return () => ({
+            data: { contractSignature: calls++ === 0 ? null : REQUEST },
+          });
+        })(),
+        result: { data: { contractSignature: null } },
       },
-    ]);
-    fireEvent.click(await screen.findByTestId('contract-generate-link'));
-    expect(await screen.findByTestId('contract-link-url')).toHaveValue(
-      'https://app.test/aceite/org/tok',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Copiar link' }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://app.test/aceite/org/tok'));
+    fireEvent.click(await screen.findByTestId('contract-generate-link'));
+
+    const link = await screen.findByTestId('signature-signer-contractor');
+    expect(link).toHaveTextContent('https://app.zapsign.com.br/verificar/abc');
+    expect(screen.getByTestId('signature-signer-studio')).toHaveTextContent(
+      'https://app.zapsign.com.br/verificar/def',
+    );
+    expect(screen.queryByTestId('signature-sandbox-warning')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('signature-copy-contractor'));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('https://app.zapsign.com.br/verificar/abc'),
+    );
+  });
+
+  it('envio em sandbox avisa que a assinatura não vale (fase 16)', async () => {
+    renderPage(CONTRACT, [], readinessMock(), {
+      request: { query: ContractSignatureQuery, variables: { contractId: 'ct1' } },
+      maxUsageCount: 10,
+      result: {
+        data: {
+          contractSignature: {
+            __typename: 'ContractSignatureRequest',
+            id: 'sr2',
+            provider: 'zapsign',
+            status: 'pending',
+            sandbox: true,
+            version: 1,
+            hasSignedFile: false,
+            refusedReason: null,
+            createdAt: '2030-01-20T12:00:00.000Z',
+            signers: [
+              {
+                __typename: 'ContractSignatureSigner',
+                party: 'contractor',
+                name: 'Ana Souza',
+                email: null,
+                signUrl: 'https://sandbox.app.zapsign.com.br/verificar/abc',
+                status: 'new',
+                signedAt: null,
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(await screen.findByTestId('signature-sandbox-warning')).toHaveTextContent(
+      'não vale como contrato',
+    );
   });
 
   it('diálogo de pagamento envia 2 linhas', async () => {

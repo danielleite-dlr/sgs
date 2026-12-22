@@ -4,15 +4,17 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import {
   ContractReadinessQuery,
-  GenerateContractLinkMutation,
+  ContractSignatureQuery,
+  GenerateContractSignatureLinkMutation,
   type ContractMissingField,
   type ContractReadinessResult,
   type ContractData,
-  type GenerateContractLinkResult,
+  type ContractSignatureResult,
+  type GenerateContractSignatureLinkResult,
 } from '../api/contracts.api';
+import { ContractSignatureLinks } from './ContractSignatureLinks';
 import { useHasAccess } from '@/features/access/access-hooks';
 import { useHasPermission } from '@/features/operations/operations-permissions';
 import { contractErrorMessage, formatDateTime } from '../lib/contract-labels';
@@ -66,11 +68,17 @@ export function ContractLinkCard({
   canWrite: boolean;
   onEditContract?: () => void;
 }) {
-  const [generate, { loading }] = useMutation<GenerateContractLinkResult>(
-    GenerateContractLinkMutation,
+  const [generate, { loading }] = useMutation<GenerateContractSignatureLinkResult>(
+    GenerateContractSignatureLinkMutation,
   );
-  const [link, setLink] = useState<{ url: string; expiresAt: string | null } | null>(null);
   const [error, setError] = useState('');
+  // Fase 16: o contrato passa a valer pela assinatura na ZapSign. O último envio vem do
+  // servidor, para os links continuarem à mão depois de recarregar a página.
+  const signatureQuery = useQuery<ContractSignatureResult>(ContractSignatureQuery, {
+    variables: { contractId: contract.id },
+    fetchPolicy: 'cache-and-network',
+  });
+  const signature = signatureQuery.data?.contractSignature ?? null;
   const canGenerate =
     canWrite &&
     contract.status !== 'cancelled' &&
@@ -92,25 +100,18 @@ export function ContractLinkCard({
   async function onGenerate() {
     setError('');
     try {
-      const res = await generate({ variables: { id: contract.id } });
-      const payload = res.data?.generateContractLink;
+      const res = await generate({ variables: { contractId: contract.id } });
+      const payload = res.data?.generateContractSignatureLink;
       if (payload?.errors.length) {
         setError(contractErrorMessage(payload.errors[0]));
         return;
       }
-      if (payload?.url) setLink({ url: payload.url, expiresAt: payload.expiresAt });
+      if (payload?.request) {
+        await signatureQuery.refetch();
+        toast.success('Contrato enviado para assinatura. Copie o link da cliente abaixo.');
+      }
     } catch {
-      setError('Não foi possível gerar o link. Tente novamente.');
-    }
-  }
-
-  async function onCopy() {
-    if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link.url);
-      toast.success('Link copiado — envie à noiva pelo WhatsApp');
-    } catch {
-      toast.error('Não foi possível copiar. Selecione o link e copie manualmente.');
+      setError('Não foi possível enviar para assinatura. Tente novamente.');
     }
   }
 
@@ -121,7 +122,7 @@ export function ContractLinkCard({
   return (
     <Card data-testid="contract-link-card">
       <CardHeader className="pb-sm">
-        <CardTitle className="text-base">Aceite da noiva</CardTitle>
+        <CardTitle className="text-base">Assinatura do contrato</CardTitle>
       </CardHeader>
       <CardContent className="space-y-sm text-sm">
         {accepted ? (
@@ -130,9 +131,11 @@ export function ContractLinkCard({
             {a.acceptedCpfMasked} · IP {a.ip} · versão {a.version}
           </p>
         ) : contract.status === 'draft' ? (
-          <p className="text-neutral-700">Rascunho — gere o link para a noiva aceitar.</p>
+          <p className="text-neutral-700">
+            Rascunho — gere o link para a cliente assinar.
+          </p>
         ) : (
-          <p className="text-neutral-700">Aguardando aceite</p>
+          <p className="text-neutral-700">Aguardando assinatura</p>
         )}
 
         {staleAcceptance && (
@@ -141,36 +144,7 @@ export function ContractLinkCard({
           </p>
         )}
 
-        {link && (
-          <div className="space-y-xs">
-            <Input
-              readOnly
-              aria-label="Link de aceite"
-              data-testid="contract-link-url"
-              value={link.url}
-              onFocus={(e) => e.currentTarget.select()}
-            />
-            <div className="flex items-center gap-sm">
-              <Button type="button" variant="outline" size="sm" onClick={() => void onCopy()}>
-                Copiar link
-              </Button>
-              {link.expiresAt && (
-                <span className="text-xs text-neutral-600">
-                  Válido até {formatDateTime(link.expiresAt)}
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-neutral-600">
-              O link aparece só agora; se perder, gere outro.
-            </p>
-          </div>
-        )}
-
-        {!link && contract.linkExpiresAt && !accepted && (
-          <p className="text-xs text-neutral-600">
-            Último link válido até {formatDateTime(contract.linkExpiresAt)}.
-          </p>
-        )}
+        {signature && <ContractSignatureLinks request={signature} />}
 
         {error && (
           <p role="alert" className="text-error-600">
@@ -216,7 +190,7 @@ export function ContractLinkCard({
               data-testid="contract-generate-link"
               onClick={() => void onGenerate()}
             >
-              Gerar link de aceite
+              {signature ? 'Gerar novo link de assinatura' : 'Gerar link de assinatura'}
             </Button>
           </div>
         )}

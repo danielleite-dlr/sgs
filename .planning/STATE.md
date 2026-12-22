@@ -299,6 +299,7 @@ Recent decisions affecting current work:
 
 ### Roadmap Evolution
 
+- Phase 16 added (2026-12-22): Assinatura eletrônica pela ZapSign — a assinatura na ZapSign substitui o aceite por link do sistema; botão "Gerar link de assinatura" no contrato, links da cliente e do studio com copiar, token por empresa em Contratos > Configurações e webhook por organização. Pedida direto pela usuária, fora da ordem do roadmap
 - Phase 13 added (2026-12-02): Módulos por grupo de empresa — grupos com módulos padrão e exceção por empresa no admin; módulo desligado some do menu e é bloqueado na API; recursos de clínica ficam para a fase seguinte
 - Phase 09.1 inserted after Phase 9: Assistente de noiva — assistente acompanha a noiva o dia todo, diária R$ 220 como custo interno de todo pacote de noiva, agenda bloqueada o dia todo, diária a pagar como repasse (URGENT)
 - Phase 02.1 inserted after Phase 2: Equipe e profissionais — cadastro completo de profissionais (URGENT)

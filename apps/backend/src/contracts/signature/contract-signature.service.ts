@@ -1,0 +1,316 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { recordAudit } from '../../common/audit-log';
+import { TenantContextService } from '../../database/tenant-context.service';
+import type { TenantPrismaClient } from '../../database/types';
+import { ContractAcceptanceService } from '../acceptance/contract-acceptance.service';
+import { ContractPdfService } from '../acceptance/contract-pdf.service';
+import { ContractError, mapContractError, type ContractUserError } from '../contract-errors';
+import { lockContract } from '../contract-lock';
+import { refreshContractVersionTx, loadReadinessInputTx } from '../contract-render';
+import {
+  formatMissingMessage,
+  missingRequiredFields,
+} from '../domain/contract-required-fields';
+import { loadEffectiveSettings } from '../contract-settings.service';
+import { ZapSignClient, ZapSignError, type ZapSignDocument } from './zapsign.client';
+
+/** Status em que ainda faz sentido mandar para assinatura. */
+const SENDABLE = ['draft', 'awaiting_acceptance', 'active'];
+
+export interface SignatureSignerView {
+  party: 'contractor' | 'studio';
+  name: string;
+  email: string | null;
+  signUrl: string;
+  status: string;
+  signedAt: Date | null;
+}
+
+export interface SignatureRequestView {
+  id: string;
+  provider: string;
+  docToken: string;
+  status: string;
+  sandbox: boolean;
+  version: number;
+  hasSignedFile: boolean;
+  refusedReason: string | null;
+  createdAt: Date;
+  signers: SignatureSignerView[];
+}
+
+export interface SignaturePayload {
+  request: SignatureRequestView | null;
+  errors: ContractUserError[];
+}
+
+interface PreparedSend {
+  versionId: string;
+  version: number;
+  code: string;
+  apiToken: string;
+  sandboxExpected: boolean;
+  contractorName: string;
+  contractorEmail: string | null;
+  contractorCpf: string | null;
+  studioName: string;
+  studioEmail: string;
+}
+
+@Injectable()
+export class ContractSignatureService {
+  private readonly logger = new Logger(ContractSignatureService.name);
+
+  constructor(
+    private readonly tenant: TenantContextService,
+    private readonly zapsign: ZapSignClient,
+    private readonly acceptance: ContractAcceptanceService,
+    private readonly pdf: ContractPdfService,
+  ) {}
+
+  /**
+   * Manda o contrato para a ZapSign e devolve os links de assinatura.
+   *
+   * Em três tempos de propósito: a chamada HTTP fica **fora** da transação, porque
+   * segurar uma conexão do banco enquanto se espera um serviço externo é o caminho curto
+   * para travar o pool. O preço é que, se a gravação falhar depois de a ZapSign aceitar,
+   * fica um documento solto lá — por isso o `external_id` leva o id do contrato, e o erro
+   * vai para o log com o token do documento.
+   */
+  async generate(orgId: string, memberId: string, contractId: string): Promise<SignaturePayload> {
+    try {
+      const prep = await this.prepare(orgId, memberId, contractId);
+      const pdfData = await this.acceptance.pdfDataForOwner(orgId, contractId);
+      if (!pdfData) {
+        throw new ContractError('CONTRACT_NOT_FOUND', 'Contrato não encontrado.', 'id');
+      }
+      const buffer = await this.pdf.render(pdfData);
+
+      const doc = await this.zapsign.createDocument(prep.apiToken, {
+        name: `Contrato ${prep.code}`,
+        base64Pdf: buffer.toString('base64'),
+        externalId: contractId,
+        signers: [
+          {
+            name: prep.contractorName,
+            email: prep.contractorEmail,
+            cpf: prep.contractorCpf,
+            externalId: 'contractor',
+          },
+          { name: prep.studioName, email: prep.studioEmail, externalId: 'studio' },
+        ],
+      });
+
+      return { request: await this.persist(orgId, memberId, contractId, prep, doc), errors: [] };
+    } catch (e) {
+      if (e instanceof ZapSignError) {
+        return { request: null, errors: [{ code: 'ZAPSIGN_ERROR', message: e.message, field: null }] };
+      }
+      const m = mapContractError(e);
+      if (m) return { request: null, errors: [m] };
+      throw e;
+    }
+  }
+
+  /** Valida, atualiza a versão e junta tudo o que a chamada externa vai precisar. */
+  private prepare(orgId: string, memberId: string, contractId: string): Promise<PreparedSend> {
+    return this.tenant.runWithTenant(orgId, async (tx) => {
+      const locked = await lockContract(tx, contractId);
+      if (!SENDABLE.includes(locked.status)) {
+        throw new ContractError(
+          'CONTRACT_NOT_SENDABLE',
+          'Não é possível enviar este contrato para assinatura.',
+          'id',
+        );
+      }
+      const missing = missingRequiredFields(await loadReadinessInputTx(tx, orgId, contractId));
+      if (missing.length > 0) {
+        throw new ContractError('CONTRACT_INCOMPLETE', formatMissingMessage(missing), 'missing');
+      }
+
+      const settings = await loadEffectiveSettings(tx, orgId);
+      const apiToken = await this.rawToken(tx, orgId);
+      if (!apiToken) {
+        throw new ContractError(
+          'ZAPSIGN_NOT_CONFIGURED',
+          'Configure o token da ZapSign em Contratos > Configurações antes de enviar.',
+          'zapsign',
+        );
+      }
+      const studioEmail = settings.zapsign.signerEmail;
+      if (!studioEmail) {
+        throw new ContractError(
+          'ZAPSIGN_NO_SIGNER',
+          'Informe quem assina pelo studio em Contratos > Configurações.',
+          'zapsign.signerEmail',
+        );
+      }
+
+      // D-18: a versão enviada é sempre a atual, no layout novo.
+      const refreshed = await refreshContractVersionTx(tx, orgId, contractId, memberId);
+      const version = await tx.contractVersion.findUniqueOrThrow({
+        where: { uq_cv_contract_version: { contractId, version: refreshed.version } },
+        select: { id: true },
+      });
+
+      const contract = await tx.contract.findUniqueOrThrow({
+        where: { id: contractId },
+        select: {
+          code: true,
+          contractorClientId: true,
+          brideClientId: true,
+        },
+      });
+      const client = await tx.client.findUniqueOrThrow({
+        where: { id: contract.contractorClientId ?? contract.brideClientId },
+        select: { fullName: true, email: true, cpf: true },
+      });
+
+      return {
+        versionId: version.id,
+        version: refreshed.version,
+        code: contract.code,
+        apiToken,
+        sandboxExpected: settings.zapsign.sandbox,
+        contractorName: client.fullName,
+        contractorEmail: client.email,
+        contractorCpf: client.cpf,
+        studioName: settings.zapsign.signerName || settings.studio.name || 'Studio',
+        studioEmail,
+      };
+    });
+  }
+
+  /** O token em claro só é lido aqui; a view pública nunca o carrega. */
+  private async rawToken(tx: TenantPrismaClient, orgId: string): Promise<string | null> {
+    const row = await tx.contractSettings.findUnique({
+      where: { organizationId: orgId },
+      select: { zapsignApiToken: true },
+    });
+    return row?.zapsignApiToken ?? null;
+  }
+
+  private persist(
+    orgId: string,
+    memberId: string,
+    contractId: string,
+    prep: PreparedSend,
+    doc: ZapSignDocument,
+  ): Promise<SignatureRequestView> {
+    return this.tenant.runWithTenant(orgId, async (tx) => {
+      const request = await tx.contractSignatureRequest.create({
+        data: {
+          organizationId: orgId,
+          contractId,
+          versionId: prep.versionId,
+          provider: 'zapsign',
+          docToken: doc.token,
+          status: 'pending',
+          sandbox: doc.sandbox,
+          createdBy: memberId,
+        },
+        select: { id: true, createdAt: true },
+      });
+
+      for (const party of ['contractor', 'studio'] as const) {
+        const s =
+          doc.signers.find((x) => x.externalId === party) ??
+          doc.signers[party === 'contractor' ? 0 : 1];
+        if (!s) continue;
+        await tx.contractSignatureSigner.create({
+          data: {
+            organizationId: orgId,
+            requestId: request.id,
+            party,
+            name: s.name || (party === 'studio' ? prep.studioName : prep.contractorName),
+            email: s.email,
+            signerToken: s.token,
+            signUrl: s.signUrl,
+            status: s.status,
+          },
+        });
+      }
+
+      await tx.contract.update({
+        where: { id: contractId },
+        data: { status: 'awaiting_acceptance', linkGeneratedAt: new Date() },
+      });
+      await recordAudit(tx, {
+        orgId,
+        actorMemberId: memberId,
+        action: 'contract.signature.generate',
+        entityType: 'contract',
+        entityId: contractId,
+        // Sem token da API e sem link: o registro diz o que houve, não como entrar.
+        metadata: { version: prep.version, sandbox: doc.sandbox, provider: 'zapsign' },
+      });
+
+      const view = await this.loadRequestTx(tx, request.id);
+      if (!view) throw new Error('signature request disappeared right after creation');
+      return view;
+    });
+  }
+
+  /** Último pedido de assinatura do contrato, para a tela mostrar os links. */
+  latest(orgId: string, contractId: string): Promise<SignatureRequestView | null> {
+    return this.tenant.runWithTenant(orgId, async (tx) => {
+      const row = await tx.contractSignatureRequest.findFirst({
+        where: { contractId },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true },
+      });
+      return row ? this.loadRequestTx(tx, row.id) : null;
+    });
+  }
+
+  private async loadRequestTx(
+    tx: TenantPrismaClient,
+    id: string,
+  ): Promise<SignatureRequestView | null> {
+    const r = await tx.contractSignatureRequest.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        provider: true,
+        docToken: true,
+        status: true,
+        sandbox: true,
+        refusedReason: true,
+        createdAt: true,
+        signedFileSha256: true,
+        version: { select: { version: true } },
+        signers: {
+          orderBy: { party: 'asc' },
+          select: {
+            party: true,
+            name: true,
+            email: true,
+            signUrl: true,
+            status: true,
+            signedAt: true,
+          },
+        },
+      },
+    });
+    if (!r) return null;
+    return {
+      id: r.id,
+      provider: r.provider,
+      docToken: r.docToken,
+      status: r.status,
+      sandbox: r.sandbox,
+      version: r.version.version,
+      hasSignedFile: !!r.signedFileSha256,
+      refusedReason: r.refusedReason,
+      createdAt: r.createdAt,
+      signers: r.signers.map((s) => ({
+        party: s.party as 'contractor' | 'studio',
+        name: s.name,
+        email: s.email,
+        signUrl: s.signUrl,
+        status: s.status,
+        signedAt: s.signedAt,
+      })),
+    };
+  }
+}

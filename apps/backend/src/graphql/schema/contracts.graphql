@@ -77,6 +77,29 @@ type ContractSettings {
   defaultTexts: ContractTexts!
   textVariables: [String!]!
   letterhead: ContractLetterhead
+  zapsign: ContractZapSign!
+}
+
+"Credencial da ZapSign. O token nunca sai do backend: só os 4 últimos caracteres."
+type ContractZapSign {
+  configured: Boolean!
+  tokenLast4: String
+  "true = ambiente de testes: nada assinado ali tem valor jurídico"
+  sandbox: Boolean!
+  signerName: String!
+  signerEmail: String!
+  "URL para cadastrar no painel da ZapSign; null enquanto não houver token"
+  webhookUrl: String
+  "Cabeçalho secreto a cadastrar junto com a URL, para provar a origem do callback"
+  webhookHeader: String
+}
+
+input ContractZapSignInput {
+  "Novo token; string vazia apaga a credencial e o segredo do webhook"
+  apiToken: String
+  sandbox: Boolean
+  signerName: String
+  signerEmail: String
 }
 
 input UpdateContractSettingsInput {
@@ -92,6 +115,7 @@ input UpdateContractSettingsInput {
   alertGroupWithoutContractDays: Int
   scheduleDayStart: String
   scheduleDayEnd: String
+  zapsign: ContractZapSignInput
 }
 
 type ContractSettingsPayload {
@@ -332,4 +356,46 @@ extend type Mutation {
   createContract(input: CreateContractInput!): ContractPayload!
   updateContract(id: UUID!, input: UpdateContractInput!): ContractPayload!
   generateContractLink(id: UUID!): ContractLinkPayload!
+}
+
+# ===== Fase 16: assinatura eletrônica (ZapSign) =====
+
+type ContractSignatureSigner {
+  "contractor (a cliente) ou studio"
+  party: String!
+  name: String!
+  email: String
+  "Link para assinar — é o que a tela mostra com o botão de copiar"
+  signUrl: String!
+  status: String!
+  signedAt: DateTime
+}
+
+type ContractSignatureRequest {
+  id: ID!
+  provider: String!
+  status: String!
+  "true = ambiente de testes da ZapSign: a assinatura não tem valor jurídico"
+  sandbox: Boolean!
+  "Versão do contrato que foi enviada"
+  version: Int!
+  hasSignedFile: Boolean!
+  refusedReason: String
+  createdAt: DateTime!
+  signers: [ContractSignatureSigner!]!
+}
+
+type ContractSignaturePayload {
+  request: ContractSignatureRequest
+  errors: [UserError!]!
+}
+
+extend type Query {
+  "Último envio para assinatura do contrato, com os links"
+  contractSignature(contractId: ID!): ContractSignatureRequest
+}
+
+extend type Mutation {
+  "Envia o contrato para a ZapSign e devolve os links de assinatura"
+  generateContractSignatureLink(contractId: ID!): ContractSignaturePayload!
 }

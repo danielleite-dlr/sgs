@@ -211,6 +211,15 @@ const SETTINGS_FIELDS = `
     originalFilename
     uploadedAt
   }
+  zapsign {
+    configured
+    tokenLast4
+    sandbox
+    signerName
+    signerEmail
+    webhookUrl
+    webhookHeader
+  }
 `;
 
 export const ContractSettingsQuery = gql`
@@ -627,6 +636,18 @@ export interface ContractSettingsData {
   defaultTexts: ContractTextsData;
   textVariables: string[];
   letterhead: ContractLetterheadData | null;
+  zapsign: ContractZapSignData;
+}
+
+/** Credencial da ZapSign. O token nunca vem inteiro — só os 4 últimos. */
+export interface ContractZapSignData {
+  configured: boolean;
+  tokenLast4: string | null;
+  sandbox: boolean;
+  signerName: string;
+  signerEmail: string;
+  webhookUrl: string | null;
+  webhookHeader: string | null;
 }
 export interface ContractSettingsResult {
   contractSettings: ContractSettingsData;
@@ -686,4 +707,80 @@ export interface ContractPackagesResult {
 }
 export interface ContractServicesResult {
   services: Array<{ id: string; name: string; basePrice: string }>;
+}
+
+// ===== Fase 16: assinatura eletrônica (ZapSign) =====
+
+const SIGNATURE_FIELDS = `
+  id
+  provider
+  status
+  sandbox
+  version
+  hasSignedFile
+  refusedReason
+  createdAt
+  signers {
+    party
+    name
+    email
+    signUrl
+    status
+    signedAt
+  }
+`;
+
+export const ContractSignatureQuery = gql`
+  query ContractSignature($contractId: ID!) {
+    contractSignature(contractId: $contractId) {
+      ${SIGNATURE_FIELDS}
+    }
+  }
+`;
+
+export const GenerateContractSignatureLinkMutation = gql`
+  mutation GenerateContractSignatureLink($contractId: ID!) {
+    generateContractSignatureLink(contractId: $contractId) {
+      request {
+        ${SIGNATURE_FIELDS}
+      }
+      errors {
+        code
+        message
+        field
+      }
+    }
+  }
+`;
+
+export interface ContractSignatureSignerData {
+  party: 'contractor' | 'studio';
+  name: string;
+  email: string | null;
+  signUrl: string;
+  status: string;
+  signedAt: string | null;
+}
+
+export interface ContractSignatureData {
+  id: string;
+  provider: string;
+  status: string;
+  sandbox: boolean;
+  version: number;
+  hasSignedFile: boolean;
+  refusedReason: string | null;
+  createdAt: string;
+  signers: ContractSignatureSignerData[];
+}
+
+export interface ContractSignatureResult {
+  contractSignature: ContractSignatureData | null;
+}
+
+export interface GenerateContractSignatureLinkResult {
+  generateContractSignatureLink: {
+    request: ContractSignatureData | null;
+    errors: UserError[];
+  };
 }

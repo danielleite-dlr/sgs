@@ -1,0 +1,78 @@
+# Fase 16 — Assinatura eletrônica pela ZapSign (resumo)
+
+**Pedido:** "preciso que a integração com o ZipSign seja possível em algum canto para que
+eu consiga enviar automaticamente via api", detalhado pela usuária como: botão **"Gerar
+link de assinatura"**, envio em segundo plano e os links (cliente e studio) na tela, com
+botão de copiar.
+
+A plataforma é a **ZapSign**; "ZipSign" não existe como API brasileira. Confirmado com a
+usuária antes de começar.
+
+## O que mudou
+
+**Banco** (`20261222200000_zapsign_signature`) — `contract_settings` ganhou
+`zapsign_api_token`, `zapsign_sandbox`, `zapsign_signer_name`, `zapsign_signer_email` e
+`zapsign_webhook_secret`. Tabelas novas `contract_signature_requests` (um envio: versão
+enviada, `doc_token`, status, sandbox, bytes do PDF assinado) e
+`contract_signature_signers` (`party` = contractor|studio, `sign_url`, status), ambas com
+RLS + policy `tenant_isolation` e `GRANT` para `sgs_app`.
+
+**Backend** — `ZapSignClient` (criar documento, consultar, baixar o assinado; timeout de
+20 s, erros traduzidos, nada do token nem do PDF em log); `ContractSignatureService` com
+`generate` e `latest`; resolver com `@RequireAccess('NOIVAS_CONTRATOS')` +
+`contract.read`/`contract.write`; `ZapSignWebhookController` em
+`POST /public/zapsign/webhook/:orgId`.
+
+**Frontend** — o cartão do contrato virou "Assinatura do contrato": botão "Gerar link de
+assinatura", os dois links com botão de copiar, o estado de cada signatário e o aviso de
+sandbox. Em Contratos > Configurações, a seção "Assinatura eletrônica (ZapSign)", onde a
+usuária cola o token e vê a URL e o cabeçalho para cadastrar no painel deles.
+
+## Decisões
+
+- **O token nunca volta ao frontend.** A API devolve `configured` e os 4 últimos
+  caracteres. Quem precisar trocar cola outro por cima; apagar o token apaga junto o
+  segredo do webhook, porque credencial revogada não deve deixar callback de pé.
+- **A chamada HTTP fica fora da transação.** Segurar conexão do banco esperando serviço
+  externo trava o pool. O preço é um documento solto na ZapSign se a gravação falhar
+  depois — daí o `external_id` levar o id do contrato.
+- **A empresa vai na URL do callback.** A ZapSign não manda nada que diga de quem é o
+  evento, e as tabelas têm `FORCE ROW LEVEL SECURITY`: sem tenant na sessão não há como
+  procurar o documento para descobrir a dona. O id na URL não autoriza nada — quem
+  autentica é o header secreto, comparado em tempo constante.
+- **`send_automatic_email: false` e `disable_signer_emails: true`.** Quem entrega o link
+  é a usuária, como ela pediu — e assim a ZapSign não cobra envio.
+- **Sandbox avisa na cara.** Todo lugar que mostra link diz que ali nada tem valor
+  jurídico; não pode depender de a pessoa lembrar em que ambiente está.
+
+## Verificação
+
+- Integração `phase16-zapsign-signature.e2e.spec.ts`: **9/9** — token que não vaza, envio
+  sem token, envio sem signatário do studio, envio completo (endpoint, header, corpo),
+  webhook com segredo errado, documento assinado + reenvio do mesmo evento, assinatura de
+  um só signatário, apagar o token, e-mail inválido.
+- `contract-settings-tab.test.tsx`: **5 testes novos**; `contract-detail.test.tsx`: **2**.
+- Backend: **1108 testes unitários**, `tsc` e `eslint` verdes. Suítes de contrato de fases
+  anteriores (core, settings, públicos, versão, prévia): **73 testes**, verdes.
+
+## Achado fora do pedido
+
+Os testes unitários acusaram que `commissionPayment.write` (quick 261222-cpg, já no ar)
+não tinha entrado no catálogo de módulos — eu não havia rodado a suíte unitária naquele
+quick. Corrigido aqui: a permissão entra no módulo "comissoes".
+
+## O que falta para usar de verdade
+
+1. A usuária cria a conta na ZapSign e cola o token em Contratos > Configurações.
+2. No painel da ZapSign, cadastra a URL e o cabeçalho que a tela mostra, em Webhooks —
+   sem isso os links funcionam, mas o contrato não se marca como assinado sozinho.
+3. Quando passar do teste para valer, desmarcar "usar o ambiente de teste".
+
+## O que não entrou
+
+- Assinatura em ordem (cliente primeiro, studio depois): a API suporta
+  (`signature_order_active`), mas a usuária escolheu os dois ao mesmo tempo.
+- Envio por e-mail/WhatsApp pela própria ZapSign.
+- Tela para baixar o PDF assinado guardado (os bytes já ficam salvos).
+- A página pública de aceite continua de pé para os contratos já aceitos por ela;
+  histórico não se reescreve.

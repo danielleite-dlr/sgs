@@ -76,6 +76,8 @@ model Organization {
   contractVersions            ContractVersion[]
   contractDepositInstallments ContractDepositInstallment[]
   contractLetterheads         ContractLetterhead[]
+  contractSignatureRequests   ContractSignatureRequest[]
+  contractSignatureSigners    ContractSignatureSigner[]
   contractAccessTokens        ContractAccessToken[]
   contractAcceptances         ContractAcceptance[]
   contractPayments            ContractPayment[]
@@ -242,6 +244,7 @@ model Member {
   contractsCancelled          Contract[]             @relation("ContractCancelledBy")
   contractVersionsCreated     ContractVersion[]      @relation("ContractVersionCreatedBy")
   contractLetterheadsUploaded ContractLetterhead[]   @relation("ContractLetterheadUploadedBy")
+  contractSignaturesCreated   ContractSignatureRequest[] @relation("ContractSignatureCreatedBy")
   contractTokensCreated       ContractAccessToken[]  @relation("ContractTokenCreatedBy")
   contractPayments            ContractPayment[]      @relation("ContractPaymentMember")
   aiScheduleSuggestions       AiScheduleSuggestion[] @relation("AiScheduleSuggestionCreatedBy")
@@ -1018,6 +1021,14 @@ model ContractSettings {
   letterheadSha256              String?  @map("letterhead_sha256") @db.Char(64)
   /// Diária vigente da assistente da noiva (09.1, D-06); vínculos antigos guardam snapshot.
   bridalAssistantDailyRate      Decimal  @default(220.00) @map("bridal_assistant_daily_rate") @db.Decimal(12, 2)
+  /// Fase 16: token da API ZapSign da empresa. Nunca sai do backend.
+  zapsignApiToken               String?  @map("zapsign_api_token") @db.Text
+  /// true = ambiente de testes da ZapSign; nada assinado ali vale juridicamente.
+  zapsignSandbox                Boolean  @default(true) @map("zapsign_sandbox")
+  zapsignSignerName             String?  @map("zapsign_signer_name") @db.VarChar(160)
+  zapsignSignerEmail            String?  @map("zapsign_signer_email") @db.VarChar(160)
+  /// Segredo nosso, conferido no header do callback — não é o token da API.
+  zapsignWebhookSecret          String?  @map("zapsign_webhook_secret") @db.VarChar(64)
   updatedBy                     String?  @map("updated_by") @db.Uuid
   createdAt                     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1176,6 +1187,7 @@ model Contract {
   items             ContractItem[]
   versions          ContractVersion[]
   accessTokens      ContractAccessToken[]
+  signatureRequests ContractSignatureRequest[]
   acceptances       ContractAcceptance[]
   payments          ContractPayment[]
   appointments      Appointment[]
@@ -1270,8 +1282,9 @@ model ContractVersion {
   organization    Organization          @relation(fields: [organizationId], references: [id])
   contract        Contract              @relation(fields: [contractId], references: [id])
   createdByMember Member?               @relation("ContractVersionCreatedBy", fields: [createdBy], references: [id])
-  accessTokens    ContractAccessToken[]
-  acceptance      ContractAcceptance?
+  accessTokens      ContractAccessToken[]
+  acceptance        ContractAcceptance?
+  signatureRequests ContractSignatureRequest[]
 
   @@unique([contractId, version], name: "uq_cv_contract_version")
   @@map("contract_versions")
@@ -1789,4 +1802,59 @@ model SiteLead {
   @@index([phoneKey], name: "ix_site_lead_phone_key")
   @@index([email], name: "ix_site_lead_email")
   @@map("site_lead")
+}
+
+/// Fase 16: um envio do contrato para assinatura eletrônica. Guarda a versão enviada,
+/// para reenviar depois de uma edição não apagar qual texto foi assinado.
+model ContractSignatureRequest {
+  id               String    @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  contractId       String    @map("contract_id") @db.Uuid
+  versionId        String    @map("version_id") @db.Uuid
+  provider         String    @default("zapsign") @db.VarChar(20)
+  docToken         String    @map("doc_token") @db.VarChar(80)
+  status           String    @default("pending") @db.VarChar(20)
+  sandbox          Boolean
+  /// Bytes do PDF assinado: a URL da ZapSign expira em 60 minutos.
+  signedFile       Bytes?    @map("signed_file")
+  signedFileSha256 String?   @map("signed_file_sha256") @db.Char(64)
+  signedFileSize   Int?      @map("signed_file_size")
+  refusedReason    String?   @map("refused_reason") @db.Text
+  cancelledAt      DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  createdBy        String?   @map("created_by") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization    Organization               @relation(fields: [organizationId], references: [id])
+  contract        Contract                   @relation(fields: [contractId], references: [id])
+  version         ContractVersion            @relation(fields: [versionId], references: [id])
+  createdByMember Member?                    @relation("ContractSignatureCreatedBy", fields: [createdBy], references: [id])
+  signers         ContractSignatureSigner[]
+
+  @@unique([organizationId, docToken], name: "uq_csr_doc_token")
+  @@index([organizationId, contractId, createdAt(sort: Desc)], name: "ix_csr_org_contract")
+  @@map("contract_signature_requests")
+}
+
+/// Signatário de um envio. `signUrl` é o link que a tela mostra para copiar.
+model ContractSignatureSigner {
+  id             String    @id @default(dbgenerated("gen_uuid_v7()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  requestId      String    @map("request_id") @db.Uuid
+  /// 'contractor' (a cliente) ou 'studio'.
+  party          String    @db.VarChar(16)
+  name           String    @db.VarChar(160)
+  email          String?   @db.VarChar(160)
+  signerToken    String    @map("signer_token") @db.VarChar(80)
+  signUrl        String    @map("sign_url") @db.Text
+  status         String    @default("new") @db.VarChar(20)
+  signedAt       DateTime? @map("signed_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization             @relation(fields: [organizationId], references: [id])
+  request      ContractSignatureRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, party], name: "uq_css_request_party")
+  @@index([organizationId, requestId], name: "ix_css_org_request")
+  @@map("contract_signature_signers")
 }
