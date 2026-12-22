@@ -5,7 +5,7 @@ import {
   addDaysYmd,
   contractBilledToday,
   createBridalPackage,
-  extractAcceptLink,
+  generateAcceptLink,
   fillClientContractFields,
   firstWednesdayFromNow,
   groupAppointments,
@@ -180,8 +180,12 @@ test.describe('Fase 4: pacote -> grupo de noivas -> contrato -> aceite público 
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
 
     // ---- link de aceite ----
-    await page.getByTestId('contract-generate-link').click();
-    acceptUrl = await extractAcceptLink(page);
+    // Fase 16: o botão da tela manda para a ZapSign (serviço externo). O que este teste
+    // cobre é o aceite por link do próprio sistema, que segue de pé no backend.
+    await expect(page.getByTestId('contract-generate-link')).toHaveText(
+      /Gerar (novo )?link de assinatura/,
+    );
+    acceptUrl = await generateAcceptLink(token, contractId);
     expect(acceptUrl).toContain(`/aceite/${seed.orgId}/`);
   });
 

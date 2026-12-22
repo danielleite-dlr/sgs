@@ -365,6 +365,33 @@ describe('ContractsPage', () => {
     expect(screen.getByLabelText('Obs. dos testes')).toBeInTheDocument();
   });
 
+  it('a integração tem aba própria e não entra em Configurações (fase 16)', async () => {
+    useAuthStore.setState({ roleName: 'ADMIN', permissions: [] });
+    renderPage([
+      listMock({}, []),
+      {
+        request: { query: ContractSettingsQuery },
+        maxUsageCount: 10,
+        result: { data: { contractSettings: SETTINGS } },
+      },
+    ]);
+
+    // Configurações é do contrato: nada da ZapSign aqui.
+    const settings = await screen.findByRole('tab', { name: 'Configurações' });
+    fireEvent.mouseDown(settings, { button: 0 });
+    fireEvent.click(settings);
+    expect(await screen.findByText('Dados do studio')).toBeInTheDocument();
+    expect(screen.queryByTestId('zapsign-settings')).not.toBeInTheDocument();
+
+    // A integração vive na aba Integrações, e só ela.
+    const integrations = screen.getByRole('tab', { name: 'Integrações' });
+    fireEvent.mouseDown(integrations, { button: 0 });
+    fireEvent.click(integrations);
+    expect(await screen.findByTestId('zapsign-settings')).toBeInTheDocument();
+    expect(screen.queryByText('Dados do studio')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Prazo para desistência (dias)')).not.toBeInTheDocument();
+  });
+
   it('lista mostra o nome da noiva em caixa normal (UX-16)', async () => {
     renderPage([listMock({}, [withTypenames({ ...PENDING, brideName: 'BIA LIMA' })])]);
     const table = await screen.findByTestId('contracts-table');

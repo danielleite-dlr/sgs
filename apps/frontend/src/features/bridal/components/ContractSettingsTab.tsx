@@ -48,12 +48,6 @@ const STUDIO_FIELDS: Array<{ key: keyof ContractStudioData; label: string }> = [
 ];
 
 /** Máscara 00.000.000/0000-00 enquanto digita. */
-import { ZapSignSettingsCard } from './ZapSignSettingsCard';
-import {
-  zapsignDraftFrom,
-  zapsignPatch,
-  type ZapSignDraft,
-} from '../lib/zapsign-settings';
 
 function maskCnpj(value: string): string {
   const d = value.replace(/\D/g, '').slice(0, 14);
@@ -105,7 +99,6 @@ function SettingsForm({ settings }: { settings: ContractSettingsData }) {
   );
   const [dayStart, setDayStart] = useState(settings.scheduleDayStart);
   const [dayEnd, setDayEnd] = useState(settings.scheduleDayEnd);
-  const [zapsign, setZapsign] = useState<ZapSignDraft>(zapsignDraftFrom(settings.zapsign));
   const [errorMsg, setErrorMsg] = useState('');
   const [errorsByField, setErrorsByField] = useState<Record<string, string>>({});
 
@@ -120,8 +113,6 @@ function SettingsForm({ settings }: { settings: ContractSettingsData }) {
     setStudio(next.studio);
     setTexts(next.texts);
     setTextsDefault(next.textsDefault);
-    // O token some do formulário depois de salvo: ele não volta do servidor.
-    setZapsign(zapsignDraftFrom(next.zapsign));
   }
 
   async function submit() {
@@ -149,8 +140,6 @@ function SettingsForm({ settings }: { settings: ContractSettingsData }) {
     }
     if (Object.keys(textChanges).length > 0) input.texts = textChanges;
     if (clause !== settings.cancellationClause) input.cancellationClause = clause;
-    const zapsignChanges = zapsignPatch(zapsign, settings.zapsign);
-    if (zapsignChanges) input.zapsign = zapsignChanges;
     try {
       const res = await save({ variables: { input } });
       const payload = res.data?.updateContractSettings;
@@ -254,13 +243,6 @@ function SettingsForm({ settings }: { settings: ContractSettingsData }) {
       </Card>
 
       <LetterheadUpload letterhead={settings.letterhead} />
-
-      <ZapSignSettingsCard
-        zapsign={settings.zapsign}
-        draft={zapsign}
-        onChange={setZapsign}
-        errors={errorsByField}
-      />
 
       <Card>
         <CardHeader>

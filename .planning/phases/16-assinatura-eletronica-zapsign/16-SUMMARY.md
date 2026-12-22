@@ -25,11 +25,15 @@ RLS + policy `tenant_isolation` e `GRANT` para `sgs_app`.
 
 **Frontend** — o cartão do contrato virou "Assinatura do contrato": botão "Gerar link de
 assinatura", os dois links com botão de copiar, o estado de cada signatário e o aviso de
-sandbox. Em Contratos > Configurações, a seção "Assinatura eletrônica (ZapSign)", onde a
-usuária cola o token e vê a URL e o cabeçalho para cadastrar no painel deles.
+sandbox. A credencial fica numa **aba própria, "Integrações"**, em Contratos.
 
 ## Decisões
 
+- **A configuração da integração é só da integração.** Primeiro a seção entrou na aba
+  Contratos > Configurações, junto com dados do studio, prazos e textos. A usuária cortou
+  isso: aba "Integrações" própria, e a de Configurações volta a ser só do contrato. Vale
+  como regra daqui para frente, e há teste em `contracts-page.test.tsx` que falha se a
+  ZapSign reaparecer em Configurações.
 - **O token nunca volta ao frontend.** A API devolve `configured` e os 4 últimos
   caracteres. Quem precisar trocar cola outro por cima; apagar o token apaga junto o
   segredo do webhook, porque credencial revogada não deve deixar callback de pé.
@@ -54,6 +58,15 @@ usuária cola o token e vê a URL e o cabeçalho para cadastrar no painel deles.
 - `contract-settings-tab.test.tsx`: **5 testes novos**; `contract-detail.test.tsx`: **2**.
 - Backend: **1108 testes unitários**, `tsc` e `eslint` verdes. Suítes de contrato de fases
   anteriores (core, settings, públicos, versão, prévia): **73 testes**, verdes.
+
+## Erro cometido no caminho
+
+O primeiro commit da fase quebrou o CI no job `e2e`: dois testes do Playwright clicavam em
+"Gerar link de aceite" e liam a URL num campo que a fase substituiu. Eu havia rodado jest
+e vitest, não o Playwright. Os testes passaram a gerar o link pela mutation
+(`generateAcceptLink`), já que o aceite por link do sistema continua de pé no backend e é
+o que eles cobrem; o botão da tela, agora, manda para um serviço externo que o E2E não
+chama.
 
 ## Achado fora do pedido
 

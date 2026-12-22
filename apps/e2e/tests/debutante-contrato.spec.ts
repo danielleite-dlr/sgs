@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createProfessional, ownerToken } from '../support/phase3';
 import {
   createBridalPackage,
-  extractAcceptLink,
+  generateAcceptLink,
   firstWednesdayFromNow,
   groupClientIds,
   LETTERHEAD_PNG,
@@ -99,8 +99,10 @@ test.describe('Fase 4.1: debutante com responsável -> contrato à vista -> acei
     await expect(page.getByTestId('contract-installments')).not.toContainText('RESTANTE');
 
     await expect(page.getByTestId('contract-missing')).toHaveCount(0);
-    await page.getByTestId('contract-generate-link').click();
-    acceptUrl = await extractAcceptLink(page);
+    // Fase 16: o botão da tela manda para a ZapSign; o aceite por link do sistema, que é
+    // o coberto aqui, continua existindo no backend.
+    await expect(page.getByTestId('contract-generate-link')).toBeEnabled();
+    acceptUrl = await generateAcceptLink(token, contractId);
     expect(acceptUrl).toContain(`/aceite/${seed.orgId}/`);
   });
 

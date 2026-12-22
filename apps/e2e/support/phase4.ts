@@ -65,9 +65,24 @@ export async function createBridalPackage(
   return { id: data.createPackage.package!.id, name };
 }
 
-/** Lê a URL de aceite exibida no ContractLinkCard. */
-export async function extractAcceptLink(page: Page): Promise<string> {
-  const url = await page.getByTestId('contract-link-url').inputValue();
+/**
+ * Gera o link de aceite pela API.
+ *
+ * Fase 16: na tela, o botão passou a enviar o contrato para a ZapSign — serviço externo,
+ * que o E2E não chama. O aceite por link do próprio sistema continua de pé no backend
+ * (os contratos aceitos por ele seguem válidos) e é o que estes testes cobrem, então o
+ * link vem da mutation e não mais de um campo da tela.
+ */
+export async function generateAcceptLink(token: string, contractId: string): Promise<string> {
+  const data = await gql<{
+    generateContractLink: { url: string | null; errors: { code: string; message: string }[] };
+  }>(
+    `mutation($id: UUID!) { generateContractLink(id: $id) { url errors { code message } } }`,
+    { id: contractId },
+    { token },
+  );
+  expectNoUserErrors(data.generateContractLink, `generateContractLink ${contractId}`);
+  const url = data.generateContractLink.url ?? '';
   if (!/\/aceite\//.test(url)) throw new Error(`Link de aceite inesperado: ${url}`);
   return url;
 }

@@ -14,6 +14,7 @@ import { useBridalPermission, useCanWriteContract } from '../bridal-permissions'
 import { ContractsQuery, type ContractsResult } from '../api/contracts.api';
 import { CONTRACT_STATUS_LABEL, derivedBadges, formatDateOnly } from '../lib/contract-labels';
 import { ContractFormDialog } from '../components/ContractFormDialog';
+import { ContractIntegrationsTab } from '../components/ContractIntegrationsTab';
 import { ContractSettingsTab } from '../components/ContractSettingsTab';
 
 const brl = (v: string) => `R$ ${formatCurrencyDisplay(v)}`;
@@ -34,6 +35,13 @@ const FILTERS = [
   { value: 'settled', label: 'Quitados', vars: { derived: 'settled' } },
   { value: 'cancelled', label: 'Cancelados', vars: { status: 'cancelled' } },
 ] as const;
+
+/** ?aba=configuracoes e ?aba=integracoes abrem a aba certa direto do link. */
+function tabFromParam(aba: string | null): string {
+  if (aba === 'configuracoes') return 'settings';
+  if (aba === 'integracoes') return 'integrations';
+  return 'contracts';
+}
 
 export function ContractsPage() {
   const canRead = useBridalPermission('contract.read');
@@ -191,14 +199,18 @@ export function ContractsPage() {
           Você não tem acesso aos contratos.
         </p>
       ) : canSettings ? (
-        <Tabs defaultValue={params.get('aba') === 'configuracoes' ? 'settings' : 'contracts'}>
+        <Tabs defaultValue={tabFromParam(params.get('aba'))}>
           <TabsList>
             <TabsTrigger value="contracts">Contratos</TabsTrigger>
             <TabsTrigger value="settings">Configurações</TabsTrigger>
+            <TabsTrigger value="integrations">Integrações</TabsTrigger>
           </TabsList>
           <TabsContent value="contracts">{list}</TabsContent>
           <TabsContent value="settings">
             <ContractSettingsTab />
+          </TabsContent>
+          <TabsContent value="integrations">
+            <ContractIntegrationsTab />
           </TabsContent>
         </Tabs>
       ) : (
