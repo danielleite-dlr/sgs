@@ -56,7 +56,16 @@ describe('ContractIntegrationsTab — ZapSign (fase 16)', () => {
       signerEmail: 'studio@exemplo.com',
       webhookUrl: 'https://sgs.exemplo.com/public/zapsign/webhook',
       webhookHeader: 'X-SGS-Webhook-Secret: segredo',
+      webhookUrlWithSecret:
+        'https://sgs.exemplo.com/public/zapsign/webhook?secret=segredo',
+      webhookRegistered: false,
+      webhookError: null,
     },
+  });
+
+  /** Com o aviso já cadastrado pelo próprio sistema na conta da ZapSign. */
+  const AUTO = makeSettings({
+    zapsign: { ...CONFIGURED.zapsign, webhookRegistered: true },
   });
 
   it('sem token, diz que não há nenhum e avisa do ambiente de teste', async () => {
@@ -93,6 +102,29 @@ describe('ContractIntegrationsTab — ZapSign (fase 16)', () => {
     const webhook = screen.getByTestId('zapsign-webhook');
     expect(webhook).toHaveTextContent('https://sgs.exemplo.com/public/zapsign/webhook');
     expect(webhook).toHaveTextContent('X-SGS-Webhook-Secret: segredo');
+  });
+
+  it('quando o sistema cadastra o aviso sozinho, a tela diz que não há o que fazer', async () => {
+    renderIntegrations([queryMock(AUTO)]);
+    expect(await screen.findByTestId('zapsign-webhook-auto')).toHaveTextContent(
+      'não precisa mexer no painel',
+    );
+    // as instruções manuais continuam à mão, para conferência
+    expect(screen.getByTestId('zapsign-webhook')).toHaveTextContent(
+      'https://sgs.exemplo.com/public/zapsign/webhook',
+    );
+    expect(screen.queryByTestId('zapsign-webhook-error')).not.toBeInTheDocument();
+  });
+
+  it('se a ZapSign recusa o cadastro automático, explica e manda cadastrar à mão', async () => {
+    const failed = makeSettings({
+      zapsign: { ...CONFIGURED.zapsign, webhookError: 'token sem permissão' },
+    });
+    renderIntegrations([queryMock(failed)]);
+    expect(await screen.findByTestId('zapsign-webhook-error')).toHaveTextContent(
+      'token sem permissão',
+    );
+    expect(screen.queryByTestId('zapsign-webhook-auto')).not.toBeInTheDocument();
   });
 
   it('marcar "apagar o token" envia apiToken vazio', async () => {

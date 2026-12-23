@@ -24,7 +24,12 @@ const SETTINGS = `{ contractSettings {
 
 const UPDATE = `mutation($input: UpdateContractSettingsInput!) {
   updateContractSettings(input: $input) {
-    settings { zapsign { configured tokenLast4 sandbox signerName signerEmail webhookHeader } }
+    settings {
+      zapsign {
+        configured tokenLast4 sandbox signerName signerEmail webhookHeader
+        webhookRegistered webhookError
+      }
+    }
     errors { code message field }
   }
 }`;
@@ -331,6 +336,88 @@ describe('Fase 16 - assinatura eletrônica (ZapSign)', () => {
     });
     expect(row.zapsignApiToken).toBeNull();
     expect(row.zapsignWebhookSecret).toBeNull();
+  });
+
+  /**
+   * Cadastro automático do webhook. Em endereço local o sistema nem tenta, então estes
+   * casos trocam FRONTEND_URL por um domínio público — é a única forma de exercitar o
+   * caminho de verdade sem subir nada.
+   */
+  describe('cadastro automático do webhook na conta ZapSign', () => {
+    const realBase = process.env.FRONTEND_URL;
+    beforeEach(() => {
+      process.env.FRONTEND_URL = 'https://sgs.exemplo.com.br';
+    });
+    afterEach(() => {
+      process.env.FRONTEND_URL = realBase;
+    });
+
+    /** Dublê só do endpoint de webhook: devolve o id que a ZapSign devolveria. */
+    function fakeWebhookApi(res: { ok: boolean; body?: unknown } = { ok: true }): void {
+      global.fetch = (async (url: string | URL, init: RequestInit = {}) => {
+        calls.push({ url: String(url), init });
+        return {
+          ok: res.ok,
+          status: res.ok ? 200 : 400,
+          json: async () => res.body ?? { id: 987 },
+          text: async () => 'detail: token inválido',
+        } as unknown as Response;
+      }) as typeof fetch;
+    }
+
+    it('salvar o token cadastra o aviso sozinho, com o segredo no cabeçalho', async () => {
+      fakeWebhookApi();
+      const r = await adm()(UPDATE, {
+        input: { zapsign: { apiToken: TOKEN, signerEmail: 'studio@exemplo.com' } },
+      });
+      const z = r.data.updateContractSettings.settings.zapsign;
+      expect(r.data.updateContractSettings.errors).toEqual([]);
+      expect(z.webhookRegistered).toBe(true);
+      expect(z.webhookError).toBeNull();
+
+      // um cadastro por evento que nos interessa
+      const hooks = calls.filter((c) => c.url.includes('/user/company/webhook/'));
+      expect(hooks).toHaveLength(2);
+      const bodies = hooks.map((c) => JSON.parse(String(c.init.body)));
+      expect(bodies.map((b) => b.type).sort()).toEqual(['doc_refused', 'doc_signed']);
+      for (const b of bodies) {
+        expect(b.url).toBe(`https://sgs.exemplo.com.br/public/zapsign/webhook/${w.orgId}`);
+        expect(b.headers[0].name).toBe('X-SGS-Webhook-Secret');
+        expect(b.headers[0].value).toEqual(expect.any(String));
+        expect(b.headers[0].value).not.toBe(TOKEN);
+      }
+      // a credencial vai no Authorization, nunca no corpo do webhook
+      expect(String(hooks[0]!.init.body)).not.toContain(TOKEN);
+    });
+
+    it('token repetido não cadastra o aviso de novo', async () => {
+      fakeWebhookApi();
+      await adm()(UPDATE, { input: { zapsign: { apiToken: TOKEN } } });
+      calls.length = 0;
+      const r = await adm()(UPDATE, { input: { zapsign: { apiToken: TOKEN } } });
+      expect(r.data.updateContractSettings.settings.zapsign.webhookRegistered).toBe(true);
+      expect(calls.filter((c) => c.url.includes('/user/company/webhook/'))).toEqual([]);
+    });
+
+    it('recusa da ZapSign não derruba o salvamento: o token fica e a tela explica', async () => {
+      fakeWebhookApi({ ok: false });
+      const r = await adm()(UPDATE, { input: { zapsign: { apiToken: TOKEN } } });
+      const z = r.data.updateContractSettings.settings.zapsign;
+      expect(r.data.updateContractSettings.errors).toEqual([]);
+      expect(z.configured).toBe(true);
+      expect(z.webhookRegistered).toBe(false);
+      expect(z.webhookError).toBeTruthy();
+      expect(z.webhookError).not.toContain(TOKEN);
+    });
+
+    it('endereço local não é alcançável de fora: não tenta cadastrar', async () => {
+      process.env.FRONTEND_URL = 'http://localhost:5173';
+      fakeWebhookApi();
+      const r = await adm()(UPDATE, { input: { zapsign: { apiToken: TOKEN } } });
+      expect(r.data.updateContractSettings.settings.zapsign.webhookRegistered).toBe(false);
+      expect(r.data.updateContractSettings.settings.zapsign.webhookError).toBeNull();
+      expect(calls).toEqual([]);
+    });
   });
 
   it('e-mail inválido de quem assina é recusado no campo', async () => {

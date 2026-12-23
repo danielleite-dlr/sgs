@@ -156,6 +156,9 @@ export function makeSettings(over: Record<string, unknown> = {}) {
       signerEmail: '',
       webhookUrl: null,
       webhookHeader: null,
+      webhookUrlWithSecret: null,
+      webhookRegistered: false,
+      webhookError: null,
     },
     ...over,
   };

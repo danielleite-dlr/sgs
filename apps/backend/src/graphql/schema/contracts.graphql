@@ -92,6 +92,12 @@ type ContractZapSign {
   webhookUrl: String
   "Cabeçalho secreto a cadastrar junto com a URL, para provar a origem do callback"
   webhookHeader: String
+  "A mesma URL com o segredo embutido, para quem cadastra sem cabeçalho"
+  webhookUrlWithSecret: String
+  "true = o próprio sistema já cadastrou o aviso na conta ZapSign"
+  webhookRegistered: Boolean!
+  "Motivo da falha do cadastro automático; null quando deu certo"
+  webhookError: String
 }
 
 input ContractZapSignInput {

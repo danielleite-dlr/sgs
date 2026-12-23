@@ -139,9 +139,33 @@ export function ZapSignSettingsCard({
             <p className="text-xs font-semibold text-neutral-700">
               Para o sistema saber quando a cliente assinar
             </p>
-            <p className="mt-xs text-xs text-neutral-600">
-              No painel da ZapSign, em Webhooks, cadastre esta URL e este cabeçalho. Sem
-              isso os links funcionam, mas o contrato não se marca como assinado sozinho.
+            {zapsign.webhookRegistered ? (
+              <p
+                className="mt-xs text-xs text-success-700"
+                data-testid="zapsign-webhook-auto"
+              >
+                Pronto: o aviso foi cadastrado sozinho na sua conta da ZapSign. Você não
+                precisa mexer no painel deles.
+              </p>
+            ) : (
+              <p className="mt-xs text-xs text-neutral-600">
+                {zapsign.webhookError ? (
+                  <span data-testid="zapsign-webhook-error">
+                    Não deu para cadastrar sozinho na sua conta ({zapsign.webhookError}).
+                    Cadastre à mão, de um dos dois jeitos abaixo.
+                  </span>
+                ) : (
+                  <>
+                    No painel da ZapSign, em Webhooks, cadastre um webhook do evento{' '}
+                    <strong>doc_signed</strong> de um dos dois jeitos abaixo. Sem isso os
+                    links funcionam, mas o contrato não se marca como assinado sozinho.
+                  </>
+                )}
+              </p>
+            )}
+
+            <p className="mt-sm text-xs font-semibold text-neutral-700">
+              {zapsign.webhookRegistered ? 'Se precisar conferir no painel' : 'Com cabeçalho (recomendado)'}
             </p>
             {[
               { label: 'URL', value: zapsign.webhookUrl },
@@ -160,6 +184,35 @@ export function ZapSignSettingsCard({
                 </button>
               </div>
             ))}
+
+            {zapsign.webhookUrlWithSecret && (
+              <>
+                <p className="mt-sm text-xs font-semibold text-neutral-700">
+                  Ou só a URL, com o segredo dentro
+                </p>
+                <div className="mt-xs flex items-center gap-sm">
+                  <code
+                    className="flex-1 select-all truncate rounded-md bg-neutral-50 px-sm py-xs text-xs"
+                    data-testid="zapsign-webhook-url-secret"
+                  >
+                    {zapsign.webhookUrlWithSecret}
+                  </code>
+                  <button
+                    type="button"
+                    className="text-xs underline text-primary"
+                    onClick={() =>
+                      void copy(zapsign.webhookUrlWithSecret ?? '', 'URL com segredo')
+                    }
+                  >
+                    {copied === 'URL com segredo' ? 'copiado' : 'copiar'}
+                  </button>
+                </div>
+                <p className="mt-xs text-xs text-neutral-600">
+                  Sem cabeçalho nenhum. É mais simples de cadastrar, mas o segredo fica
+                  gravado no log do servidor a cada chamada.
+                </p>
+              </>
+            )}
           </div>
         )}
       </CardContent>

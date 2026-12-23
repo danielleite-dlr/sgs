@@ -219,6 +219,9 @@ const SETTINGS_FIELDS = `
     signerEmail
     webhookUrl
     webhookHeader
+    webhookUrlWithSecret
+    webhookRegistered
+    webhookError
   }
 `;
 
@@ -648,6 +651,9 @@ export interface ContractZapSignData {
   signerEmail: string;
   webhookUrl: string | null;
   webhookHeader: string | null;
+  webhookUrlWithSecret: string | null;
+  webhookRegistered: boolean;
+  webhookError: string | null;
 }
 export interface ContractSettingsResult {
   contractSettings: ContractSettingsData;

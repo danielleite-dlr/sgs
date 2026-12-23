@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Headers, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Public } from '../../auth/decorators/public.decorator';
 import { ZapSignWebhookService, type ZapSignWebhookBody } from './zapsign-webhook.service';
@@ -12,7 +12,11 @@ import { ZapSignWebhookService, type ZapSignWebhookBody } from './zapsign-webhoo
  *
  * A empresa vem na URL porque as tabelas têm FORCE ROW LEVEL SECURITY: sem um tenant na
  * sessão não há como procurar o documento para descobrir de quem ele é. O id na URL não
- * autoriza nada — quem autentica é o header.
+ * autoriza nada — quem autentica é o segredo.
+ *
+ * O segredo é aceito no header ou em `?secret=`, porque é assim que os webhooks da conta
+ * já estavam cadastrados. O header é melhor: a URL inteira fica gravada no log do nginx a
+ * cada chamada, e o header não.
  *
  * A rota responde 200 mesmo quando o evento não interessa: a ZapSign reenvia o que não
  * recebeu 200, e reenvio vira evento repetido.
@@ -28,9 +32,10 @@ export class ZapSignWebhookController {
   async receive(
     @Param('orgId') orgId: string,
     @Body() body: ZapSignWebhookBody,
-    @Headers('x-sgs-webhook-secret') secret?: string,
+    @Headers('x-sgs-webhook-secret') secretHeader?: string,
+    @Query('secret') secretQuery?: string,
   ): Promise<{ ok: boolean }> {
-    await this.webhook.handle(orgId, body ?? {}, secret ?? '');
+    await this.webhook.handle(orgId, body ?? {}, secretHeader || secretQuery || '');
     return { ok: true };
   }
 }

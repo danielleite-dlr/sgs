@@ -18,6 +18,7 @@ import {
   type ContractTexts,
 } from './domain/contract-texts';
 import { ContractError, mapContractError, type ContractUserError } from './contract-errors';
+import { ZapSignClient, ZapSignError } from './signature/zapsign.client';
 
 export interface ContractStudio {
   name: string;
@@ -53,6 +54,12 @@ export interface ContractZapSignView {
   webhookUrl: string | null;
   /** Cabeçalho secreto que a ZapSign deve mandar de volta, para provar a origem. */
   webhookHeader: string | null;
+  /** A mesma URL com o segredo embutido, para quem cadastra sem cabeçalho. */
+  webhookUrlWithSecret: string | null;
+  /** true quando o próprio sistema já cadastrou o webhook na conta ZapSign. */
+  webhookRegistered: boolean;
+  /** Por que o cadastro automático falhou; null quando deu certo ou nem foi tentado. */
+  webhookError: string | null;
 }
 
 export interface ContractSettingsView {
@@ -135,6 +142,8 @@ interface SettingsRow {
   zapsign_signer_name: string | null;
   zapsign_signer_email: string | null;
   zapsign_webhook_secret: string | null;
+  zapsign_webhook_id: string | null;
+  zapsign_webhook_error: string | null;
 }
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -168,6 +177,8 @@ const DEFAULTS: SettingsRow = {
   zapsign_signer_name: null,
   zapsign_signer_email: null,
   zapsign_webhook_secret: null,
+  zapsign_webhook_id: null,
+  zapsign_webhook_error: null,
 };
 
 type TextColumn = 'text_title' | 'text_intro' | 'text_parties' | 'text_trial_note' | 'text_clauses';
@@ -286,8 +297,14 @@ function zapsignView(r: SettingsRow, orgId: string): ContractZapSignView {
     signerEmail: r.zapsign_signer_email ?? '',
     webhookUrl: token && base ? `${base}/public/zapsign/webhook/${orgId}` : null,
     webhookHeader: r.zapsign_webhook_secret
-      ? `X-SGS-Webhook-Secret: ${r.zapsign_webhook_secret}`
+      ? `${WEBHOOK_HEADER_NAME}: ${r.zapsign_webhook_secret}`
       : null,
+    webhookUrlWithSecret:
+      token && base && r.zapsign_webhook_secret
+        ? `${base}/public/zapsign/webhook/${orgId}?secret=${encodeURIComponent(r.zapsign_webhook_secret)}`
+        : null,
+    webhookRegistered: !!r.zapsign_webhook_id,
+    webhookError: r.zapsign_webhook_error,
   };
 }
 
@@ -303,7 +320,8 @@ async function loadRow(tx: TenantPrismaClient, orgId: string): Promise<SettingsR
            withdrawal_notice_days, text_title, text_intro, text_parties,
            text_trial_note, text_clauses, letterhead_sha256,
            zapsign_api_token, zapsign_sandbox, zapsign_signer_name,
-           zapsign_signer_email, zapsign_webhook_secret
+           zapsign_signer_email, zapsign_webhook_secret,
+           zapsign_webhook_id, zapsign_webhook_error
       FROM contract_settings WHERE organization_id = ${orgId}::uuid`;
   return rows[0] ?? null;
 }
@@ -368,6 +386,34 @@ function checkInt(v: number, min: number, max: number, field: string): number {
 /** Aplica o input do studio em `next`, validando e normalizando cada campo. */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+/** Nome do cabeçalho secreto que a ZapSign devolve no callback. */
+const WEBHOOK_HEADER_NAME = 'X-SGS-Webhook-Secret';
+
+/**
+ * Eventos que o sistema cadastra sozinho. `doc_signed` fecha o contrato; `doc_refused`
+ * registra a recusa. `doc_created` não interessa: quem cria o documento somos nós.
+ */
+const WEBHOOK_TYPES = ['doc_signed', 'doc_refused'] as const;
+
+/**
+ * A ZapSign chama a URL do webhook a partir dos servidores deles. Endereço de máquina
+ * local não é alcançável de lá, então cadastrar seria só gastar a chamada e gravar um
+ * erro — em desenvolvimento o caminho é cadastrar à mão, ou nem usar o callback.
+ */
+function reachableFromOutside(base: string): boolean {
+  let host: string;
+  try {
+    host = new URL(base).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return false;
+  if (host === '::1' || host === '0.0.0.0') return false;
+  if (/^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host)) return false;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return false;
+  return true;
+}
+
 /**
  * Credencial da ZapSign. Apagar o token apaga junto o segredo do webhook: o callback
  * antigo deixa de ser aceito, que é o que se espera de uma credencial revogada.
@@ -381,6 +427,8 @@ function applyZapSign(next: SettingsRow, input: UpdateZapSignInput): void {
     if (!token) {
       next.zapsign_api_token = null;
       next.zapsign_webhook_secret = null;
+      next.zapsign_webhook_id = null;
+      next.zapsign_webhook_error = null;
     } else {
       if (token.length < 10 || token.length > 200) {
         throw new ContractError(
@@ -388,6 +436,11 @@ function applyZapSign(next: SettingsRow, input: UpdateZapSignInput): void {
           'O token da ZapSign não parece válido. Copie de novo do painel deles.',
           'zapsign.apiToken',
         );
+      }
+      if (token !== next.zapsign_api_token) {
+        // Token novo pode ser de outra conta: o webhook de lá não vale mais aqui.
+        next.zapsign_webhook_id = null;
+        next.zapsign_webhook_error = null;
       }
       next.zapsign_api_token = token;
       next.zapsign_webhook_secret ??= randomBytes(24).toString('base64url');
@@ -445,7 +498,10 @@ function applyStudio(next: SettingsRow, studio: StudioInput): void {
 
 @Injectable()
 export class ContractSettingsService {
-  constructor(private readonly tenant: TenantContextService) {}
+  constructor(
+    private readonly tenant: TenantContextService,
+    private readonly zapsign: ZapSignClient,
+  ) {}
 
   /** Configuração efetiva (linha da org ou padrões), dentro da transação do chamador. */
   async getEffective(tx: TenantPrismaClient, orgId: string): Promise<ContractSettingsView> {
@@ -615,6 +671,8 @@ export class ContractSettingsService {
           zapsignSignerName: next.zapsign_signer_name,
           zapsignSignerEmail: next.zapsign_signer_email,
           zapsignWebhookSecret: next.zapsign_webhook_secret,
+          zapsignWebhookId: next.zapsign_webhook_id,
+          zapsignWebhookError: next.zapsign_webhook_error,
           updatedBy: memberId,
         };
         await tx.contractSettings.upsert({
@@ -651,5 +709,69 @@ export class ContractSettingsService {
       if (m) return { settings: null, errors: [m] };
       throw e;
     }
+  }
+
+  /**
+   * Cadastra o webhook na conta ZapSign do cliente, para ele não precisar entrar no
+   * painel deles e copiar URL e segredo à mão.
+   *
+   * Roda **depois** da transação do token, de propósito: a chamada HTTP é lenta e pode
+   * falhar, e nada disso pode derrubar o salvamento da credencial. Quando falha, grava o
+   * motivo e a tela volta a mostrar as instruções manuais — a integração continua
+   * utilizável, só sem o atalho.
+   *
+   * Devolve a configuração atualizada quando mexeu em algo, ou null quando não havia o
+   * que fazer (sem token, sem URL pública, ou webhook já cadastrado).
+   */
+  async syncWebhook(orgId: string, memberId: string): Promise<ContractSettingsView | null> {
+    const base = publicBaseUrl();
+    const plan = await this.tenant.runWithTenant(orgId, async (tx) => {
+      const row = await loadRow(tx, orgId);
+      if (!row?.zapsign_api_token || !row.zapsign_webhook_secret) return null;
+      if (row.zapsign_webhook_id) return null;
+      if (!base || !reachableFromOutside(base)) return null;
+      return {
+        token: row.zapsign_api_token,
+        secret: row.zapsign_webhook_secret,
+        url: `${base}/public/zapsign/webhook/${orgId}`,
+      };
+    });
+    if (!plan) return null;
+
+    const headers = [{ name: WEBHOOK_HEADER_NAME, value: plan.secret }];
+    let webhookId: string | null = null;
+    let webhookError: string | null = null;
+    try {
+      const ids: string[] = [];
+      for (const type of WEBHOOK_TYPES) {
+        ids.push(await this.zapsign.createWebhook(plan.token, plan.url, type, headers));
+      }
+      webhookId = ids.join(',');
+    } catch (e) {
+      webhookError =
+        e instanceof ZapSignError
+          ? e.message
+          : 'Não foi possível cadastrar o aviso automático na ZapSign.';
+    }
+
+    return this.tenant.runWithTenant(orgId, async (tx) => {
+      await tx.contractSettings.update({
+        where: { organizationId: orgId },
+        data: {
+          zapsignWebhookId: webhookId,
+          zapsignWebhookError: webhookError,
+          updatedBy: memberId,
+        },
+      });
+      await recordAudit(tx, {
+        orgId,
+        actorMemberId: memberId,
+        action: 'contract.settings.zapsign_webhook',
+        entityType: 'contract_settings',
+        entityId: orgId,
+        metadata: { ok: !!webhookId, types: [...WEBHOOK_TYPES] },
+      });
+      return loadEffectiveSettings(tx, orgId);
+    });
   }
 }

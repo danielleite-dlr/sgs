@@ -88,10 +88,17 @@ export class ContractsResolver {
   @Mutation('updateContractSettings')
   @RequireAccess('contratos')
   @RequirePermission(PERMISSIONS.CONTRACT_SETTINGS)
-  updateContractSettings(
+  async updateContractSettings(
     @CurrentTenant() tenant: TenantContext,
     @Args('input') input: UpdateContractSettingsInput,
   ) {
-    return this.settings.update(tenant.organizationId, tenant.memberId, input);
+    const result = await this.settings.update(tenant.organizationId, tenant.memberId, input);
+    // Token novo: tenta cadastrar o aviso na conta ZapSign para a usuária não ter que
+    // fazer isso no painel deles. Falhar aqui não invalida o salvamento acima.
+    if (result.settings && input.zapsign?.apiToken) {
+      const synced = await this.settings.syncWebhook(tenant.organizationId, tenant.memberId);
+      if (synced) return { settings: synced, errors: result.errors };
+    }
+    return result;
   }
 }

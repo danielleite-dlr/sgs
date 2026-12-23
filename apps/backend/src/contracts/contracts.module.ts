@@ -6,9 +6,10 @@ import { ContractLetterheadService } from './contract-letterhead.service';
 import { ContractSettingsService } from './contract-settings.service';
 import { ContractsResolver } from './contracts.resolver';
 import { ContractsService } from './contracts.service';
+import { ZapSignModule } from './signature/zapsign.module';
 
 @Module({
-  imports: [DatabaseModule, AuthzModule],
+  imports: [DatabaseModule, AuthzModule, ZapSignModule],
   providers: [
     ContractsService,
     ContractSettingsService,

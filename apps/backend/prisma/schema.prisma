@@ -1029,6 +1029,10 @@ model ContractSettings {
   zapsignSignerEmail            String?  @map("zapsign_signer_email") @db.VarChar(160)
   /// Segredo nosso, conferido no header do callback — não é o token da API.
   zapsignWebhookSecret          String?  @map("zapsign_webhook_secret") @db.VarChar(64)
+  /// Id do webhook que criamos na conta ZapSign do cliente; NULL = ainda não cadastrado.
+  zapsignWebhookId              String?  @map("zapsign_webhook_id") @db.Text
+  /// Por que o cadastro automático falhou, para a tela ensinar o passo manual.
+  zapsignWebhookError           String?  @map("zapsign_webhook_error") @db.Text
   updatedBy                     String?  @map("updated_by") @db.Uuid
   createdAt                     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)

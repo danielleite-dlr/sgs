@@ -132,6 +132,33 @@ export class ZapSignClient {
     return this.parseDocument(raw);
   }
 
+  /**
+   * Cadastra o webhook na conta ZapSign do cliente, para ele não ter que entrar no painel
+   * deles. A ZapSign aceita vários webhooks por conta: este entra ao lado dos que já
+   * existirem, sem mexer neles.
+   *
+   * Devolve o id do webhook criado — é ele que evita cadastrar duas vezes.
+   */
+  async createWebhook(
+    apiToken: string,
+    url: string,
+    type: string,
+    headers: { name: string; value: string }[] = [],
+  ): Promise<string> {
+    const raw = await this.request<{ id?: unknown }>(apiToken, 'POST', '/user/company/webhook/', {
+      url,
+      type,
+      headers,
+    });
+    const id = raw.id;
+    if (typeof id === 'number') return String(id);
+    const asText = str(id);
+    if (!asText) {
+      throw new ZapSignError('A ZapSign criou o webhook mas não devolveu o identificador.');
+    }
+    return asText;
+  }
+
   /** Baixa o PDF assinado da URL temporária que a ZapSign devolve. */
   async downloadSignedFile(url: string): Promise<Buffer> {
     const res = await this.fetchWithTimeout(url, { method: 'GET' });

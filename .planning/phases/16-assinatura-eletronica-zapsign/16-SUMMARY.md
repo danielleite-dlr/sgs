@@ -74,12 +74,43 @@ Os testes unitários acusaram que `commissionPayment.write` (quick 261222-cpg, j
 não tinha entrado no catálogo de módulos — eu não havia rodado a suíte unitária naquele
 quick. Corrigido aqui: a permissão entra no módulo "comissoes".
 
+## Emenda — o webhook se cadastra sozinho
+
+**Por quê:** a pergunta foi sobre escala. "Outros players que possam vir utilizar o gestor
+Beauty, que tenham conta na ZapSign" teriam que entrar no painel deles e copiar URL e
+segredo à mão. Esse passo some.
+
+**Como:** ao salvar um token novo, o sistema chama
+`POST /api/v1/user/company/webhook/` na conta de quem salvou, uma vez para `doc_signed` e
+outra para `doc_refused`, com a URL da empresa e o cabeçalho `X-SGS-Webhook-Secret`. O id
+devolvido fica em `contract_settings.zapsign_webhook_id`, que é o que evita cadastrar de
+novo quando a tela é salva outra vez.
+
+**Três cuidados:**
+
+- A chamada roda **fora** da transação que grava o token, e falhar nela não derruba o
+  salvamento: o motivo vai para `zapsign_webhook_error` e a tela volta a mostrar as
+  instruções manuais. Credencial salva é credencial salva.
+- Token diferente pode ser de outra conta, então o id guardado é descartado junto — o
+  webhook de lá não vale aqui.
+- Endereço local (`localhost`, `127.*`, redes privadas) não é alcançável dos servidores
+  da ZapSign: em desenvolvimento o sistema nem tenta.
+
+O `ZapSignClient` saiu do `ContractAcceptanceModule` para um `ZapSignModule` próprio,
+importado pelos dois — `ContractSettingsService` vive no `ContractsModule`, e sem isso um
+módulo importaria o outro em ciclo.
+
+O callback também passou a aceitar o segredo como `?secret=`, além do cabeçalho: é como a
+ZapSign é cadastrada no outro sistema do Daniel, e quem cadastra à mão nem sempre tem onde
+pôr cabeçalho. A tela mostra as duas formas, com o aviso de que o segredo na URL fica
+gravado no log do servidor.
+
 ## O que falta para usar de verdade
 
-1. A usuária cria a conta na ZapSign e cola o token em Contratos > Configurações.
-2. No painel da ZapSign, cadastra a URL e o cabeçalho que a tela mostra, em Webhooks —
-   sem isso os links funcionam, mas o contrato não se marca como assinado sozinho.
-3. Quando passar do teste para valer, desmarcar "usar o ambiente de teste".
+1. A usuária cria a conta na ZapSign e cola o token em Contratos > Integrações. O aviso de
+   assinatura se cadastra sozinho na conta dela; se a ZapSign recusar, a tela explica e
+   mostra o que cadastrar à mão.
+2. Quando passar do teste para valer, desmarcar "usar o ambiente de teste".
 
 ## O que não entrou
 
