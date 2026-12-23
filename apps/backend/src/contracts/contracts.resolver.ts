@@ -78,6 +78,26 @@ export class ContractsResolver {
     return this.contracts.generateLink(tenant.organizationId, tenant.memberId, id);
   }
 
+  // Mesma permissão de gerar o link: quem pode mandar a cliente assinar pode registrar
+  // que ela assinou. Fica gravado quem marcou.
+  @Mutation('markContractSigned')
+  @RequireAccess('criar-contrato')
+  @RequirePermission(PERMISSIONS.CONTRACT_WRITE)
+  markContractSigned(
+    @CurrentTenant() tenant: TenantContext,
+    @Args('id') id: string,
+    @Args('signedAt') signedAt: Date,
+    @Args('note') note?: string,
+  ) {
+    return this.contracts.markSigned(
+      tenant.organizationId,
+      tenant.memberId,
+      id,
+      new Date(signedAt),
+      note ?? null,
+    );
+  }
+
   @Query('contractSettings')
   @RequireAccess('NOIVAS_CONTRATOS')
   @RequirePermission(PERMISSIONS.CONTRACT_READ)

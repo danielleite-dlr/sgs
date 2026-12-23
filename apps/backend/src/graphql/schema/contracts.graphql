@@ -197,6 +197,10 @@ type Contract {
   linkGeneratedAt: DateTime
   linkExpiresAt: DateTime
   acceptedAt: DateTime
+  "De onde veio o aceite: online, zapsign ou manual (assinado fora do sistema)"
+  acceptanceSource: String
+  "Observação de quem marcou o contrato como assinado fora do sistema"
+  manualSignatureNote: String
   acceptance: ContractAcceptanceView
   currentText: String!
   currentTextSha256: String!
@@ -362,6 +366,17 @@ extend type Mutation {
   createContract(input: CreateContractInput!): ContractPayload!
   updateContract(id: UUID!, input: UpdateContractInput!): ContractPayload!
   generateContractLink(id: UUID!): ContractLinkPayload!
+  """
+  Marca um contrato como assinado fora do sistema (papel, PDF por WhatsApp).
+  Não gera prova de aceite eletrônico: registra quem marcou, quando a cliente assinou
+  e a observação, e deixa o contrato ativo.
+  """
+  markContractSigned(
+    id: UUID!
+    "Data em que a cliente assinou de verdade, não a de hoje"
+    signedAt: DateTime!
+    note: String
+  ): ContractPayload!
 }
 
 # ===== Fase 16: assinatura eletrônica (ZapSign) =====

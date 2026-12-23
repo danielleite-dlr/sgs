@@ -1360,6 +1360,101 @@ export class ContractsService {
     }
   }
 
+  /**
+   * Marca um contrato como assinado fora do sistema (papel, PDF por WhatsApp, o que for).
+   *
+   * Não cria registro em `contract_acceptances`: aquela tabela guarda a prova de um
+   * aceite eletrônico — IP, navegador, CPF digitado, hash do texto lido. Inventar esses
+   * dados seria registrar como eletrônico um aceite que não foi. O que fica gravado aqui
+   * é o que de fato aconteceu: alguém do studio afirmou que a cliente assinou, em tal
+   * data, e esse alguém está identificado.
+   *
+   * A data é informada por quem marca, porque esses contratos foram assinados semanas
+   * antes de existir a tela — gravar "hoje" seria registro falso.
+   */
+  async markSigned(
+    orgId: string,
+    memberId: string,
+    id: string,
+    signedAt: Date,
+    note: string | null,
+  ): Promise<{ contract: ContractView | null; errors: ContractUserError[] }> {
+    try {
+      return await this.tenant.runWithTenant(orgId, async (tx) => {
+        const locked = await lockContract(tx, id);
+        if (locked.status === "cancelled") {
+          throw new ContractError(
+            "CONTRACT_CANCELLED",
+            "Este contrato está cancelado.",
+            "id",
+          );
+        }
+        if (Number.isNaN(signedAt.getTime())) {
+          throw new ContractError(
+            "INVALID_SIGNED_AT",
+            "Informe a data em que a cliente assinou.",
+            "signedAt",
+          );
+        }
+        // Margem de um dia: o fuso do navegador pode estar à frente do servidor.
+        if (signedAt.getTime() > Date.now() + 86_400_000) {
+          throw new ContractError(
+            "SIGNED_AT_IN_FUTURE",
+            "A data da assinatura não pode estar no futuro.",
+            "signedAt",
+          );
+        }
+        // Não se compara com a criação do contrato de propósito: é comum a cliente
+        // assinar no papel e o contrato só ser digitado no sistema dias depois. O piso
+        // existe só para pegar erro de digitação no ano.
+        if (signedAt.getTime() < Date.now() - 5 * 365 * 86_400_000) {
+          throw new ContractError(
+            "SIGNED_AT_TOO_OLD",
+            "Confira a data: ela está a mais de 5 anos no passado.",
+            "signedAt",
+          );
+        }
+        const trimmed = note?.trim() || null;
+        if (trimmed && trimmed.length > 500) {
+          throw new ContractError(
+            "NOTE_TOO_LONG",
+            "A observação deve ter até 500 caracteres.",
+            "note",
+          );
+        }
+        // A versão atual passa a ser a aceita: é o texto que a cliente assinou.
+        await tx.contract.update({
+          where: { id },
+          data: {
+            status: "active",
+            acceptedAt: signedAt,
+            acceptedVersion: locked.current_version,
+            acceptanceSource: "manual",
+            manualSignatureNote: trimmed,
+            manualSignatureBy: memberId,
+          },
+        });
+        await recordAudit(tx, {
+          orgId,
+          actorMemberId: memberId,
+          action: "contract.mark_signed",
+          entityType: "contract",
+          entityId: id,
+          metadata: {
+            version: locked.current_version,
+            signedAt: signedAt.toISOString(),
+            previousStatus: locked.status,
+          },
+        });
+        return { contract: await loadContractView(tx, orgId, id), errors: [] };
+      });
+    } catch (e) {
+      const m = mapContractError(e);
+      if (m) return { contract: null, errors: [m] };
+      throw e;
+    }
+  }
+
   readiness(
     orgId: string,
     id: string,

@@ -137,6 +137,7 @@ export class ZapSignWebhookService {
       data: {
         status: 'active',
         acceptedAt: new Date(),
+        acceptanceSource: 'zapsign',
         acceptedVersion: contract?.currentVersion ?? undefined,
       },
     });

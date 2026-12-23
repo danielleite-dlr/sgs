@@ -20,6 +20,7 @@ import { useHasPermission } from '@/features/operations/operations-permissions';
 import { contractErrorMessage, formatDateTime } from '../lib/contract-labels';
 import { contractorFieldsFor } from '../lib/contractor-fields';
 import { CompleteContractorDialog } from './CompleteContractorDialog';
+import { MarkSignedDialog } from './MarkSignedDialog';
 
 function MissingAction({
   field,
@@ -79,6 +80,7 @@ export function ContractLinkCard({
     fetchPolicy: 'cache-and-network',
   });
   const signature = signatureQuery.data?.contractSignature ?? null;
+  const [markOpen, setMarkOpen] = useState(false);
   const canGenerate =
     canWrite &&
     contract.status !== 'cancelled' &&
@@ -117,6 +119,8 @@ export function ContractLinkCard({
 
   const a = contract.acceptance;
   const accepted = a != null;
+  // Assinado fora do sistema: não há prova eletrônica, mas o contrato está aceito.
+  const signedOffline = contract.acceptanceSource === 'manual' && contract.acceptedAt != null;
   const staleAcceptance = contract.needsAcceptance && contract.acceptedVersion != null;
 
   return (
@@ -129,6 +133,11 @@ export function ContractLinkCard({
           <p data-testid="acceptance-info" className="text-neutral-700">
             Aceito em {formatDateTime(a.acceptedAt)} por <strong>{a.acceptedName}</strong> · CPF{' '}
             {a.acceptedCpfMasked} · IP {a.ip} · versão {a.version}
+          </p>
+        ) : signedOffline ? (
+          <p data-testid="signed-offline-info" className="text-neutral-700">
+            Assinado fora do sistema em {formatDateTime(contract.acceptedAt!)}.
+            {contract.manualSignatureNote ? ` ${contract.manualSignatureNote}` : ''}
           </p>
         ) : contract.status === 'draft' ? (
           <p className="text-neutral-700">
@@ -192,7 +201,25 @@ export function ContractLinkCard({
             >
               {signature ? 'Gerar novo link de assinatura' : 'Gerar link de assinatura'}
             </Button>
+            {/* Contrato assinado no papel: o link não resolve, só a marcação. */}
+            {!accepted && !signedOffline && (
+              <button
+                type="button"
+                className="text-sm underline text-primary"
+                data-testid="contract-mark-signed"
+                onClick={() => setMarkOpen(true)}
+              >
+                A cliente já assinou fora do sistema
+              </button>
+            )}
           </div>
+        )}
+        {canGenerate && (
+          <MarkSignedDialog
+            open={markOpen}
+            onOpenChange={setMarkOpen}
+            contractId={contract.id}
+          />
         )}
         {canComplete && contractorClientId && (
           <CompleteContractorDialog

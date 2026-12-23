@@ -245,6 +245,7 @@ export class ContractAcceptanceService {
             status: 'active',
             acceptedVersion: locked.current_version,
             acceptedAt: acceptance.acceptedAt,
+            acceptanceSource: 'online',
           },
         });
         await recordAudit(tx, {

@@ -61,6 +61,8 @@ export function makeContract(over: Partial<ContractData> = {}): ContractData {
     linkGeneratedAt: null,
     linkExpiresAt: null,
     acceptedAt: null,
+    acceptanceSource: null,
+    manualSignatureNote: null,
     acceptance: null,
     currentText: 'TEXTO DO CONTRATO',
     currentTextSha256: 'abcdef1234567890'.repeat(4),

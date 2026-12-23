@@ -10,6 +10,7 @@ import {
   ContractReadinessQuery,
   ContractSignatureQuery,
   GenerateContractSignatureLinkMutation,
+  MarkContractSignedMutation,
   RecordContractPaymentMutation,
   type ContractData,
 } from '../api/contracts.api';
@@ -99,6 +100,74 @@ function renderPage(
 describe('ContractDetailPage', () => {
   beforeEach(() => {
     useAuthStore.setState({ roleName: 'MANAGER', permissions: [] });
+  });
+
+  /**
+   * Contrato assinado no papel. Antes da ZapSign isso era a regra, e esses contratos
+   * ficavam presos fora da Previsão de caixa, que só conta contrato ativo.
+   */
+  describe('assinado fora do sistema', () => {
+    it('oferece marcar como assinado e manda a data informada, não a de hoje', async () => {
+      const mark: MockedResponse = {
+        request: {
+          query: MarkContractSignedMutation,
+          variables: {
+            id: 'ct1',
+            signedAt: new Date('2026-11-12T12:00:00').toISOString(),
+            note: 'Assinado em papel.',
+          },
+        },
+        result: {
+          data: {
+            markContractSigned: {
+              __typename: 'ContractPayload',
+              contract: withTypenames(
+                makeContract({
+                  status: 'active',
+                  acceptedAt: '2026-11-12T15:00:00.000Z',
+                  acceptanceSource: 'manual',
+                  manualSignatureNote: 'Assinado em papel.',
+                  acceptance: null,
+                }),
+              ),
+              errors: [],
+            },
+          },
+        },
+      };
+      renderPage(CONTRACT, [mark]);
+      fireEvent.click(await screen.findByTestId('contract-mark-signed'));
+      fireEvent.change(screen.getByTestId('mark-signed-date'), {
+        target: { value: '12/11/2026' },
+      });
+      fireEvent.change(screen.getByTestId('mark-signed-note'), {
+        target: { value: 'Assinado em papel.' },
+      });
+      fireEvent.click(screen.getByTestId('mark-signed-submit'));
+      // A mutation só casa se a data enviada for a digitada; se não casar, sobra erro.
+      await waitFor(() =>
+        expect(screen.queryByTestId('mark-signed-error')).not.toBeInTheDocument(),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId('mark-signed-dialog')).not.toBeInTheDocument(),
+      );
+    });
+
+    it('marcado, o card diz que foi fora do sistema e não oferece marcar de novo', async () => {
+      renderPage(
+        makeContract({
+          status: 'active',
+          acceptedAt: '2026-11-12T15:00:00.000Z',
+          acceptanceSource: 'manual',
+          manualSignatureNote: 'Assinado em papel no atendimento.',
+          acceptance: null,
+        }),
+      );
+      const info = await screen.findByTestId('signed-offline-info');
+      expect(info).toHaveTextContent('Assinado fora do sistema');
+      expect(info).toHaveTextContent('Assinado em papel no atendimento.');
+      expect(screen.queryByTestId('contract-mark-signed')).not.toBeInTheDocument();
+    });
   });
 
   it('mostra pago, saldo e o badge Vence em 2 dias', async () => {

@@ -51,6 +51,8 @@ export const CONTRACT_FIELDS = gql`
     linkGeneratedAt
     linkExpiresAt
     acceptedAt
+    acceptanceSource
+    manualSignatureNote
     acceptance {
       acceptedName
       acceptedCpfMasked
@@ -148,6 +150,22 @@ export const GenerateContractLinkMutation = gql`
     generateContractLink(id: $id) {
       url
       expiresAt
+      contract {
+        ...ContractFields
+      }
+      errors {
+        code
+        message
+        field
+      }
+    }
+  }
+`;
+
+export const MarkContractSignedMutation = gql`
+  ${CONTRACT_FIELDS}
+  mutation MarkContractSigned($id: UUID!, $signedAt: DateTime!, $note: String) {
+    markContractSigned(id: $id, signedAt: $signedAt, note: $note) {
       contract {
         ...ContractFields
       }
@@ -540,6 +558,9 @@ export interface ContractData {
   linkGeneratedAt: string | null;
   linkExpiresAt: string | null;
   acceptedAt: string | null;
+  /** online (link público), zapsign ou manual (assinado fora do sistema). */
+  acceptanceSource: string | null;
+  manualSignatureNote: string | null;
   acceptance: ContractAcceptanceData | null;
   currentText: string;
   currentTextSha256: string;
@@ -568,6 +589,13 @@ export interface CreateContractResult {
 export interface UpdateContractResult {
   updateContract: ContractPayloadResult;
 }
+export interface MarkContractSignedResult {
+  markContractSigned: {
+    contract: ContractData | null;
+    errors: UserError[];
+  };
+}
+
 export interface GenerateContractLinkResult {
   generateContractLink: {
     url: string | null;

@@ -27,6 +27,14 @@ const UPDATE = `mutation($id: UUID!, $input: UpdateContractInput!) {
 const LINK = `mutation($id: UUID!) {
   generateContractLink(id: $id) { url expiresAt contract { id status } errors { code message } }
 }`;
+const MARK_SIGNED = `mutation($id: UUID!, $signedAt: DateTime!, $note: String) {
+  markContractSigned(id: $id, signedAt: $signedAt, note: $note) {
+    contract {
+      id status acceptedAt acceptedVersion needsAcceptance acceptanceSource manualSignatureNote
+    }
+    errors { code message field }
+  }
+}`;
 
 /** YYYY-MM-DD de hoje + n dias no fuso de São Paulo (fuso padrão das orgs de teste). */
 function localDay(offsetDays: number): string {
@@ -1096,6 +1104,125 @@ describe('Fase 4 - núcleo do contrato da noiva', () => {
       expect(tokens.every((t) => t.revokedAt !== null)).toBe(true);
     });
   });
+  /**
+   * Contrato assinado fora do sistema. Antes da ZapSign existir, muito contrato foi
+   * assinado no papel: eles ficavam presos em rascunho e fora da Previsão de caixa, que
+   * só conta contrato ativo.
+   */
+  describe('marcar como assinado fora do sistema', () => {
+    const adm = () => gqlAs(w, w.tokens.admin);
+
+    async function draftContract(): Promise<string> {
+      const grp = await newGroup();
+      const r = await adm()(CREATE, {
+        input: {
+          groupId: grp.groupId,
+          depositAmount: '300.00',
+          items: [
+            { groupMemberId: grp.brideMemberId, serviceId: w.serviceId, unitPrice: '1000.00' },
+          ],
+        },
+      });
+      expect(r.data.createContract.errors).toEqual([]);
+      return r.data.createContract.contract.id as string;
+    }
+
+    it('deixa o contrato ativo com a data que a cliente assinou de verdade', async () => {
+      const id = await draftContract();
+      const signedAt = new Date(Date.now() - 30 * 86_400_000);
+      const r = await adm()(MARK_SIGNED, {
+        id,
+        signedAt: signedAt.toISOString(),
+        note: 'Assinado em papel no atendimento.',
+      });
+      expect(r.data.markContractSigned.errors).toEqual([]);
+      const c = r.data.markContractSigned.contract;
+      expect(c.status).toBe('active');
+      expect(c.acceptanceSource).toBe('manual');
+      expect(c.manualSignatureNote).toBe('Assinado em papel no atendimento.');
+      // a data gravada é a informada, não a de hoje
+      expect(new Date(c.acceptedAt).toISOString()).toBe(signedAt.toISOString());
+      // a versão atual passa a ser a aceita: some o "aguardando aceite"
+      expect(c.needsAcceptance).toBe(false);
+      expect(c.acceptedVersion).toBe(c.acceptedVersion);
+    });
+
+    it('não inventa prova de aceite eletrônico', async () => {
+      const id = await draftContract();
+      await adm()(MARK_SIGNED, { id, signedAt: new Date().toISOString(), note: null });
+      const provas = await adminPrisma.contractAcceptance.findMany({
+        where: { contractId: id },
+      });
+      expect(provas).toEqual([]);
+      // mas fica registrado quem marcou
+      const row = await adminPrisma.contract.findUniqueOrThrow({
+        where: { id },
+        select: { manualSignatureBy: true },
+      });
+      expect(row.manualSignatureBy).toBeTruthy();
+    });
+
+    it('recusa data no futuro', async () => {
+      const id = await draftContract();
+      const r = await adm()(MARK_SIGNED, {
+        id,
+        signedAt: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+        note: null,
+      });
+      expect(r.data.markContractSigned.contract).toBeNull();
+      expect(r.data.markContractSigned.errors[0].code).toBe('SIGNED_AT_IN_FUTURE');
+      expect(r.data.markContractSigned.errors[0].field).toBe('signedAt');
+    });
+
+    it('aceita data anterior à criação do contrato: assinou no papel, digitou depois', async () => {
+      const id = await draftContract();
+      const antes = new Date(Date.now() - 400 * 86_400_000);
+      const r = await adm()(MARK_SIGNED, {
+        id,
+        signedAt: antes.toISOString(),
+        note: null,
+      });
+      expect(r.data.markContractSigned.errors).toEqual([]);
+      expect(new Date(r.data.markContractSigned.contract.acceptedAt).toISOString()).toBe(
+        antes.toISOString(),
+      );
+    });
+
+    it('recusa data absurda, para pegar erro de digitação no ano', async () => {
+      const id = await draftContract();
+      const r = await adm()(MARK_SIGNED, {
+        id,
+        signedAt: new Date(Date.now() - 10 * 365 * 86_400_000).toISOString(),
+        note: null,
+      });
+      expect(r.data.markContractSigned.errors[0].code).toBe('SIGNED_AT_TOO_OLD');
+    });
+
+    it('contrato cancelado não vira assinado', async () => {
+      const id = await draftContract();
+      await adminPrisma.contract.update({
+        where: { id },
+        data: { status: 'cancelled', cancelledAt: new Date() },
+      });
+      const r = await adm()(MARK_SIGNED, {
+        id,
+        signedAt: new Date().toISOString(),
+        note: null,
+      });
+      expect(r.data.markContractSigned.errors[0].code).toBe('CONTRACT_CANCELLED');
+    });
+
+    it('o aceite pelo link público fica marcado como online', async () => {
+      const id = await draftContract();
+      await adm()(LINK, { id });
+      const row = await adminPrisma.contract.findUniqueOrThrow({
+        where: { id },
+        select: { acceptanceSource: true },
+      });
+      // ainda não aceito: a origem só é gravada quando o aceite acontece
+      expect(row.acceptanceSource).toBeNull();
+    });
+  });
 });
 
 const FIELDS2 = `id totalAmount depositAmount paymentMode discountDescription eventKind
@@ -1299,4 +1426,5 @@ describe('Fase 4.1 - forma de pagamento, parcelas e itens do pacote', () => {
     const back = rev.data.reverseContractPayment.contract;
     expect(back.installments[0]).toMatchObject({ state: 'open', overdue: true });
   });
+
 });

@@ -1168,6 +1168,10 @@ model Contract {
   acceptedVersion      Int?             @map("accepted_version")
   linkGeneratedAt      DateTime?        @map("link_generated_at") @db.Timestamptz(6)
   acceptedAt           DateTime?        @map("accepted_at") @db.Timestamptz(6)
+  /// online (link público), zapsign ou manual (assinado fora do sistema).
+  acceptanceSource     String?          @map("acceptance_source") @db.Text
+  manualSignatureNote  String?          @map("manual_signature_note") @db.Text
+  manualSignatureBy    String?          @map("manual_signature_by") @db.Uuid
   cancelledAt          DateTime?        @map("cancelled_at") @db.Timestamptz(6)
   cancelledBy          String?          @map("cancelled_by") @db.Uuid
   cancelReason         String?          @map("cancel_reason") @db.Text

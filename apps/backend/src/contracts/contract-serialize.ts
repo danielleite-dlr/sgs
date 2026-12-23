@@ -114,6 +114,8 @@ function serialize(c: ContractRow, timezone: string, today: string, depositUnpai
     linkGeneratedAt: c.linkGeneratedAt,
     linkExpiresAt: token?.expiresAt ?? null,
     acceptedAt: c.acceptedAt,
+    acceptanceSource: c.acceptanceSource ?? null,
+    manualSignatureNote: c.manualSignatureNote ?? null,
     acceptance: acc
       ? {
           acceptedName: acc.acceptedName,
