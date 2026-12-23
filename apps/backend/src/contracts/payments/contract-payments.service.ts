@@ -18,6 +18,8 @@ export interface RecordContractPaymentInput {
   contractId: string;
   lines: { method: string; amount: string }[];
   note?: string | null;
+  /** Quando a cliente pagou de verdade; omitido = agora. */
+  paidAt?: string | Date | null;
 }
 
 export interface CancelContractInput {
@@ -54,6 +56,7 @@ export class ContractPaymentsService {
           input.contractId,
           input.lines ?? [],
           input.note,
+          input.paidAt ? new Date(input.paidAt) : null,
         );
         return { contract: await loadContractView(tx, orgId, input.contractId), errors: [] };
       });

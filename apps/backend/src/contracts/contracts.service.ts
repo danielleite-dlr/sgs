@@ -51,6 +51,10 @@ import {
   validateInstallments,
   type DepositKind,
 } from "./domain/contract-math";
+import {
+  BACKDATE_TOO_OLD_MESSAGE,
+  backdateProblem,
+} from "./domain/backdate";
 import { ACCESS_TOKEN_TTL_DAYS, newAccessToken } from "./domain/contract-token";
 
 export interface ContractItemInput {
@@ -662,28 +666,26 @@ function checkManualSignature(
   signedAt: Date,
   note: string | null,
 ): string | null {
-  if (Number.isNaN(signedAt.getTime())) {
+  // A regra do passado é a mesma do pagamento retroativo (domain/backdate).
+  const problema = backdateProblem(signedAt);
+  if (problema === "invalid") {
     throw new ContractError(
       "INVALID_SIGNED_AT",
       "Informe a data em que a cliente assinou.",
       "signedAt",
     );
   }
-  // Margem de um dia: o fuso do navegador pode estar à frente do servidor.
-  if (signedAt.getTime() > Date.now() + 86_400_000) {
+  if (problema === "future") {
     throw new ContractError(
       "SIGNED_AT_IN_FUTURE",
       "A data da assinatura não pode estar no futuro.",
       "signedAt",
     );
   }
-  // Não se compara com a criação do contrato de propósito: é comum a cliente assinar no
-  // papel e o contrato só ser digitado dias depois. O piso existe só para pegar erro de
-  // digitação no ano.
-  if (signedAt.getTime() < Date.now() - 5 * 365 * 86_400_000) {
+  if (problema === "too_old") {
     throw new ContractError(
       "SIGNED_AT_TOO_OLD",
-      "Confira a data: ela está a mais de 5 anos no passado.",
+      BACKDATE_TOO_OLD_MESSAGE,
       "signedAt",
     );
   }

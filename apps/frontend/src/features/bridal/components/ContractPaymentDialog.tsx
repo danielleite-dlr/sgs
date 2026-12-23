@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { DateField } from '@/components/ui/date-field';
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,7 @@ import {
   maskCurrency,
   unmaskCurrency,
 } from '@/features/catalog/utils/currency-mask';
+import { brDateToIso } from '@/features/operations/lib/input-masks';
 import { centsToDecimal, decimalToCents } from '@/features/operations/lib/money';
 import { PAYMENT_METHODS } from '@/features/operations/lib/operations-labels';
 import {
@@ -26,7 +28,7 @@ import {
   type ContractData,
   type RecordContractPaymentResult,
 } from '../api/contracts.api';
-import { contractErrorMessage } from '../lib/contract-labels';
+import { contractErrorMessage, formatDateOnly, todayBr } from '../lib/contract-labels';
 
 const MAX_LINES = 5;
 const brl = (cents: number) => `R$ ${formatCurrencyDisplay(centsToDecimal(cents))}`;
@@ -60,6 +62,7 @@ function PaymentForm({ contract, onClose }: { contract: ContractData; onClose: (
     { method: 'pix', amount: suggested > 0 ? formatCurrencyDisplay(centsToDecimal(suggested)) : '' },
   ]);
   const [note, setNote] = useState('');
+  const [paidOn, setPaidOn] = useState(todayBr);
   const [error, setError] = useState('');
   const [record, { loading }] = useMutation<RecordContractPaymentResult>(
     RecordContractPaymentMutation,
@@ -67,7 +70,11 @@ function PaymentForm({ contract, onClose }: { contract: ContractData; onClose: (
 
   const total = lines.reduce((acc, l) => acc + toCents(l.amount), 0);
   const after = balance - total;
-  const valid = total > 0 && lines.every((l) => toCents(l.amount) > 0);
+  const paidIso = brDateToIso(paidOn);
+  // Hoje mantém a hora de verdade (o backend usa `now`); data passada vira meio-dia local,
+  // para não virar o dia ao converter para UTC.
+  const backdated = !!paidIso && paidIso !== brDateToIso(todayBr());
+  const valid = total > 0 && lines.every((l) => toCents(l.amount) > 0) && !!paidIso;
 
   function setLine(i: number, patch: Partial<Line>) {
     setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
@@ -83,6 +90,7 @@ function PaymentForm({ contract, onClose }: { contract: ContractData; onClose: (
             contractId: contract.id,
             lines: lines.map((l) => ({ method: l.method, amount: unmaskCurrency(l.amount) })),
             note: note.trim() || undefined,
+            paidAt: backdated ? new Date(`${paidIso}T12:00:00`).toISOString() : undefined,
           },
         },
       });
@@ -161,6 +169,29 @@ function PaymentForm({ contract, onClose }: { contract: ContractData; onClose: (
             Adicionar forma de pagamento
           </Button>
         )}
+        <div>
+          <Label htmlFor="cp-paid-at" className="text-xs font-semibold text-neutral-700">
+            Data do pagamento
+          </Label>
+          <DateField
+            id="cp-paid-at"
+            className="mt-xs"
+            value={paidOn}
+            onChange={setPaidOn}
+            data-testid="cp-paid-at"
+          />
+          {backdated && (
+            <p className="mt-xs text-xs text-neutral-600" data-testid="cp-backdated">
+              Lançamento retroativo: o valor entra no caixa de {formatDateOnly(paidIso)}, não
+              no de hoje.
+            </p>
+          )}
+          {!paidIso && (
+            <p className="mt-xs text-xs text-error-600" data-testid="cp-paid-at-error">
+              Informe a data no formato dd/mm/aaaa.
+            </p>
+          )}
+        </div>
         <div>
           <Label htmlFor="cp-note" className="text-xs font-semibold text-neutral-700">
             Observação

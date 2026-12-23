@@ -7,6 +7,8 @@ input RecordContractPaymentInput {
   contractId: UUID!
   lines: [ContractPaymentLineInput!]!
   note: String
+  "Quando a cliente pagou de verdade. Omitido = agora. O caixa segue esta data."
+  paidAt: DateTime
 }
 
 input ReverseContractPaymentInput {

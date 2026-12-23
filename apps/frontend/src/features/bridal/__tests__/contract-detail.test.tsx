@@ -345,6 +345,68 @@ describe('ContractDetailPage', () => {
     ]);
   });
 
+  /**
+   * Pagamento que entrou semanas atrás e só agora é lançado: sem data, o valor cairia no
+   * caixa de hoje e o Financeiro daquele mês ficaria errado nos dois sentidos.
+   */
+  describe('data do pagamento', () => {
+    function payMock(spy: (v: Record<string, unknown>) => void): MockedResponse {
+      return {
+        request: { query: RecordContractPaymentMutation },
+        variableMatcher: (vars: Record<string, unknown>) => {
+          spy(vars);
+          return true;
+        },
+        maxUsageCount: 5,
+        result: {
+          data: {
+            recordContractPayment: {
+              __typename: 'ContractPayload',
+              contract: withTypenames(CONTRACT),
+              errors: [],
+            },
+          },
+        },
+      };
+    }
+
+    it('data passada vai no input e avisa que o caixa é daquele dia', async () => {
+      const spy = vi.fn();
+      renderPage(CONTRACT, [payMock(spy)]);
+      fireEvent.click(await screen.findByRole('button', { name: 'Registrar pagamento' }));
+      fireEvent.change(await screen.findByLabelText('Valor 1'), { target: { value: '100000' } });
+      fireEvent.change(screen.getByTestId('cp-paid-at'), { target: { value: '12/11/2026' } });
+      expect(screen.getByTestId('cp-backdated')).toHaveTextContent(
+        'o valor entra no caixa de 12/11/2026',
+      );
+      fireEvent.click(screen.getByTestId('cp-submit'));
+      await waitFor(() => expect(spy).toHaveBeenCalled());
+      const input = (spy.mock.calls[0][0] as { input: { paidAt?: string } }).input;
+      expect(input.paidAt).toBe(new Date('2026-11-12T12:00:00').toISOString());
+    });
+
+    it('deixando hoje, não manda data: o backend grava a hora de verdade', async () => {
+      const spy = vi.fn();
+      renderPage(CONTRACT, [payMock(spy)]);
+      fireEvent.click(await screen.findByRole('button', { name: 'Registrar pagamento' }));
+      fireEvent.change(await screen.findByLabelText('Valor 1'), { target: { value: '100000' } });
+      expect(screen.queryByTestId('cp-backdated')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('cp-submit'));
+      await waitFor(() => expect(spy).toHaveBeenCalled());
+      const input = (spy.mock.calls[0][0] as { input: { paidAt?: string } }).input;
+      expect(input.paidAt).toBeUndefined();
+    });
+
+    it('data incompleta trava o registro', async () => {
+      renderPage(CONTRACT, []);
+      fireEvent.click(await screen.findByRole('button', { name: 'Registrar pagamento' }));
+      fireEvent.change(await screen.findByLabelText('Valor 1'), { target: { value: '100000' } });
+      fireEvent.change(screen.getByTestId('cp-paid-at'), { target: { value: '12/11' } });
+      expect(screen.getByTestId('cp-paid-at-error')).toBeInTheDocument();
+      expect(screen.getByTestId('cp-submit')).toBeDisabled();
+    });
+  });
+
   it('cancelamento pelo estúdio mostra a prévia de devolução e exige o método', async () => {
     const cancelSpy = vi.fn();
     renderPage(CONTRACT, [

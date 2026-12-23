@@ -145,6 +145,87 @@ describe('Fase 4 - pagamentos do contrato (CONT-01)', () => {
     expect(by).toMatchObject({ pix: '2400.00', cash: '600.00' });
   });
 
+  /**
+   * Pagamento que entrou semanas atrás e só agora é lançado. Sem data, o valor apareceria
+   * como entrada de hoje e o Financeiro do mês passado ficaria errado nos dois sentidos.
+   */
+  describe('data do pagamento (lançamento retroativo)', () => {
+    it('grava a data informada no pagamento e no caixa', async () => {
+      const c = await newContract();
+      const quando = new Date(Date.now() - 30 * 86_400_000);
+      const r = await adm()(PAY, {
+        input: {
+          contractId: c.contractId,
+          lines: [{ method: 'pix', amount: '2400.00' }],
+          paidAt: quando.toISOString(),
+        },
+      });
+      expect(r.data.recordContractPayment.errors).toEqual([]);
+      const pago = await adminPrisma.contractPayment.findFirstOrThrow({
+        where: { contractId: c.contractId },
+      });
+      expect(pago.paidAt.toISOString()).toBe(quando.toISOString());
+      const mov = await adminPrisma.cashMovement.findFirstOrThrow({
+        where: { contractId: c.contractId },
+      });
+      expect(mov.occurredAt.toISOString()).toBe(quando.toISOString());
+    });
+
+    it('o valor entra no Financeiro do dia em que foi pago, não no de hoje', async () => {
+      const c = await newContract();
+      const quando = new Date(Date.now() - 30 * 86_400_000);
+      await adm()(PAY, {
+        input: {
+          contractId: c.contractId,
+          lines: [{ method: 'pix', amount: '2400.00' }],
+          paidAt: quando.toISOString(),
+        },
+      });
+      const hoje = await adm()(SUMMARY, { f: localDay(0), t: localDay(1) });
+      expect(hoje.data.financialSummary.contractBilledTotal).toBe('0.00');
+      const antes = await adm()(SUMMARY, { f: localDay(-31), t: localDay(-29) });
+      expect(antes.data.financialSummary.contractBilledTotal).toBe('2400.00');
+    });
+
+    it('sem data informada o pagamento continua sendo de agora', async () => {
+      const c = await newContract();
+      const antes = Date.now();
+      await pay(c.contractId, [{ method: 'pix', amount: '2400.00' }]);
+      const pago = await adminPrisma.contractPayment.findFirstOrThrow({
+        where: { contractId: c.contractId },
+      });
+      expect(pago.paidAt.getTime()).toBeGreaterThanOrEqual(antes - 1000);
+      expect(pago.paidAt.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+    });
+
+    it('recusa data no futuro e data absurda, e não lança nada', async () => {
+      const c = await newContract();
+      const futuro = await adm()(PAY, {
+        input: {
+          contractId: c.contractId,
+          lines: [{ method: 'pix', amount: '100.00' }],
+          paidAt: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+        },
+      });
+      expect(futuro.data.recordContractPayment.errors[0]).toMatchObject({
+        code: 'PAID_AT_IN_FUTURE',
+        field: 'paidAt',
+      });
+      const velho = await adm()(PAY, {
+        input: {
+          contractId: c.contractId,
+          lines: [{ method: 'pix', amount: '100.00' }],
+          paidAt: new Date(Date.now() - 10 * 365 * 86_400_000).toISOString(),
+        },
+      });
+      expect(velho.data.recordContractPayment.errors[0].code).toBe('PAID_AT_TOO_OLD');
+      const nada = await adminPrisma.contractPayment.findMany({
+        where: { contractId: c.contractId },
+      });
+      expect(nada).toEqual([]);
+    });
+  });
+
   it('estorno por manager cria reversal no ledger e no caixa; segundo estorno é recusado', async () => {
     const c = await newContract();
     await pay(c.contractId, [{ method: 'pix', amount: '2400.00' }]);

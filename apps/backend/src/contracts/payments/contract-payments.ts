@@ -8,6 +8,7 @@ import type { TenantPrismaClient } from '../../database/types';
 import { recordCashMovement, type CashMethod } from '../../financial/cash-ledger';
 import { ContractError } from '../contract-errors';
 import { lockContract } from '../contract-lock';
+import { BACKDATE_TOO_OLD_MESSAGE, backdateProblem } from '../domain/backdate';
 import { computeCancellationSettlement } from '../domain/cancellation-policy';
 
 const MAX_LINES = 5;
@@ -31,6 +32,30 @@ async function ledgerSumCents(tx: TenantPrismaClient, contractId: string): Promi
   return toCents(rows[0]?.s ?? 0);
 }
 
+/**
+ * Data a gravar no pagamento e no caixa. Sem data informada é agora, com a hora de
+ * verdade; com data informada é ela, porque o dinheiro entrou naquele dia — e é por essa
+ * data que o Financeiro e a Previsão enxergam o valor.
+ */
+function resolvePaidAt(paidAt: Date | null | undefined): Date {
+  if (!paidAt) return new Date();
+  const problema = backdateProblem(paidAt);
+  if (problema === 'invalid') {
+    throw new ContractError('INVALID_PAID_AT', 'Informe a data do pagamento.', 'paidAt');
+  }
+  if (problema === 'future') {
+    throw new ContractError(
+      'PAID_AT_IN_FUTURE',
+      'A data do pagamento não pode estar no futuro.',
+      'paidAt',
+    );
+  }
+  if (problema === 'too_old') {
+    throw new ContractError('PAID_AT_TOO_OLD', BACKDATE_TOO_OLD_MESSAGE, 'paidAt');
+  }
+  return paidAt;
+}
+
 export async function recordContractPaymentsTx(
   tx: TenantPrismaClient,
   orgId: string,
@@ -38,6 +63,8 @@ export async function recordContractPaymentsTx(
   contractId: string,
   lines: { method: string; amount: string }[],
   note?: string | null,
+  /** Quando a cliente pagou de verdade; omitido = agora. */
+  paidAt?: Date | null,
 ): Promise<void> {
   if (!lines || lines.length === 0) {
     throw new ContractError('PAYMENT_LINES_REQUIRED', 'Informe ao menos um pagamento.', 'lines');
@@ -78,7 +105,7 @@ export async function recordContractPaymentsTx(
       'amount',
     );
   }
-  const now = new Date();
+  const when = resolvePaidAt(paidAt);
   for (const l of parsed) {
     await tx.contractPayment.create({
       data: {
@@ -87,7 +114,7 @@ export async function recordContractPaymentsTx(
         kind: 'payment',
         method: l.method,
         amount: fromCents(l.cents),
-        paidAt: now,
+        paidAt: when,
         memberId,
         note: note ?? null,
       },
@@ -100,7 +127,9 @@ export async function recordContractPaymentsTx(
       contractId,
       clientId: c.contractor_client_id ?? c.bride_client_id,
       memberId,
-      occurredAt: now,
+      // O caixa acompanha a data do pagamento: dinheiro de novembro não pode aparecer
+      // como entrada de hoje no Financeiro.
+      occurredAt: when,
       note: c.code,
     });
   }
@@ -110,7 +139,11 @@ export async function recordContractPaymentsTx(
     action: 'contract.payment',
     entityType: 'contract',
     entityId: contractId,
-    metadata: { lines: parsed.map((l) => ({ method: l.method, amountCents: l.cents })) },
+    metadata: {
+      lines: parsed.map((l) => ({ method: l.method, amountCents: l.cents })),
+      paidAt: when.toISOString(),
+      backdated: !!paidAt,
+    },
   });
 }
 
