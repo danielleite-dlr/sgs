@@ -405,6 +405,7 @@ Recent decisions affecting current work:
 | 261223-mas | Marcar contrato como assinado fora do sistema: contrato assinado no papel vira `active` com a data informada, sem forjar prova de aceite eletrônico (`contracts.acceptance_source` = online/zapsign/manual + quem marcou); destrava a Previsão de caixa, que só conta contrato ativo | 2026-12-23 | 7732564 | [261223-mas-marcar-contrato-assinado](./quick/261223-mas-marcar-contrato-assinado/) |
 | 261223-sel | Selo de aceite só quando o contrato mudou depois do aceite: "Aguardando aceite" saía de `needsAcceptance` puro (= nunca aceito) e marcava 44 rascunhos; virou "Reaceite pendente" com `acceptedVersion != null` | 2026-12-23 | 6f35efd | [261223-sel-selo-contraditorio](./quick/261223-sel-selo-contraditorio/) |
 | 261223-lot | Marcar vários contratos como assinados pela lista: caixinhas na linha de contrato sem assinatura, uma data para o lote e `markContractsSigned` gravando contrato por contrato (um recusado não derruba o resto, volta em `failures`) | 2026-12-23 | b29dc90 | [261223-lot-marcar-assinados-em-lote](./quick/261223-lot-marcar-assinados-em-lote/) |
+| 261223-dtp | Datar o pagamento recebido em data passada: `paidAt` opcional no registro, levado também para o `occurred_at` do caixa (o Financeiro lê por essa data); regra das datas retroativas unificada em `domain/backdate.ts` com a da assinatura | 2026-12-23 | 040478f | [261223-dtp-data-do-pagamento](./quick/261223-dtp-data-do-pagamento/) |
 
 ## Session Continuity
 
