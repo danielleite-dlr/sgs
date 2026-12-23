@@ -403,6 +403,7 @@ Recent decisions affecting current work:
 | 261222-cpf | Erro no próprio campo em "Dados da contratante" do modal de contrato: CPF, RG, CEP e celulares 2/3 ficam vermelhos com a mensagem embaixo (ao completar o valor ou ao sair do campo), o salvar trava enquanto houver erro e a prévia segue de pé omitindo o campo inválido do patch | 2026-12-22 | a478a0c | [261222-cpf-erro-no-campo-da-contratante](./quick/261222-cpf-erro-no-campo-da-contratante/) |
 | 261223-prv | Abrir o contrato pela Previsão de caixa: a descrição das linhas `contract_installment` e `contract_balance` vira link para `/contratos/:id` (o `refId` do item já é o id do contrato), só para quem tem o módulo `contratos` | 2026-12-23 | 146455a | [261223-prv-abrir-contrato-pela-previsao](./quick/261223-prv-abrir-contrato-pela-previsao/) |
 | 261223-mas | Marcar contrato como assinado fora do sistema: contrato assinado no papel vira `active` com a data informada, sem forjar prova de aceite eletrônico (`contracts.acceptance_source` = online/zapsign/manual + quem marcou); destrava a Previsão de caixa, que só conta contrato ativo | 2026-12-23 | 7732564 | [261223-mas-marcar-contrato-assinado](./quick/261223-mas-marcar-contrato-assinado/) |
+| 261223-sel | Selo de aceite só quando o contrato mudou depois do aceite: "Aguardando aceite" saía de `needsAcceptance` puro (= nunca aceito) e marcava 44 rascunhos; virou "Reaceite pendente" com `acceptedVersion != null` | 2026-12-23 | 6f35efd | [261223-sel-selo-contraditorio](./quick/261223-sel-selo-contraditorio/) |
 
 ## Session Continuity
 
