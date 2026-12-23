@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Plus, Search } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -14,6 +14,7 @@ import { useBridalPermission, useCanWriteContract } from '../bridal-permissions'
 import { ContractsQuery, type ContractsResult } from '../api/contracts.api';
 import { CONTRACT_STATUS_LABEL, derivedBadges, formatDateOnly } from '../lib/contract-labels';
 import { ContractFormDialog } from '../components/ContractFormDialog';
+import { MarkSignedBulkDialog } from '../components/MarkSignedBulkDialog';
 import { ContractIntegrationsTab } from '../components/ContractIntegrationsTab';
 import { ContractSettingsTab } from '../components/ContractSettingsTab';
 
@@ -36,6 +37,13 @@ const FILTERS = [
   { value: 'cancelled', label: 'Cancelados', vars: { status: 'cancelled' } },
 ] as const;
 
+/**
+ * Contrato que ainda não foi assinado por caminho nenhum — é o que a marcação em lote
+ * regulariza. Contrato já ativo tem aceite (link, ZapSign ou marcação) e não entra: a
+ * marcação sobrescreveria um aceite de verdade.
+ */
+const PENDING_SIGN = new Set(['draft', 'awaiting_acceptance']);
+
 /** ?aba=configuracoes e ?aba=integracoes abrem a aba certa direto do link. */
 function tabFromParam(aba: string | null): string {
   if (aba === 'configuracoes') return 'settings';
@@ -54,8 +62,10 @@ export function ContractsPage() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['value']>('all');
   const active = FILTERS.find((f) => f.value === filter)!;
   const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
 
-  const { data, loading, error } = useQuery<ContractsResult>(ContractsQuery, {
+  const { data, loading, error, refetch } = useQuery<ContractsResult>(ContractsQuery, {
     variables: active.vars,
     skip: !canRead,
   });
@@ -70,6 +80,33 @@ export function ContractsPage() {
       ),
     [data, search],
   );
+
+  // A seleção vale para o que está na tela: mudar o filtro ou a busca zera, para ninguém
+  // marcar em lote um contrato que não está mais vendo.
+  useEffect(() => {
+    setSelected(new Set());
+  }, [filter, search]);
+
+  const selectable = useMemo(
+    () => contracts.filter((c) => PENDING_SIGN.has(c.status)),
+    [contracts],
+  );
+  // Intersecção com o que está visível: nunca marca contrato fora da lista atual.
+  const targets = useMemo(
+    () => selectable.filter((c) => selected.has(c.id)).map((c) => ({ id: c.id, code: c.code })),
+    [selectable, selected],
+  );
+  const allChecked = selectable.length > 0 && selectable.every((c) => selected.has(c.id));
+  const someChecked = selectable.some((c) => selected.has(c.id));
+
+  function toggle(id: string, on: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
 
   function closeForm() {
     const next = new URLSearchParams(params);
@@ -111,6 +148,36 @@ export function ContractsPage() {
         ))}
       </div>
 
+      {canWrite && targets.length > 0 && (
+        <div
+          className="flex flex-wrap items-center gap-sm rounded-md border border-primary-200 bg-primary-50 p-sm"
+          data-testid="contract-bulk-bar"
+        >
+          <span className="text-sm font-semibold text-neutral-800">
+            {targets.length === 1
+              ? '1 contrato selecionado'
+              : `${targets.length} contratos selecionados`}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            data-testid="contract-bulk-mark-signed"
+            onClick={() => setBulkOpen(true)}
+          >
+            Marcar como assinados
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-testid="contract-bulk-clear"
+            onClick={() => setSelected(new Set())}
+          >
+            Limpar seleção
+          </Button>
+        </div>
+      )}
+
       {error ? (
         <p className="text-sm text-error-600">Não foi possível carregar os contratos.</p>
       ) : loading ? (
@@ -126,6 +193,26 @@ export function ContractsPage() {
           <table className="w-full text-sm" data-testid="contracts-table">
             <thead>
               <tr className="text-left text-xs text-neutral-500">
+                {canWrite && (
+                  <th className="w-8 p-sm">
+                    {selectable.length > 0 && (
+                      <input
+                        type="checkbox"
+                        aria-label="Selecionar todos os contratos sem assinatura"
+                        data-testid="contract-select-all"
+                        checked={allChecked}
+                        ref={(el) => {
+                          if (el) el.indeterminate = someChecked && !allChecked;
+                        }}
+                        onChange={(e) =>
+                          setSelected(
+                            e.target.checked ? new Set(selectable.map((c) => c.id)) : new Set(),
+                          )
+                        }
+                      />
+                    )}
+                  </th>
+                )}
                 <th className="p-sm">Código</th>
                 <th>Noiva</th>
                 <th>Evento</th>
@@ -144,6 +231,19 @@ export function ContractsPage() {
                   data-testid={`contract-row-${c.id}`}
                   onClick={() => navigate(`/contratos/${c.id}`)}
                 >
+                  {canWrite && (
+                    <td className="p-sm" onClick={(e) => e.stopPropagation()}>
+                      {PENDING_SIGN.has(c.status) && (
+                        <input
+                          type="checkbox"
+                          aria-label={`Selecionar ${c.code}`}
+                          data-testid={`contract-select-${c.id}`}
+                          checked={selected.has(c.id)}
+                          onChange={(e) => toggle(c.id, e.target.checked)}
+                        />
+                      )}
+                    </td>
+                  )}
                   <td className="p-sm font-semibold">
                     <Link to={`/contratos/${c.id}`} onClick={(e) => e.stopPropagation()}>
                       {c.code}
@@ -222,6 +322,21 @@ export function ContractsPage() {
           open
           onOpenChange={(o) => {
             if (!o) closeForm();
+          }}
+        />
+      )}
+      {canWrite && bulkOpen && (
+        <MarkSignedBulkDialog
+          open
+          targets={targets}
+          onOpenChange={(o) => setBulkOpen(o)}
+          onDone={(ids) => {
+            setSelected((prev) => {
+              const next = new Set(prev);
+              for (const id of ids) next.delete(id);
+              return next;
+            });
+            void refetch();
           }}
         />
       )}

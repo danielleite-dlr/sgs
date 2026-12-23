@@ -99,6 +99,13 @@ export function contractErrorMessage(e: { code: string; message: string }): stri
   return CONTRACT_ERROR_MESSAGES[e.code] ?? e.message;
 }
 
+/** dd/mm/aaaa de hoje, no fuso de quem está usando. */
+export function todayBr(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
 /** "2030-06-15" -> "15/06/2030" sem passar por fuso. */
 export function formatDateOnly(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);

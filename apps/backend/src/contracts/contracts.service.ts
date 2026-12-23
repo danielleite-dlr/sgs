@@ -650,6 +650,54 @@ async function syncGroupPackageTx(
   await applyPackageToBrideTx(tx, orgId, groupId, packageId);
 }
 
+/** Limite do lote de marcação manual: acima disso é importação, não correção na tela. */
+const MAX_MARK_SIGNED_BATCH = 200;
+
+/**
+ * Valida a data e a observação de uma marcação manual e devolve a observação limpa.
+ * Vale para o contrato sozinho e para o lote: no lote ela roda uma vez só, para um erro
+ * de data não voltar repetido uma vez por contrato selecionado.
+ */
+function checkManualSignature(
+  signedAt: Date,
+  note: string | null,
+): string | null {
+  if (Number.isNaN(signedAt.getTime())) {
+    throw new ContractError(
+      "INVALID_SIGNED_AT",
+      "Informe a data em que a cliente assinou.",
+      "signedAt",
+    );
+  }
+  // Margem de um dia: o fuso do navegador pode estar à frente do servidor.
+  if (signedAt.getTime() > Date.now() + 86_400_000) {
+    throw new ContractError(
+      "SIGNED_AT_IN_FUTURE",
+      "A data da assinatura não pode estar no futuro.",
+      "signedAt",
+    );
+  }
+  // Não se compara com a criação do contrato de propósito: é comum a cliente assinar no
+  // papel e o contrato só ser digitado dias depois. O piso existe só para pegar erro de
+  // digitação no ano.
+  if (signedAt.getTime() < Date.now() - 5 * 365 * 86_400_000) {
+    throw new ContractError(
+      "SIGNED_AT_TOO_OLD",
+      "Confira a data: ela está a mais de 5 anos no passado.",
+      "signedAt",
+    );
+  }
+  const trimmed = note?.trim() || null;
+  if (trimmed && trimmed.length > 500) {
+    throw new ContractError(
+      "NOTE_TOO_LONG",
+      "A observação deve ter até 500 caracteres.",
+      "note",
+    );
+  }
+  return trimmed;
+}
+
 @Injectable()
 export class ContractsService {
   constructor(
@@ -1380,6 +1428,7 @@ export class ContractsService {
     note: string | null,
   ): Promise<{ contract: ContractView | null; errors: ContractUserError[] }> {
     try {
+      const trimmed = checkManualSignature(signedAt, note);
       return await this.tenant.runWithTenant(orgId, async (tx) => {
         const locked = await lockContract(tx, id);
         if (locked.status === "cancelled") {
@@ -1387,39 +1436,6 @@ export class ContractsService {
             "CONTRACT_CANCELLED",
             "Este contrato está cancelado.",
             "id",
-          );
-        }
-        if (Number.isNaN(signedAt.getTime())) {
-          throw new ContractError(
-            "INVALID_SIGNED_AT",
-            "Informe a data em que a cliente assinou.",
-            "signedAt",
-          );
-        }
-        // Margem de um dia: o fuso do navegador pode estar à frente do servidor.
-        if (signedAt.getTime() > Date.now() + 86_400_000) {
-          throw new ContractError(
-            "SIGNED_AT_IN_FUTURE",
-            "A data da assinatura não pode estar no futuro.",
-            "signedAt",
-          );
-        }
-        // Não se compara com a criação do contrato de propósito: é comum a cliente
-        // assinar no papel e o contrato só ser digitado no sistema dias depois. O piso
-        // existe só para pegar erro de digitação no ano.
-        if (signedAt.getTime() < Date.now() - 5 * 365 * 86_400_000) {
-          throw new ContractError(
-            "SIGNED_AT_TOO_OLD",
-            "Confira a data: ela está a mais de 5 anos no passado.",
-            "signedAt",
-          );
-        }
-        const trimmed = note?.trim() || null;
-        if (trimmed && trimmed.length > 500) {
-          throw new ContractError(
-            "NOTE_TOO_LONG",
-            "A observação deve ter até 500 caracteres.",
-            "note",
           );
         }
         // A versão atual passa a ser a aceita: é o texto que a cliente assinou.
@@ -1453,6 +1469,66 @@ export class ContractsService {
       if (m) return { contract: null, errors: [m] };
       throw e;
     }
+  }
+
+  /**
+   * Marca vários contratos de uma vez, com a mesma data e observação — o caso de quem
+   * começou a usar o sistema já com dezenas de contratos assinados no papel.
+   *
+   * Cada contrato é gravado na sua própria transação: um recusado (cancelado, apagado)
+   * não derruba os outros, volta na lista de recusas com o motivo e o resto é marcado.
+   */
+  async markSignedMany(
+    orgId: string,
+    memberId: string,
+    ids: string[],
+    signedAt: Date,
+    note: string | null,
+  ): Promise<{
+    contracts: ContractView[];
+    failures: { id: string; code: string; message: string }[];
+    errors: ContractUserError[];
+  }> {
+    const unique = [...new Set(ids)];
+    try {
+      if (unique.length === 0) {
+        throw new ContractError(
+          "NO_CONTRACTS_SELECTED",
+          "Selecione ao menos um contrato.",
+          "ids",
+        );
+      }
+      if (unique.length > MAX_MARK_SIGNED_BATCH) {
+        throw new ContractError(
+          "TOO_MANY_CONTRACTS",
+          `Marque no máximo ${MAX_MARK_SIGNED_BATCH} contratos por vez.`,
+          "ids",
+        );
+      }
+      // A data e a observação valem para o lote inteiro: erradas, param aqui, em vez de
+      // voltarem como a mesma recusa repetida em cada contrato.
+      checkManualSignature(signedAt, note);
+    } catch (e) {
+      const m = mapContractError(e);
+      if (m) return { contracts: [], failures: [], errors: [m] };
+      throw e;
+    }
+    const contracts: ContractView[] = [];
+    const failures: { id: string; code: string; message: string }[] = [];
+    for (const id of unique) {
+      const r = await this.markSigned(orgId, memberId, id, signedAt, note);
+      if (r.contract) {
+        contracts.push(r.contract);
+        continue;
+      }
+      const e = r.errors[0];
+      failures.push({
+        id,
+        code: e?.code ?? "UNKNOWN",
+        message: e?.message ?? "Não foi possível marcar este contrato.",
+      });
+    }
+    return { contracts, failures, errors: [] };
   }
 
   readiness(

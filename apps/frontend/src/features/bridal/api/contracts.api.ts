@@ -178,6 +178,27 @@ export const MarkContractSignedMutation = gql`
   }
 `;
 
+export const MarkContractsSignedMutation = gql`
+  ${CONTRACT_FIELDS}
+  mutation MarkContractsSigned($ids: [UUID!]!, $signedAt: DateTime!, $note: String) {
+    markContractsSigned(ids: $ids, signedAt: $signedAt, note: $note) {
+      contracts {
+        ...ContractFields
+      }
+      failures {
+        id
+        code
+        message
+      }
+      errors {
+        code
+        message
+        field
+      }
+    }
+  }
+`;
+
 const SETTINGS_FIELDS = `
   balanceDueDaysBefore
   cancellationClause
@@ -592,6 +613,21 @@ export interface UpdateContractResult {
 export interface MarkContractSignedResult {
   markContractSigned: {
     contract: ContractData | null;
+    errors: UserError[];
+  };
+}
+
+/** Um contrato que o lote recusou; o resto do lote foi marcado assim mesmo. */
+export interface ContractSignFailure {
+  id: string;
+  code: string;
+  message: string;
+}
+
+export interface MarkContractsSignedResult {
+  markContractsSigned: {
+    contracts: ContractData[];
+    failures: ContractSignFailure[];
     errors: UserError[];
   };
 }

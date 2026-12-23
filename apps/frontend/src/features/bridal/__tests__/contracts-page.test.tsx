@@ -9,6 +9,7 @@ import {
   ContractServicesQuery,
   ContractSettingsQuery,
   ContractsQuery,
+  MarkContractsSignedMutation,
 } from '../api/contracts.api';
 import { ContractsPage } from '../pages/ContractsPage';
 import { makeContract, makeSettings, withTypenames } from './contract-fixtures';
@@ -390,6 +391,152 @@ describe('ContractsPage', () => {
     expect(await screen.findByTestId('zapsign-settings')).toBeInTheDocument();
     expect(screen.queryByText('Dados do studio')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Prazo para desistência (dias)')).not.toBeInTheDocument();
+  });
+
+  /**
+   * Quem começou a usar o sistema depois de já vender no papel tem dezenas de contrato
+   * preso em rascunho, e portanto fora da Previsão de caixa. Marcar um por um, abrindo
+   * cada tela, é o que trava a regularização — daí a seleção na própria lista.
+   */
+  describe('marcar em lote como assinados', () => {
+    const RASCUNHO = makeContract({ id: 'ct-d1', code: 'CT-2030-010', status: 'draft' });
+    const AGUARDANDO = makeContract({
+      id: 'ct-d2',
+      code: 'CT-2030-011',
+      status: 'awaiting_acceptance',
+      brideName: 'Duda Reis',
+    });
+
+    it('a caixinha só aparece em contrato sem assinatura', async () => {
+      renderPage([
+        listMock({}, [withTypenames(RASCUNHO), withTypenames(AGUARDANDO), withTypenames(LATE)]),
+      ]);
+      await screen.findByTestId('contracts-table');
+      expect(screen.getByTestId('contract-select-ct-d1')).toBeInTheDocument();
+      expect(screen.getByTestId('contract-select-ct-d2')).toBeInTheDocument();
+      // LATE é `active`: já tem aceite, marcar sobrescreveria prova de verdade
+      expect(screen.queryByTestId('contract-select-ct-late')).not.toBeInTheDocument();
+    });
+
+    it('selecionar todos pega só os sem assinatura e conta na barra', async () => {
+      renderPage([
+        listMock({}, [withTypenames(RASCUNHO), withTypenames(AGUARDANDO), withTypenames(LATE)]),
+      ]);
+      await screen.findByTestId('contracts-table');
+      expect(screen.queryByTestId('contract-bulk-bar')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('contract-select-all'));
+      expect(screen.getByTestId('contract-bulk-bar')).toHaveTextContent(
+        '2 contratos selecionados',
+      );
+      fireEvent.click(screen.getByTestId('contract-bulk-clear'));
+      expect(screen.queryByTestId('contract-bulk-bar')).not.toBeInTheDocument();
+    });
+
+    it('manda os selecionados com a data digitada e recarrega a lista', async () => {
+      const mark: MockedResponse = {
+        request: {
+          query: MarkContractsSignedMutation,
+          variables: {
+            ids: ['ct-d1', 'ct-d2'],
+            signedAt: new Date('2026-11-12T12:00:00').toISOString(),
+            note: 'Assinados em papel antes do sistema.',
+          },
+        },
+        result: {
+          data: {
+            markContractsSigned: {
+              __typename: 'MarkContractsSignedPayload',
+              contracts: [
+                withTypenames({ ...RASCUNHO, status: 'active' }),
+                withTypenames({ ...AGUARDANDO, status: 'active' }),
+              ],
+              failures: [],
+              errors: [],
+            },
+          },
+        },
+      };
+      renderPage([
+        { ...listMock({}, [withTypenames(RASCUNHO), withTypenames(AGUARDANDO)]), maxUsageCount: 5 },
+        mark,
+      ]);
+      await screen.findByTestId('contracts-table');
+      fireEvent.click(screen.getByTestId('contract-select-all'));
+      fireEvent.click(screen.getByTestId('contract-bulk-mark-signed'));
+      expect(await screen.findByTestId('mark-signed-bulk-dialog')).toHaveTextContent(
+        'Marcar 2 contratos como assinados',
+      );
+      fireEvent.change(screen.getByTestId('mark-signed-bulk-date'), {
+        target: { value: '12/11/2026' },
+      });
+      fireEvent.change(screen.getByTestId('mark-signed-bulk-note'), {
+        target: { value: 'Assinados em papel antes do sistema.' },
+      });
+      fireEvent.click(screen.getByTestId('mark-signed-bulk-submit'));
+      // A mutation só casa se os ids e a data forem os digitados; se não casar, sobra erro.
+      await waitFor(() =>
+        expect(screen.queryByTestId('mark-signed-bulk-error')).not.toBeInTheDocument(),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId('mark-signed-bulk-dialog')).not.toBeInTheDocument(),
+      );
+      expect(screen.queryByTestId('contract-bulk-bar')).not.toBeInTheDocument();
+    });
+
+    it('quem ficou de fora aparece pelo código, com o diálogo aberto', async () => {
+      const mark: MockedResponse = {
+        request: {
+          query: MarkContractsSignedMutation,
+          variables: {
+            ids: ['ct-d1', 'ct-d2'],
+            signedAt: new Date('2026-11-12T12:00:00').toISOString(),
+            note: null,
+          },
+        },
+        result: {
+          data: {
+            markContractsSigned: {
+              __typename: 'MarkContractsSignedPayload',
+              contracts: [withTypenames({ ...RASCUNHO, status: 'active' })],
+              failures: [
+                {
+                  __typename: 'ContractSignFailure',
+                  id: 'ct-d2',
+                  code: 'CONTRACT_CANCELLED',
+                  message: 'Este contrato está cancelado.',
+                },
+              ],
+              errors: [],
+            },
+          },
+        },
+      };
+      renderPage([
+        { ...listMock({}, [withTypenames(RASCUNHO), withTypenames(AGUARDANDO)]), maxUsageCount: 5 },
+        mark,
+      ]);
+      await screen.findByTestId('contracts-table');
+      fireEvent.click(screen.getByTestId('contract-select-all'));
+      fireEvent.click(screen.getByTestId('contract-bulk-mark-signed'));
+      await screen.findByTestId('mark-signed-bulk-dialog');
+      fireEvent.change(screen.getByTestId('mark-signed-bulk-date'), {
+        target: { value: '12/11/2026' },
+      });
+      fireEvent.click(screen.getByTestId('mark-signed-bulk-submit'));
+      const aviso = await screen.findByTestId('mark-signed-bulk-failures');
+      expect(aviso).toHaveTextContent('CT-2030-011');
+      expect(aviso).toHaveTextContent('Este contrato está cancelado.');
+      // o diálogo não fecha sozinho: senão a pessoa acha que marcou os dois
+      expect(screen.getByTestId('mark-signed-bulk-dialog')).toBeInTheDocument();
+    });
+
+    it('sem contract.write não há caixinha nenhuma', async () => {
+      useAuthStore.setState({ roleName: 'PROFESSIONAL', permissions: ['contract.read'] });
+      renderPage([listMock({}, [withTypenames(RASCUNHO)])]);
+      await screen.findByTestId('contracts-table');
+      expect(screen.queryByTestId('contract-select-all')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('contract-select-ct-d1')).not.toBeInTheDocument();
+    });
   });
 
   it('lista mostra o nome da noiva em caixa normal (UX-16)', async () => {

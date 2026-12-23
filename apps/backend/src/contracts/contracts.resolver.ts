@@ -98,6 +98,26 @@ export class ContractsResolver {
     );
   }
 
+  // O mesmo caminho em lote: quem assinou no papel costuma ter uma pilha de contrato
+  // para regularizar de uma vez, não um.
+  @Mutation('markContractsSigned')
+  @RequireAccess('criar-contrato')
+  @RequirePermission(PERMISSIONS.CONTRACT_WRITE)
+  markContractsSigned(
+    @CurrentTenant() tenant: TenantContext,
+    @Args('ids') ids: string[],
+    @Args('signedAt') signedAt: Date,
+    @Args('note') note?: string,
+  ) {
+    return this.contracts.markSignedMany(
+      tenant.organizationId,
+      tenant.memberId,
+      ids,
+      new Date(signedAt),
+      note ?? null,
+    );
+  }
+
   @Query('contractSettings')
   @RequireAccess('NOIVAS_CONTRATOS')
   @RequirePermission(PERMISSIONS.CONTRACT_READ)

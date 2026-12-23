@@ -35,6 +35,13 @@ const MARK_SIGNED = `mutation($id: UUID!, $signedAt: DateTime!, $note: String) {
     errors { code message field }
   }
 }`;
+const MARK_MANY = `mutation($ids: [UUID!]!, $signedAt: DateTime!, $note: String) {
+  markContractsSigned(ids: $ids, signedAt: $signedAt, note: $note) {
+    contracts { id status acceptedAt acceptanceSource manualSignatureNote needsAcceptance }
+    failures { id code message }
+    errors { code message field }
+  }
+}`;
 
 /** YYYY-MM-DD de hoje + n dias no fuso de São Paulo (fuso padrão das orgs de teste). */
 function localDay(offsetDays: number): string {
@@ -1221,6 +1228,114 @@ describe('Fase 4 - núcleo do contrato da noiva', () => {
       });
       // ainda não aceito: a origem só é gravada quando o aceite acontece
       expect(row.acceptanceSource).toBeNull();
+    });
+
+    describe('em lote, pela seleção da lista', () => {
+      it('marca todos os selecionados com a mesma data', async () => {
+        const ids = [await draftContract(), await draftContract(), await draftContract()];
+        const signedAt = new Date(Date.now() - 20 * 86_400_000);
+        const r = await adm()(MARK_MANY, {
+          ids,
+          signedAt: signedAt.toISOString(),
+          note: 'Assinados em papel antes do sistema.',
+        });
+        const p = r.data.markContractsSigned;
+        expect(p.errors).toEqual([]);
+        expect(p.failures).toEqual([]);
+        expect(p.contracts).toHaveLength(3);
+        for (const c of p.contracts) {
+          expect(c.status).toBe('active');
+          expect(c.acceptanceSource).toBe('manual');
+          expect(c.needsAcceptance).toBe(false);
+          expect(new Date(c.acceptedAt).toISOString()).toBe(signedAt.toISOString());
+          expect(c.manualSignatureNote).toBe('Assinados em papel antes do sistema.');
+        }
+      });
+
+      it('um recusado no meio não derruba o resto do lote', async () => {
+        const bom1 = await draftContract();
+        const ruim = await draftContract();
+        const bom2 = await draftContract();
+        await adminPrisma.contract.update({
+          where: { id: ruim },
+          data: { status: 'cancelled', cancelledAt: new Date() },
+        });
+        const r = await adm()(MARK_MANY, {
+          ids: [bom1, ruim, bom2],
+          signedAt: new Date().toISOString(),
+          note: null,
+        });
+        const p = r.data.markContractsSigned;
+        expect(p.errors).toEqual([]);
+        expect(p.contracts.map((c: { id: string }) => c.id).sort()).toEqual(
+          [bom1, bom2].sort(),
+        );
+        expect(p.failures).toEqual([
+          { id: ruim, code: 'CONTRACT_CANCELLED', message: expect.any(String) },
+        ]);
+        // os dois bons ficaram ativos de verdade
+        const rows = await adminPrisma.contract.findMany({
+          where: { id: { in: [bom1, bom2] } },
+          select: { status: true },
+        });
+        expect(rows.map((x) => x.status)).toEqual(['active', 'active']);
+      });
+
+      it('contrato inexistente volta como recusa, não como erro do lote', async () => {
+        const bom = await draftContract();
+        const sumido = '00000000-0000-4000-8000-000000000000';
+        const r = await adm()(MARK_MANY, {
+          ids: [bom, sumido],
+          signedAt: new Date().toISOString(),
+          note: null,
+        });
+        const p = r.data.markContractsSigned;
+        expect(p.errors).toEqual([]);
+        expect(p.contracts).toHaveLength(1);
+        expect(p.failures[0]).toMatchObject({ id: sumido, code: 'NOT_FOUND' });
+      });
+
+      it('id repetido na seleção conta uma vez só', async () => {
+        const id = await draftContract();
+        const r = await adm()(MARK_MANY, {
+          ids: [id, id, id],
+          signedAt: new Date().toISOString(),
+          note: null,
+        });
+        const p = r.data.markContractsSigned;
+        expect(p.contracts).toHaveLength(1);
+        expect(p.failures).toEqual([]);
+      });
+
+      it('data errada para o lote inteiro para antes de marcar qualquer um', async () => {
+        const id = await draftContract();
+        const r = await adm()(MARK_MANY, {
+          ids: [id],
+          signedAt: new Date(Date.now() + 10 * 86_400_000).toISOString(),
+          note: null,
+        });
+        const p = r.data.markContractsSigned;
+        // um erro só, não um por contrato
+        expect(p.errors).toEqual([
+          { code: 'SIGNED_AT_IN_FUTURE', message: expect.any(String), field: 'signedAt' },
+        ]);
+        expect(p.contracts).toEqual([]);
+        expect(p.failures).toEqual([]);
+        const row = await adminPrisma.contract.findUniqueOrThrow({
+          where: { id },
+          select: { status: true },
+        });
+        expect(row.status).toBe('draft');
+      });
+
+      it('seleção vazia é recusada', async () => {
+        const r = await adm()(MARK_MANY, {
+          ids: [],
+          signedAt: new Date().toISOString(),
+          note: null,
+        });
+        expect(r.data.markContractsSigned.errors[0].code).toBe('NO_CONTRACTS_SELECTED');
+      });
     });
   });
 });

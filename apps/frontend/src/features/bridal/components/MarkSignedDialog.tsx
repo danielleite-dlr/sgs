@@ -18,14 +18,7 @@ import {
   MarkContractSignedMutation,
   type MarkContractSignedResult,
 } from '../api/contracts.api';
-import { contractErrorMessage } from '../lib/contract-labels';
-
-/** dd/mm/aaaa de hoje, no fuso de quem está usando. */
-function todayBr(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
-}
+import { contractErrorMessage, todayBr } from '../lib/contract-labels';
 
 /**
  * Marca um contrato como assinado fora do sistema — papel, PDF por WhatsApp, o que for.

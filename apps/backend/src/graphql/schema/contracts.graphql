@@ -336,6 +336,22 @@ type ContractPayload {
   errors: [UserError!]!
 }
 
+"Um contrato que o lote não conseguiu marcar, com o motivo."
+type ContractSignFailure {
+  id: UUID!
+  code: String!
+  message: String!
+}
+
+type MarkContractsSignedPayload {
+  "Os contratos marcados, já atualizados."
+  contracts: [Contract!]!
+  "Os que foram recusados, um por contrato. O resto do lote foi marcado assim mesmo."
+  failures: [ContractSignFailure!]!
+  "Erro do lote inteiro (nenhum selecionado, lote grande demais, data ou observação inválida)."
+  errors: [UserError!]!
+}
+
 type ContractLinkPayload {
   url: String
   expiresAt: DateTime
@@ -377,6 +393,18 @@ extend type Mutation {
     signedAt: DateTime!
     note: String
   ): ContractPayload!
+
+  """
+  Marca vários contratos como assinados fora do sistema, com a mesma data e observação.
+  Para quem começou a usar o sistema já com uma pilha de contrato assinado no papel.
+  Cada contrato é gravado por conta própria: um recusado não derruba os outros.
+  """
+  markContractsSigned(
+    ids: [UUID!]!
+    "Data em que as clientes assinaram; a mesma para todo o lote"
+    signedAt: DateTime!
+    note: String
+  ): MarkContractsSignedPayload!
 }
 
 # ===== Fase 16: assinatura eletrônica (ZapSign) =====
