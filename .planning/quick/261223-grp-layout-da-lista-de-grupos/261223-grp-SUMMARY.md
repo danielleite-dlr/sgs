@@ -50,7 +50,7 @@ busca voltando o intervalo para a primeira página.
 - `npx vitest run` (frontend completo) → **213 arquivos, 1624 testes** (eram 1619)
 - `npx tsc --noEmit -p tsconfig.json` → limpo
 - `npx eslint src/features/bridal --max-warnings 0` → limpo
-- `npx playwright test --timeout 120000` → ver linha do STATE
+- `npx playwright test --timeout 120000` (e2e completo) → **94/94**, 24,1 min
 
 ## O que não entrou
 
