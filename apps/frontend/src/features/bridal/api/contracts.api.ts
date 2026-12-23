@@ -103,6 +103,18 @@ export const ContractsQuery = gql`
   }
 `;
 
+/** Números do topo da lista: não seguem o filtro da tela, são o retrato do todo. */
+export const ContractsSummaryQuery = gql`
+  query ContractsSummary {
+    contractsSummary {
+      total
+      active
+      awaitingSignature
+      receivable
+    }
+  }
+`;
+
 export const ContractQuery = gql`
   ${CONTRACT_FIELDS}
   query Contract($id: UUID!) {
@@ -591,6 +603,15 @@ export interface ContractData {
   cancelReason: string | null;
   cancelledByParty: string | null;
   createdAt: string;
+}
+
+export interface ContractsSummaryResult {
+  contractsSummary: {
+    total: number;
+    active: number;
+    awaitingSignature: number;
+    receivable: string;
+  };
 }
 
 export interface ContractPayloadResult {

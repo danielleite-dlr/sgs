@@ -9,6 +9,7 @@ import {
   ContractServicesQuery,
   ContractSettingsQuery,
   ContractsQuery,
+  ContractsSummaryQuery,
   MarkContractsSignedMutation,
 } from '../api/contracts.api';
 import { ContractsPage } from '../pages/ContractsPage';
@@ -30,9 +31,27 @@ const PENDING = makeContract({
   paid: '0.00',
 });
 
+/** Os números do topo vêm de consulta própria, então toda renderização precisa deles. */
+const summaryMock = (over: Partial<Record<string, number | string>> = {}): MockedResponse => ({
+  request: { query: ContractsSummaryQuery },
+  maxUsageCount: 10,
+  result: {
+    data: {
+      contractsSummary: {
+        __typename: 'ContractsSummary',
+        total: 2,
+        active: 1,
+        awaitingSignature: 1,
+        receivable: '1000.00',
+        ...over,
+      },
+    },
+  },
+});
+
 function renderPage(mocks: MockedResponse[], url = '/contratos') {
   return render(
-    <MockedProvider mocks={mocks}>
+    <MockedProvider mocks={[summaryMock(), ...mocks]}>
       <MemoryRouter initialEntries={[url]}>
         <ContractsPage />
       </MemoryRouter>
@@ -536,6 +555,108 @@ describe('ContractsPage', () => {
       await screen.findByTestId('contracts-table');
       expect(screen.queryByTestId('contract-select-all')).not.toBeInTheDocument();
       expect(screen.queryByTestId('contract-select-ct-d1')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('layout da lista', () => {
+    it('os cartões do topo trazem os números do resumo', async () => {
+      renderPage([listMock({}, [withTypenames(LATE), withTypenames(PENDING)])]);
+      await screen.findByTestId('contracts-table');
+      expect(screen.getByTestId('contracts-kpi-total')).toHaveTextContent('2');
+      expect(screen.getByTestId('contracts-kpi-active')).toHaveTextContent('1');
+      expect(screen.getByTestId('contracts-kpi-awaiting')).toHaveTextContent('1');
+      expect(screen.getByTestId('contracts-kpi-receivable')).toHaveTextContent('R$ 1.000,00');
+    });
+
+    /**
+     * Os cartões são o retrato do todo: se encolhessem junto com o filtro, "Total de
+     * contratos" passaria a significar "total do filtro", que é outra coisa.
+     */
+    it('os cartões não mudam quando o filtro muda', async () => {
+      renderPage([
+        listMock({}, [withTypenames(LATE), withTypenames(PENDING)]),
+        listMock({ derived: 'overdue' }, [withTypenames(LATE)]),
+      ]);
+      await screen.findByText('Bia Lima');
+      fireEvent.click(screen.getByTestId('contract-filter-overdue'));
+      await waitFor(() => expect(screen.queryByText('Bia Lima')).not.toBeInTheDocument());
+      expect(screen.getByTestId('contracts-kpi-total')).toHaveTextContent('2');
+    });
+
+    it('o código fica embaixo do nome da noiva, não em coluna própria', async () => {
+      renderPage([listMock({}, [withTypenames(PENDING)])]);
+      const table = await screen.findByTestId('contracts-table');
+      const linha = within(table).getByTestId('contract-row-ct-pend');
+      expect(linha).toHaveTextContent('Bia Lima');
+      expect(linha).toHaveTextContent('CT-2030-002');
+      // o cabeçalho perdeu a coluna Código
+      expect(within(table).queryByRole('columnheader', { name: 'Código' })).toBeNull();
+    });
+
+    it('pagina de 10 em 10 e diz o intervalo', async () => {
+      const muitos = Array.from({ length: 12 }, (_, i) =>
+        withTypenames(
+          makeContract({
+            id: `ct-${i}`,
+            code: `CT-2030-1${String(i).padStart(2, '0')}`,
+            brideName: `Noiva ${i}`,
+          }),
+        ),
+      );
+      renderPage([listMock({}, muitos)]);
+      await screen.findByTestId('contracts-table');
+      expect(screen.getByTestId('contracts-range')).toHaveTextContent(
+        'Mostrando 1–10 de 12 contratos',
+      );
+      expect(screen.getByText('Noiva 0')).toBeInTheDocument();
+      expect(screen.queryByText('Noiva 11')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('contracts-next'));
+      expect(screen.getByTestId('contracts-range')).toHaveTextContent(
+        'Mostrando 11–12 de 12 contratos',
+      );
+      expect(screen.getByText('Noiva 11')).toBeInTheDocument();
+      expect(screen.queryByText('Noiva 0')).not.toBeInTheDocument();
+      expect(screen.getByTestId('contracts-page')).toHaveTextContent('Página 2 de 2');
+    });
+
+    it('uma página só não mostra os botões de navegar', async () => {
+      renderPage([listMock({}, [withTypenames(PENDING)])]);
+      await screen.findByTestId('contracts-table');
+      expect(screen.getByTestId('contracts-range')).toHaveTextContent(
+        'Mostrando 1–1 de 1 contrato',
+      );
+      expect(screen.queryByTestId('contracts-next')).not.toBeInTheDocument();
+    });
+
+    /**
+     * Com 44 rascunhos em 5 páginas, marcar de 10 em 10 seria o trabalho que a seleção em
+     * lote veio tirar — por isso a barra oferece esticar para a lista inteira.
+     */
+    it('a caixinha do cabeçalho marca a página; a barra estica para a lista toda', async () => {
+      const rascunhos = Array.from({ length: 12 }, (_, i) =>
+        withTypenames(
+          makeContract({
+            id: `ct-d${i}`,
+            code: `CT-2030-2${String(i).padStart(2, '0')}`,
+            brideName: `Rascunho ${i}`,
+            status: 'draft',
+          }),
+        ),
+      );
+      renderPage([listMock({}, rascunhos)]);
+      await screen.findByTestId('contracts-table');
+      fireEvent.click(screen.getByTestId('contract-select-all'));
+      expect(screen.getByTestId('contract-bulk-bar')).toHaveTextContent(
+        '10 contratos selecionados',
+      );
+
+      fireEvent.click(screen.getByTestId('contract-bulk-select-all'));
+      expect(screen.getByTestId('contract-bulk-bar')).toHaveTextContent(
+        '12 contratos selecionados',
+      );
+      // marcados todos, o convite some
+      expect(screen.queryByTestId('contract-bulk-select-all')).not.toBeInTheDocument();
     });
   });
 

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { Injectable } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import { syncContractCoverageTx } from "../bridal/bridal-coverage";
 import { applyPackageToBrideTx } from "../bridal/bridal-package";
 import { mapBridalError } from "../bridal/bridal-errors";
@@ -1549,6 +1550,53 @@ export class ContractsService {
     return this.tenant.runWithTenant(orgId, (tx) =>
       loadContractView(tx, orgId, id),
     );
+  }
+
+  /**
+   * Números do topo da lista. Em SQL e não sobre `list`, porque `list` carrega o texto
+   * inteiro de cada contrato — caro para só contar linhas e somar saldo.
+   *
+   * "A receber" conta só contrato ativo, a mesma base da Previsão de caixa: contrato que
+   * ninguém assinou ainda não é dinheiro contratado.
+   */
+  summary(orgId: string): Promise<{
+    total: number;
+    active: number;
+    awaitingSignature: number;
+    receivable: string;
+  }> {
+    return this.tenant.runWithTenant(orgId, async (tx) => {
+      const rows = await tx.$queryRaw<
+        {
+          total: bigint;
+          active: bigint;
+          awaiting: bigint;
+          receivable: Prisma.Decimal | null;
+        }[]
+      >`
+        SELECT
+          count(*) FILTER (WHERE c.status <> 'cancelled')                           AS total,
+          count(*) FILTER (WHERE c.status = 'active')                               AS active,
+          count(*) FILTER (WHERE c.status IN ('draft', 'awaiting_acceptance'))      AS awaiting,
+          COALESCE(
+            SUM(GREATEST(c.total_amount - COALESCE(p.paid, 0), 0))
+              FILTER (WHERE c.status = 'active'),
+            0
+          ) AS receivable
+        FROM contracts c
+        LEFT JOIN (
+          SELECT contract_id, SUM(amount) AS paid
+            FROM contract_payments
+           GROUP BY contract_id
+        ) p ON p.contract_id = c.id`;
+      const r = rows[0];
+      return {
+        total: Number(r?.total ?? 0),
+        active: Number(r?.active ?? 0),
+        awaitingSignature: Number(r?.awaiting ?? 0),
+        receivable: fromCents(toCents(r?.receivable ?? 0)),
+      };
+    });
   }
 
   list(

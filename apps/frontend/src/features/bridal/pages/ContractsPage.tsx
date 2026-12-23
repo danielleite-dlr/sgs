@@ -1,17 +1,31 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@apollo/client';
-import { Plus, Search } from 'lucide-react';
+import { CheckCircle2, Clock, FolderOpen, Plus, Search, Wallet } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import { toDisplayName } from '@/lib/format-name';
 import { matchesNameOrPhone } from '@/lib/search-text';
+import { cn } from '@/lib/utils';
 import { useBridalPermission, useCanWriteContract } from '../bridal-permissions';
-import { ContractsQuery, type ContractsResult } from '../api/contracts.api';
+import {
+  ContractsQuery,
+  ContractsSummaryQuery,
+  type ContractsResult,
+  type ContractsSummaryResult,
+} from '../api/contracts.api';
 import { CONTRACT_STATUS_LABEL, derivedBadges, formatDateOnly } from '../lib/contract-labels';
 import { ContractFormDialog } from '../components/ContractFormDialog';
 import { MarkSignedBulkDialog } from '../components/MarkSignedBulkDialog';
@@ -19,6 +33,12 @@ import { ContractIntegrationsTab } from '../components/ContractIntegrationsTab';
 import { ContractSettingsTab } from '../components/ContractSettingsTab';
 
 const brl = (v: string) => `R$ ${formatCurrencyDisplay(v)}`;
+
+/** Mesmo cartão do painel Comercial, para os dois topos lerem igual. */
+const CARD = 'rounded-lg border border-neutral-200 bg-white p-md';
+
+/** Dez por página: é o que cabe sem a lista rolar junto com os cartões e os filtros. */
+const PAGE_SIZE = 10;
 
 const FILTERS = [
   { value: 'all', label: 'Todos', vars: {} },
@@ -51,6 +71,32 @@ function tabFromParam(aba: string | null): string {
   return 'contracts';
 }
 
+function SummaryCard({
+  icon,
+  tone,
+  label,
+  value,
+  testId,
+}: {
+  icon: ReactNode;
+  tone: string;
+  label: string;
+  value: ReactNode;
+  testId: string;
+}) {
+  return (
+    <div className={cn(CARD, 'flex items-start justify-between gap-sm')} data-testid={testId}>
+      <div className="min-w-0">
+        <p className="text-overline uppercase text-neutral-500">{label}</p>
+        <p className="mt-xs text-xl font-bold tabular-nums text-neutral-900">{value}</p>
+      </div>
+      <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', tone)}>
+        {icon}
+      </span>
+    </div>
+  );
+}
+
 export function ContractsPage() {
   const canRead = useBridalPermission('contract.read');
   const canWrite = useCanWriteContract();
@@ -64,11 +110,18 @@ export function ContractsPage() {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [page, setPage] = useState(1);
 
   const { data, loading, error, refetch } = useQuery<ContractsResult>(ContractsQuery, {
     variables: active.vars,
     skip: !canRead,
   });
+  const { data: summaryData, refetch: refetchSummary } = useQuery<ContractsSummaryResult>(
+    ContractsSummaryQuery,
+    { skip: !canRead },
+  );
+  const summary = summaryData?.contractsSummary;
+
   const contracts = useMemo(
     () =>
       (data?.contracts ?? []).filter((c) =>
@@ -81,29 +134,49 @@ export function ContractsPage() {
     [data, search],
   );
 
-  // A seleção vale para o que está na tela: mudar o filtro ou a busca zera, para ninguém
-  // marcar em lote um contrato que não está mais vendo.
+  // A seleção e a página valem para o que está na tela: mudar o filtro ou a busca zera as
+  // duas, para ninguém marcar em lote um contrato que não está mais vendo.
   useEffect(() => {
     setSelected(new Set());
+    setPage(1);
   }, [filter, search]);
 
+  const pageCount = Math.max(1, Math.ceil(contracts.length / PAGE_SIZE));
+  const current = Math.min(page, pageCount);
+  const from = (current - 1) * PAGE_SIZE;
+  const rows = contracts.slice(from, from + PAGE_SIZE);
+
+  // Selecionáveis da lista inteira e só da página: a caixinha do cabeçalho marca a página
+  // e a barra oferece esticar para o resto. Com 44 rascunhos, marcar de 10 em 10 seria
+  // justamente o trabalho que a seleção em lote veio tirar.
   const selectable = useMemo(
     () => contracts.filter((c) => PENDING_SIGN.has(c.status)),
     [contracts],
   );
-  // Intersecção com o que está visível: nunca marca contrato fora da lista atual.
+  const pageSelectable = rows.filter((c) => PENDING_SIGN.has(c.status));
   const targets = useMemo(
     () => selectable.filter((c) => selected.has(c.id)).map((c) => ({ id: c.id, code: c.code })),
     [selectable, selected],
   );
-  const allChecked = selectable.length > 0 && selectable.every((c) => selected.has(c.id));
-  const someChecked = selectable.some((c) => selected.has(c.id));
+  const pageChecked = pageSelectable.length > 0 && pageSelectable.every((c) => selected.has(c.id));
+  const pageSome = pageSelectable.some((c) => selected.has(c.id));
 
   function toggle(id: string, on: boolean) {
     setSelected((prev) => {
       const next = new Set(prev);
       if (on) next.add(id);
       else next.delete(id);
+      return next;
+    });
+  }
+
+  function togglePage(on: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const c of pageSelectable) {
+        if (on) next.add(c.id);
+        else next.delete(c.id);
+      }
       return next;
     });
   }
@@ -115,8 +188,43 @@ export function ContractsPage() {
     setParams(next, { replace: true });
   }
 
+  const cards = (
+    <div className="grid grid-cols-1 gap-md sm:grid-cols-2 lg:grid-cols-4">
+      <SummaryCard
+        testId="contracts-kpi-total"
+        label="Total de contratos"
+        value={summary ? summary.total : '—'}
+        icon={<FolderOpen className="h-4 w-4" aria-hidden />}
+        tone="bg-neutral-100 text-neutral-700"
+      />
+      <SummaryCard
+        testId="contracts-kpi-active"
+        label="Ativos"
+        value={summary ? summary.active : '—'}
+        icon={<CheckCircle2 className="h-4 w-4" aria-hidden />}
+        tone="bg-success-50 text-success-700"
+      />
+      <SummaryCard
+        testId="contracts-kpi-awaiting"
+        label="Aguardando assinatura"
+        value={summary ? summary.awaitingSignature : '—'}
+        icon={<Clock className="h-4 w-4" aria-hidden />}
+        tone="bg-warning-50 text-warning-700"
+      />
+      <SummaryCard
+        testId="contracts-kpi-receivable"
+        label="Saldo a receber"
+        value={summary ? brl(summary.receivable) : '—'}
+        icon={<Wallet className="h-4 w-4" aria-hidden />}
+        tone="bg-primary-50 text-primary-700"
+      />
+    </div>
+  );
+
   const list = (
     <div className="flex flex-col gap-md">
+      {cards}
+
       <div className="relative max-w-md">
         <Search
           aria-hidden
@@ -158,6 +266,17 @@ export function ContractsPage() {
               ? '1 contrato selecionado'
               : `${targets.length} contratos selecionados`}
           </span>
+          {targets.length < selectable.length && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              data-testid="contract-bulk-select-all"
+              onClick={() => setSelected(new Set(selectable.map((c) => c.id)))}
+            >
+              Selecionar os {selectable.length} sem assinatura
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"
@@ -189,50 +308,44 @@ export function ContractsPage() {
             : 'Nenhum contrato encontrado.'}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-neutral-200 bg-white">
-          <table className="w-full text-sm" data-testid="contracts-table">
-            <thead>
-              <tr className="text-left text-xs text-neutral-500">
+        <div className="rounded-lg border border-neutral-200 bg-white">
+          <Table data-testid="contracts-table">
+            <TableHeader>
+              <TableRow>
                 {canWrite && (
-                  <th className="w-8 p-sm">
-                    {selectable.length > 0 && (
+                  <TableHead className="w-8">
+                    {pageSelectable.length > 0 && (
                       <input
                         type="checkbox"
-                        aria-label="Selecionar todos os contratos sem assinatura"
+                        aria-label="Selecionar os contratos sem assinatura desta página"
                         data-testid="contract-select-all"
-                        checked={allChecked}
+                        checked={pageChecked}
                         ref={(el) => {
-                          if (el) el.indeterminate = someChecked && !allChecked;
+                          if (el) el.indeterminate = pageSome && !pageChecked;
                         }}
-                        onChange={(e) =>
-                          setSelected(
-                            e.target.checked ? new Set(selectable.map((c) => c.id)) : new Set(),
-                          )
-                        }
+                        onChange={(e) => togglePage(e.target.checked)}
                       />
                     )}
-                  </th>
+                  </TableHead>
                 )}
-                <th className="p-sm">Código</th>
-                <th>Noiva</th>
-                <th>Evento</th>
-                <th className="text-right">Total</th>
-                <th className="text-right">Pago</th>
-                <th className="text-right">Saldo</th>
-                <th>Prazo</th>
-                <th className="pr-sm">Situação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {contracts.map((c) => (
-                <tr
+                <TableHead>Noiva</TableHead>
+                <TableHead>Data do evento</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="text-right">Pago</TableHead>
+                <TableHead className="text-right">Prazo / saldo</TableHead>
+                <TableHead>Situação</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((c) => (
+                <TableRow
                   key={c.id}
-                  className="cursor-pointer border-t border-neutral-100 hover:bg-neutral-50"
+                  className="cursor-pointer"
                   data-testid={`contract-row-${c.id}`}
                   onClick={() => navigate(`/contratos/${c.id}`)}
                 >
                   {canWrite && (
-                    <td className="p-sm" onClick={(e) => e.stopPropagation()}>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
                       {PENDING_SIGN.has(c.status) && (
                         <input
                           type="checkbox"
@@ -242,21 +355,37 @@ export function ContractsPage() {
                           onChange={(e) => toggle(c.id, e.target.checked)}
                         />
                       )}
-                    </td>
+                    </TableCell>
                   )}
-                  <td className="p-sm font-semibold">
-                    <Link to={`/contratos/${c.id}`} onClick={(e) => e.stopPropagation()}>
-                      {c.code}
+                  <TableCell>
+                    <Link
+                      to={`/contratos/${c.id}`}
+                      className="font-semibold text-neutral-900"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {toDisplayName(c.brideName)}
                     </Link>
-                  </td>
-                  <td>{toDisplayName(c.brideName)}</td>
-                  <td>{formatDateOnly(c.eventDate)}</td>
-                  <td className="text-right">{brl(c.totalAmount)}</td>
-                  <td className="text-right">{brl(c.paid)}</td>
-                  <td className="text-right">{brl(c.balance)}</td>
-                  <td>{formatDateOnly(c.balanceDueDate)}</td>
-                  <td className="pr-sm">
-                    <div className="flex flex-wrap gap-xs py-xs">
+                    {/* O código é como o contrato é chamado no resto do sistema — recibo,
+                        recusa do lote, conversa com a cliente: sai da coluna, não da tela. */}
+                    <span className="block text-xs text-neutral-500">{c.code}</span>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">{formatDateOnly(c.eventDate)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right tabular-nums">
+                    {brl(c.totalAmount)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right tabular-nums">
+                    {brl(c.paid)}
+                  </TableCell>
+                  {/* Prazo e saldo na mesma célula: a pergunta é sempre "quanto falta e
+                      até quando", e separados em duas colunas forçam ler de novo. */}
+                  <TableCell className="whitespace-nowrap text-right tabular-nums">
+                    <span className="block text-xs text-neutral-500">
+                      {formatDateOnly(c.balanceDueDate)}
+                    </span>
+                    <span className="block font-semibold text-neutral-900">{brl(c.balance)}</span>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-xs">
                       <Badge variant="outline">{CONTRACT_STATUS_LABEL[c.status] ?? c.status}</Badge>
                       {derivedBadges(c).map((b) => (
                         <Badge key={b.label} variant={b.tone}>
@@ -264,11 +393,45 @@ export function ContractsPage() {
                         </Badge>
                       ))}
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
+
+          <div className="flex flex-wrap items-center justify-between gap-sm border-t border-neutral-200 p-sm">
+            <p className="text-xs text-neutral-600" data-testid="contracts-range">
+              Mostrando {from + 1}–{from + rows.length} de {contracts.length}{' '}
+              {contracts.length === 1 ? 'contrato' : 'contratos'}
+            </p>
+            {pageCount > 1 && (
+              <div className="flex items-center gap-xs">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={current === 1}
+                  data-testid="contracts-prev"
+                  onClick={() => setPage(current - 1)}
+                >
+                  Anterior
+                </Button>
+                <span className="text-xs text-neutral-600" data-testid="contracts-page">
+                  Página {current} de {pageCount}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={current === pageCount}
+                  data-testid="contracts-next"
+                  onClick={() => setPage(current + 1)}
+                >
+                  Próxima
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -317,14 +480,6 @@ export function ContractsPage() {
         list
       )}
 
-      {canWrite && !groupParam && newParam && (
-        <ContractFormDialog
-          open
-          onOpenChange={(o) => {
-            if (!o) closeForm();
-          }}
-        />
-      )}
       {canWrite && bulkOpen && (
         <MarkSignedBulkDialog
           open
@@ -337,6 +492,15 @@ export function ContractsPage() {
               return next;
             });
             void refetch();
+            void refetchSummary();
+          }}
+        />
+      )}
+      {canWrite && !groupParam && newParam && (
+        <ContractFormDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) closeForm();
           }}
         />
       )}

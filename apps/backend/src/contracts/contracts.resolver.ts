@@ -39,6 +39,14 @@ export class ContractsResolver {
     return this.contracts.list(tenant.organizationId, { status, derived });
   }
 
+  // Os números do topo não seguem o filtro da lista: são o retrato do todo.
+  @Query('contractsSummary')
+  @RequireAccess('NOIVAS_CONTRATOS')
+  @RequirePermission(PERMISSIONS.CONTRACT_READ)
+  summary(@CurrentTenant() tenant: TenantContext) {
+    return this.contracts.summary(tenant.organizationId);
+  }
+
   @Query('contract')
   @RequireAccess('NOIVAS_CONTRATOS')
   @RequirePermission(PERMISSIONS.CONTRACT_READ)
