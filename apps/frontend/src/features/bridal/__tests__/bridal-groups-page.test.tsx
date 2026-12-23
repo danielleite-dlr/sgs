@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MockedProvider, type MockedResponse } from '@apollo/client/testing';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ServicesQuery } from '@/features/catalog/api/servicos.api';
@@ -106,6 +106,80 @@ describe('BridalGroupsPage', () => {
     expect(screen.getByText('CT-001 — Ativo')).toBeInTheDocument();
     expect(screen.getByText('Sem contrato')).toBeInTheDocument();
     expect(screen.getByText('05/12/2026')).toBeInTheDocument();
+  });
+
+  describe('layout da lista (mesmo padrão de Contratos)', () => {
+    it('a noiva fica sob o nome do grupo, sem coluna própria', async () => {
+      renderPage();
+      const tabela = await screen.findByTestId('groups-table');
+      const linha = within(tabela).getByTestId('group-row-g1');
+      expect(linha).toHaveTextContent('Casamento Ana');
+      expect(linha).toHaveTextContent('Ana Lima');
+      expect(within(tabela).queryByRole('columnheader', { name: 'Noiva' })).toBeNull();
+    });
+
+    it('a linha inteira abre o grupo', async () => {
+      renderPage();
+      const linha = await screen.findByTestId('group-row-g1');
+      fireEvent.click(linha);
+      expect(await screen.findByTestId('detail-route')).toBeInTheDocument();
+    });
+
+    it('a busca ganhou rótulo, por estar na faixa dos campos de filtro', async () => {
+      renderPage();
+      await screen.findByText('Casamento Ana');
+      expect(screen.getByLabelText('Buscar grupos')).toBe(screen.getByTestId('group-search'));
+    });
+
+    it('pagina de 10 em 10 e diz o intervalo', async () => {
+      const muitos = Array.from({ length: 12 }, (_, i) =>
+        group({
+          id: `gp${i}`,
+          name: `Grupo ${i}`,
+          members: [member({ id: `mp${i}`, role: 'bride', clientName: `Noiva ${i}` })],
+        }),
+      );
+      render(
+        <MockedProvider
+          mocks={[
+            {
+              request: { query: BridalGroupsQuery },
+              variableMatcher: () => true,
+              maxUsageCount: 20,
+              result: { data: { bridalGroups: muitos } },
+            },
+            servicesMock,
+            packagesMock,
+          ]}
+        >
+          <MemoryRouter initialEntries={['/noivas']}>
+            <Routes>
+              <Route path="/noivas" element={<BridalGroupsPage />} />
+            </Routes>
+          </MemoryRouter>
+        </MockedProvider>,
+      );
+      await screen.findByTestId('groups-table');
+      expect(screen.getByTestId('groups-range')).toHaveTextContent(
+        'Mostrando 1–10 de 12 grupos',
+      );
+      expect(screen.queryByText('Grupo 11')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('groups-next'));
+      expect(screen.getByTestId('groups-range')).toHaveTextContent(
+        'Mostrando 11–12 de 12 grupos',
+      );
+      expect(screen.getByText('Grupo 11')).toBeInTheDocument();
+      expect(screen.getByTestId('groups-page')).toHaveTextContent('Página 2 de 2');
+    });
+
+    it('buscar volta para a primeira página', async () => {
+      renderPage();
+      await screen.findByText('Casamento Ana');
+      // com 2 grupos não há segunda página; o que importa é o intervalo acompanhar a busca
+      fireEvent.change(screen.getByTestId('group-search'), { target: { value: 'beatriz' } });
+      expect(screen.getByTestId('groups-range')).toHaveTextContent('Mostrando 1–1 de 1 grupo');
+    });
   });
 
   it('busca filtra por nome da noiva (sem acento) e por telefone com máscara', async () => {

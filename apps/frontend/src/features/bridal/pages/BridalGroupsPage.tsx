@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import { Link, useNavigate } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
@@ -10,6 +10,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { BridalGroupsQuery, type BridalGroupsResult } from '../api/bridal.api';
 import { useBridalPermission } from '../bridal-permissions';
 import { BridalGroupFormDialog } from '../components/BridalGroupFormDialog';
@@ -20,6 +28,9 @@ import {
   ROLE_LABEL,
   formatEventDate,
 } from '../lib/bridal-labels';
+
+/** Dez por página, como na lista de contratos. */
+const PAGE_SIZE = 10;
 
 export function BridalGroupsPage() {
   const navigate = useNavigate();
@@ -33,6 +44,7 @@ export function BridalGroupsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [onlyPendingAssistant, setOnlyPendingAssistant] = useState(false);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
 
   const { data, loading, error } = useQuery<BridalGroupsResult>(BridalGroupsQuery, {
     variables: { status: status || null, from: from || null, to: to || null },
@@ -50,6 +62,17 @@ export function BridalGroupsPage() {
     ),
   );
 
+  // A página vale para o que está na tela: mexer em filtro ou busca volta para a
+  // primeira, senão a pessoa fica numa página 4 que deixou de existir.
+  useEffect(() => {
+    setPage(1);
+  }, [status, from, to, onlyPendingAssistant, search]);
+
+  const pageCount = Math.max(1, Math.ceil(groups.length / PAGE_SIZE));
+  const current = Math.min(page, pageCount);
+  const fromIndex = (current - 1) * PAGE_SIZE;
+  const rows = groups.slice(fromIndex, fromIndex + PAGE_SIZE);
+
   return (
     <div>
       <PageHeader
@@ -64,23 +87,30 @@ export function BridalGroupsPage() {
         }
       />
 
-      <div className="relative mb-md max-w-md">
-        <Search
-          aria-hidden
-          className="absolute left-sm top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
-        />
-        <input
-          type="search"
-          aria-label="Buscar grupos"
-          placeholder="Buscar por nome da noiva ou telefone..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          data-testid="group-search"
-          className="min-h-[40px] w-full rounded-md border border-neutral-200 pl-xl pr-sm text-sm"
-        />
-      </div>
-
       <div className="mb-md flex flex-wrap items-end gap-md">
+        {/* A busca entra na faixa dos filtros, como em Contratos. Aqui ela ganha rótulo:
+            os vizinhos são campos rotulados, e um campo solto no meio deles lê como erro. */}
+        <div className="min-w-[220px] flex-1 sm:max-w-xs">
+          <Label className="text-xs font-semibold text-neutral-700" htmlFor="group-search">
+            Buscar
+          </Label>
+          <div className="relative mt-xs">
+            <Search
+              aria-hidden
+              className="absolute left-sm top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+            />
+            <input
+              id="group-search"
+              type="search"
+              aria-label="Buscar grupos"
+              placeholder="Buscar por nome da noiva ou telefone..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              data-testid="group-search"
+              className="min-h-[40px] w-full rounded-md border border-neutral-200 pl-xl pr-sm text-sm"
+            />
+          </div>
+        </div>
         <div>
           <Label className="text-xs font-semibold text-neutral-700" htmlFor="grp-status">
             Status
@@ -183,62 +213,72 @@ export function BridalGroupsPage() {
       )}
 
       {groups.length > 0 && (
-        <div className="overflow-x-auto rounded-md border border-neutral-200">
-          <table className="w-full text-sm">
-            <thead className="bg-neutral-50 text-left text-xs text-neutral-700">
-              <tr>
-                <th className="p-sm">Grupo</th>
-                <th className="p-sm">Data do evento</th>
-                <th className="p-sm">Noiva</th>
-                <th className="p-sm">Pessoas</th>
-                <th className="p-sm">Local</th>
-                <th className="p-sm">Status</th>
-                <th className="p-sm">Contrato</th>
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map((g) => {
+        <div className="rounded-lg border border-neutral-200 bg-white">
+          <Table data-testid="groups-table">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Grupo</TableHead>
+                <TableHead>Data do evento</TableHead>
+                <TableHead className="text-right">Pessoas</TableHead>
+                <TableHead>Local</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Contrato</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((g) => {
                 const bride = g.members.find((m) => m.role === 'bride');
                 return (
-                  <tr
+                  <TableRow
                     key={g.id}
-                    className="border-t border-neutral-200 hover:bg-neutral-50"
+                    className="cursor-pointer"
                     data-testid={`group-row-${g.id}`}
+                    onClick={() => navigate(`/noivas/${g.id}`)}
                   >
-                    <td className="p-sm font-semibold">
-                      <Link
-                        to={`/noivas/${g.id}`}
-                        className="text-primary-700 underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2"
-                      >
-                        {g.name}
-                      </Link>
-                      {g.status === 'active' && g.unscheduledServiceCount > 0 && (
-                        <Badge
-                          variant="warning"
-                          className="ml-xs"
-                          data-testid={`group-unscheduled-${g.id}`}
+                    <TableCell>
+                      <div className="flex flex-wrap items-center gap-xs">
+                        <Link
+                          to={`/noivas/${g.id}`}
+                          className="font-semibold text-neutral-900"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          {g.unscheduledServiceCount === 1
-                            ? '1 serviço sem agendar'
-                            : `${g.unscheduledServiceCount} serviços sem agendar`}
-                        </Badge>
-                      )}
-                      {g.status === 'active' && g.assistantPending && (
-                        <Badge
-                          variant="outline"
-                          className="ml-xs border-warning-500"
-                          data-testid={`badge-no-assistant-${g.id}`}
-                        >
-                          Sem assistente
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="p-sm">{formatEventDate(g.eventDate)}</td>
-                    <td className="p-sm">{bride?.clientName ?? ROLE_LABEL.bride}</td>
-                    <td className="p-sm">{g.members.length}</td>
-                    <td className="p-sm">{LOCATION_LABEL[g.locationKind] ?? g.locationKind}</td>
-                    <td className="p-sm">{GROUP_STATUS_LABEL[g.status] ?? g.status}</td>
-                    <td className="p-sm">
+                          {g.name}
+                        </Link>
+                        {g.status === 'active' && g.unscheduledServiceCount > 0 && (
+                          <Badge variant="warning" data-testid={`group-unscheduled-${g.id}`}>
+                            {g.unscheduledServiceCount === 1
+                              ? '1 serviço sem agendar'
+                              : `${g.unscheduledServiceCount} serviços sem agendar`}
+                          </Badge>
+                        )}
+                        {g.status === 'active' && g.assistantPending && (
+                          <Badge
+                            variant="outline"
+                            className="border-warning-500"
+                            data-testid={`badge-no-assistant-${g.id}`}
+                          >
+                            Sem assistente
+                          </Badge>
+                        )}
+                      </div>
+                      {/* A noiva desce para a segunda linha, como o código em Contratos:
+                          o nome do grupo já é o que se procura, e a coluna separada só
+                          repetia a mesma pessoa. */}
+                      <span className="block text-xs text-neutral-500">
+                        {bride?.clientName ?? ROLE_LABEL.bride}
+                      </span>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {formatEventDate(g.eventDate)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{g.members.length}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {LOCATION_LABEL[g.locationKind] ?? g.locationKind}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {GROUP_STATUS_LABEL[g.status] ?? g.status}
+                    </TableCell>
+                    <TableCell>
                       {g.contractCode ? (
                         <Badge variant="outline">
                           {g.contractCode}
@@ -257,12 +297,46 @@ export function BridalGroupsPage() {
                       ) : (
                         <span className="text-warning-700">Sem contrato</span>
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
+
+          <div className="flex flex-wrap items-center justify-between gap-sm border-t border-neutral-200 p-sm">
+            <p className="text-xs text-neutral-600" data-testid="groups-range">
+              Mostrando {fromIndex + 1}–{fromIndex + rows.length} de {groups.length}{' '}
+              {groups.length === 1 ? 'grupo' : 'grupos'}
+            </p>
+            {pageCount > 1 && (
+              <div className="flex items-center gap-xs">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={current === 1}
+                  data-testid="groups-prev"
+                  onClick={() => setPage(current - 1)}
+                >
+                  Anterior
+                </Button>
+                <span className="text-xs text-neutral-600" data-testid="groups-page">
+                  Página {current} de {pageCount}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={current === pageCount}
+                  data-testid="groups-next"
+                  onClick={() => setPage(current + 1)}
+                >
+                  Próxima
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
