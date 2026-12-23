@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@apollo/client';
-import { CheckCircle2, Clock, FolderOpen, Plus, Search, Wallet } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -18,14 +18,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import { toDisplayName } from '@/lib/format-name';
 import { matchesNameOrPhone } from '@/lib/search-text';
-import { cn } from '@/lib/utils';
 import { useBridalPermission, useCanWriteContract } from '../bridal-permissions';
-import {
-  ContractsQuery,
-  ContractsSummaryQuery,
-  type ContractsResult,
-  type ContractsSummaryResult,
-} from '../api/contracts.api';
+import { ContractsQuery, type ContractsResult } from '../api/contracts.api';
 import { CONTRACT_STATUS_LABEL, derivedBadges, formatDateOnly } from '../lib/contract-labels';
 import { ContractFormDialog } from '../components/ContractFormDialog';
 import { MarkSignedBulkDialog } from '../components/MarkSignedBulkDialog';
@@ -33,9 +27,6 @@ import { ContractIntegrationsTab } from '../components/ContractIntegrationsTab';
 import { ContractSettingsTab } from '../components/ContractSettingsTab';
 
 const brl = (v: string) => `R$ ${formatCurrencyDisplay(v)}`;
-
-/** Mesmo cartão do painel Comercial, para os dois topos lerem igual. */
-const CARD = 'rounded-lg border border-neutral-200 bg-white p-md';
 
 /** Dez por página: é o que cabe sem a lista rolar junto com os cartões e os filtros. */
 const PAGE_SIZE = 10;
@@ -71,32 +62,6 @@ function tabFromParam(aba: string | null): string {
   return 'contracts';
 }
 
-function SummaryCard({
-  icon,
-  tone,
-  label,
-  value,
-  testId,
-}: {
-  icon: ReactNode;
-  tone: string;
-  label: string;
-  value: ReactNode;
-  testId: string;
-}) {
-  return (
-    <div className={cn(CARD, 'flex items-start justify-between gap-sm')} data-testid={testId}>
-      <div className="min-w-0">
-        <p className="text-overline uppercase text-neutral-500">{label}</p>
-        <p className="mt-xs text-xl font-bold tabular-nums text-neutral-900">{value}</p>
-      </div>
-      <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', tone)}>
-        {icon}
-      </span>
-    </div>
-  );
-}
-
 export function ContractsPage() {
   const canRead = useBridalPermission('contract.read');
   const canWrite = useCanWriteContract();
@@ -116,12 +81,6 @@ export function ContractsPage() {
     variables: active.vars,
     skip: !canRead,
   });
-  const { data: summaryData, refetch: refetchSummary } = useQuery<ContractsSummaryResult>(
-    ContractsSummaryQuery,
-    { skip: !canRead },
-  );
-  const summary = summaryData?.contractsSummary;
-
   const contracts = useMemo(
     () =>
       (data?.contracts ?? []).filter((c) =>
@@ -188,72 +147,39 @@ export function ContractsPage() {
     setParams(next, { replace: true });
   }
 
-  const cards = (
-    <div className="grid grid-cols-1 gap-md sm:grid-cols-2 lg:grid-cols-4">
-      <SummaryCard
-        testId="contracts-kpi-total"
-        label="Total de contratos"
-        value={summary ? summary.total : '—'}
-        icon={<FolderOpen className="h-4 w-4" aria-hidden />}
-        tone="bg-neutral-100 text-neutral-700"
-      />
-      <SummaryCard
-        testId="contracts-kpi-active"
-        label="Ativos"
-        value={summary ? summary.active : '—'}
-        icon={<CheckCircle2 className="h-4 w-4" aria-hidden />}
-        tone="bg-success-50 text-success-700"
-      />
-      <SummaryCard
-        testId="contracts-kpi-awaiting"
-        label="Aguardando assinatura"
-        value={summary ? summary.awaitingSignature : '—'}
-        icon={<Clock className="h-4 w-4" aria-hidden />}
-        tone="bg-warning-50 text-warning-700"
-      />
-      <SummaryCard
-        testId="contracts-kpi-receivable"
-        label="Saldo a receber"
-        value={summary ? brl(summary.receivable) : '—'}
-        icon={<Wallet className="h-4 w-4" aria-hidden />}
-        tone="bg-primary-50 text-primary-700"
-      />
-    </div>
-  );
-
   const list = (
     <div className="flex flex-col gap-md">
-      {cards}
-
-      <div className="relative max-w-md">
-        <Search
-          aria-hidden
-          className="absolute left-sm top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
-        />
-        <input
-          type="search"
-          aria-label="Buscar contratos"
-          placeholder="Buscar por nome da noiva ou telefone..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          data-testid="contract-search"
-          className="min-h-[40px] w-full rounded-md border border-neutral-200 pl-xl pr-sm text-sm"
-        />
-      </div>
-      <div role="group" aria-label="Filtrar contratos" className="flex flex-wrap gap-xs">
-        {FILTERS.map((f) => (
-          <Button
-            key={f.value}
-            type="button"
-            size="sm"
-            variant={filter === f.value ? 'default' : 'outline'}
-            aria-pressed={filter === f.value}
-            data-testid={`contract-filter-${f.value}`}
-            onClick={() => setFilter(f.value)}
-          >
-            {f.label}
-          </Button>
-        ))}
+      <div className="flex flex-wrap items-center gap-sm">
+        <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+          <Search
+            aria-hidden
+            className="absolute left-sm top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+          />
+          <input
+            type="search"
+            aria-label="Buscar contratos"
+            placeholder="Buscar por nome da noiva ou telefone..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            data-testid="contract-search"
+            className="min-h-[40px] w-full rounded-md border border-neutral-200 pl-xl pr-sm text-sm"
+          />
+        </div>
+        <div role="group" aria-label="Filtrar contratos" className="flex flex-wrap gap-xs">
+          {FILTERS.map((f) => (
+            <Button
+              key={f.value}
+              type="button"
+              size="sm"
+              variant={filter === f.value ? 'default' : 'outline'}
+              aria-pressed={filter === f.value}
+              data-testid={`contract-filter-${f.value}`}
+              onClick={() => setFilter(f.value)}
+            >
+              {f.label}
+            </Button>
+          ))}
+        </div>
       </div>
 
       {canWrite && targets.length > 0 && (
@@ -492,7 +418,6 @@ export function ContractsPage() {
               return next;
             });
             void refetch();
-            void refetchSummary();
           }}
         />
       )}

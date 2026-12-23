@@ -58,3 +58,28 @@ exatamente o trabalho que o 261223-lot veio tirar.
 
 - Paginação no servidor: a consulta já devolve tudo e 67 contratos cabem sem incômodo.
 - Ordenação por coluna.
+
+---
+
+## Emenda (mesmo dia) — os cartões saíram
+
+**Pedido:** "remova esse dash, no fim não faz sentido manter" e "coloca o campo de busca na
+mesma linha dos filtros", com print dos cartões mostrando Total 64, Ativos 64, Aguardando
+assinatura 0, Saldo a receber R$ 64.890,00.
+
+**Por que o print dá razão ao pedido:** depois de marcar os 44 rascunhos como assinados,
+Total e Ativos passaram a ser o mesmo número e Aguardando zerou. Três dos quatro cartões
+deixaram de dizer qualquer coisa, e o quarto repete o que a coluna Saldo já mostra linha a
+linha. Em base pequena, o resumo não resume nada.
+
+**O que saiu:** os cartões, o componente `SummaryCard`, a constante `CARD` — e, porque
+ficaram sem consumidor, também a query `contractsSummary` inteira: tipo no schema,
+resolver, `ContractsService.summary`, a query e o tipo no `contracts.api.ts` e os três
+testes de integração. Código sem chamador não fica "por via das dúvidas"; o git guarda.
+
+**O que entrou:** busca e filtros na mesma faixa. No celular a busca ocupa a linha e os
+seis filtros quebram embaixo, em vez de espremer tudo.
+
+**Verificação:** `contracts-page` **24 testes** (os 2 dos cartões saíram, os 4 de layout
+ficaram), `phase4-contracts-core` **54**, backend 1108 unitários, `tsc` e `eslint` verdes
+nos dois apps.

@@ -372,23 +372,8 @@ type ContractReadiness {
   missing: [ContractMissingField!]!
 }
 
-"""
-Números do topo da lista de contratos. Não seguem o filtro da tela de propósito: são o
-retrato do todo, e mudariam de sentido se encolhessem junto com a lista.
-"""
-type ContractsSummary {
-  "Contratos não cancelados."
-  total: Int!
-  active: Int!
-  "Rascunho ou aguardando aceite — ainda sem assinatura."
-  awaitingSignature: Int!
-  "Saldo a receber só dos contratos ativos, a mesma base da Previsão de caixa."
-  receivable: String!
-}
-
 extend type Query {
   contracts(status: String, derived: String): [Contract!]!
-  contractsSummary: ContractsSummary!
   contract(id: UUID!): Contract
   contractReadiness(id: UUID!): ContractReadiness!
 }

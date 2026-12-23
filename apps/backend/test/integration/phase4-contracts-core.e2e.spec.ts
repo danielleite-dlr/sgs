@@ -35,12 +35,6 @@ const MARK_SIGNED = `mutation($id: UUID!, $signedAt: DateTime!, $note: String) {
     errors { code message field }
   }
 }`;
-const SUMMARY_Q = `query {
-  contractsSummary { total active awaitingSignature receivable }
-}`;
-const PAY_Q = `mutation($input: RecordContractPaymentInput!) {
-  recordContractPayment(input: $input) { contract { id paid balance } errors { code message field } }
-}`;
 const MARK_MANY = `mutation($ids: [UUID!]!, $signedAt: DateTime!, $note: String) {
   markContractsSigned(ids: $ids, signedAt: $signedAt, note: $note) {
     contracts { id status acceptedAt acceptanceSource manualSignatureNote needsAcceptance }
@@ -1234,50 +1228,6 @@ describe('Fase 4 - núcleo do contrato da noiva', () => {
       });
       // ainda não aceito: a origem só é gravada quando o aceite acontece
       expect(row.acceptanceSource).toBeNull();
-    });
-
-    describe('números do topo da lista', () => {
-      it('conta por situação e soma a receber só dos ativos', async () => {
-        // um rascunho (só para entrar na contagem) e um ativo com saldo
-        await draftContract();
-        const ativo = await draftContract();
-        await adm()(MARK_SIGNED, {
-          id: ativo,
-          signedAt: new Date().toISOString(),
-          note: null,
-        });
-
-        const r = await adm()(SUMMARY_Q, {});
-        const s = r.data.contractsSummary;
-        expect(s.total).toBe(2);
-        expect(s.active).toBe(1);
-        expect(s.awaitingSignature).toBe(1);
-        // o contrato ativo é de 1.000 com entrada de 300, nada pago ainda
-        expect(s.receivable).toBe('1000.00');
-        // o rascunho, de mesmo valor, NÃO entra: ninguém assinou, não é dinheiro
-        // contratado — a mesma régua da Previsão de caixa
-      });
-
-      it('contrato cancelado sai da conta', async () => {
-        const id = await draftContract();
-        await adminPrisma.contract.update({
-          where: { id },
-          data: { status: 'cancelled', cancelledAt: new Date() },
-        });
-        const r = await adm()(SUMMARY_Q, {});
-        expect(r.data.contractsSummary.total).toBe(0);
-        expect(r.data.contractsSummary.awaitingSignature).toBe(0);
-      });
-
-      it('o que já foi pago desce do saldo a receber', async () => {
-        const id = await draftContract();
-        await adm()(MARK_SIGNED, { id, signedAt: new Date().toISOString(), note: null });
-        await adm()(PAY_Q, {
-          input: { contractId: id, lines: [{ method: 'pix', amount: '300.00' }] },
-        });
-        const r = await adm()(SUMMARY_Q, {});
-        expect(r.data.contractsSummary.receivable).toBe('700.00');
-      });
     });
 
     describe('em lote, pela seleção da lista', () => {

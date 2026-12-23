@@ -9,7 +9,6 @@ import {
   ContractServicesQuery,
   ContractSettingsQuery,
   ContractsQuery,
-  ContractsSummaryQuery,
   MarkContractsSignedMutation,
 } from '../api/contracts.api';
 import { ContractsPage } from '../pages/ContractsPage';
@@ -31,27 +30,9 @@ const PENDING = makeContract({
   paid: '0.00',
 });
 
-/** Os números do topo vêm de consulta própria, então toda renderização precisa deles. */
-const summaryMock = (over: Partial<Record<string, number | string>> = {}): MockedResponse => ({
-  request: { query: ContractsSummaryQuery },
-  maxUsageCount: 10,
-  result: {
-    data: {
-      contractsSummary: {
-        __typename: 'ContractsSummary',
-        total: 2,
-        active: 1,
-        awaitingSignature: 1,
-        receivable: '1000.00',
-        ...over,
-      },
-    },
-  },
-});
-
 function renderPage(mocks: MockedResponse[], url = '/contratos') {
   return render(
-    <MockedProvider mocks={[summaryMock(), ...mocks]}>
+    <MockedProvider mocks={mocks}>
       <MemoryRouter initialEntries={[url]}>
         <ContractsPage />
       </MemoryRouter>
@@ -559,30 +540,6 @@ describe('ContractsPage', () => {
   });
 
   describe('layout da lista', () => {
-    it('os cartões do topo trazem os números do resumo', async () => {
-      renderPage([listMock({}, [withTypenames(LATE), withTypenames(PENDING)])]);
-      await screen.findByTestId('contracts-table');
-      expect(screen.getByTestId('contracts-kpi-total')).toHaveTextContent('2');
-      expect(screen.getByTestId('contracts-kpi-active')).toHaveTextContent('1');
-      expect(screen.getByTestId('contracts-kpi-awaiting')).toHaveTextContent('1');
-      expect(screen.getByTestId('contracts-kpi-receivable')).toHaveTextContent('R$ 1.000,00');
-    });
-
-    /**
-     * Os cartões são o retrato do todo: se encolhessem junto com o filtro, "Total de
-     * contratos" passaria a significar "total do filtro", que é outra coisa.
-     */
-    it('os cartões não mudam quando o filtro muda', async () => {
-      renderPage([
-        listMock({}, [withTypenames(LATE), withTypenames(PENDING)]),
-        listMock({ derived: 'overdue' }, [withTypenames(LATE)]),
-      ]);
-      await screen.findByText('Bia Lima');
-      fireEvent.click(screen.getByTestId('contract-filter-overdue'));
-      await waitFor(() => expect(screen.queryByText('Bia Lima')).not.toBeInTheDocument());
-      expect(screen.getByTestId('contracts-kpi-total')).toHaveTextContent('2');
-    });
-
     it('o código fica embaixo do nome da noiva, não em coluna própria', async () => {
       renderPage([listMock({}, [withTypenames(PENDING)])]);
       const table = await screen.findByTestId('contracts-table');
