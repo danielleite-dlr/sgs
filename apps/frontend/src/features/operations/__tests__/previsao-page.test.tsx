@@ -51,8 +51,8 @@ const data = {
   buckets: [bucket('2026-11-05', '2026-11-12'), bucket('2026-11-12', '2026-11-19')],
   items: [
     item({ kind: 'appointment', label: 'Corte da Ana' }),
-    item({ kind: 'contract_installment', label: 'Parcela 2/3', overdue: true }),
-    item({ kind: 'contract_balance', label: 'Restante noiva' }),
+    item({ kind: 'contract_installment', label: 'Parcela 2/3', overdue: true, refId: 'ct-9' }),
+    item({ kind: 'contract_balance', label: 'Restante noiva', refId: 'ct-9' }),
     item({
       kind: 'commission',
       direction: 'out',
@@ -112,6 +112,32 @@ describe('PrevisaoPage', () => {
     expect(screen.getByText('sem regra de comissão')).toBeInTheDocument();
     expect(screen.getByText(/2 comissão\(ões\) sem regra cadastrada/)).toBeInTheDocument();
     expect(screen.getByText('Nada previsto nesta semana.')).toBeInTheDocument();
+  });
+
+  it('a linha de contrato abre a tela do contrato, onde dá para editar', async () => {
+    renderPage();
+    const links = await screen.findAllByTestId('forecast-contract-link');
+    expect(links).toHaveLength(2);
+    for (const l of links) expect(l).toHaveAttribute('href', '/contratos/ct-9');
+    expect(links.map((l) => l.textContent)).toEqual(['Parcela 2/3', 'Restante noiva']);
+    // o que não vem de contrato continua sendo texto
+    expect(screen.getByText('Corte da Ana').tagName).toBe('SPAN');
+  });
+
+  it('sem o módulo de contratos, a linha fica só como texto', async () => {
+    useAuthStore.setState({
+      access: {
+        items: [
+          { id: 'financeiro', enabled: true, permissions: [] },
+          { id: 'contratos', enabled: false, permissions: [] },
+        ],
+        permissions: ['financial.read'],
+      } as never,
+    });
+    renderPage();
+    expect(await screen.findByText('Restante noiva')).toBeInTheDocument();
+    expect(screen.queryByTestId('forecast-contract-link')).not.toBeInTheDocument();
+    useAuthStore.setState({ access: null });
   });
 
   it('mostra as saídas por grupo de custo no resumo, nas semanas e na tabela', async () => {

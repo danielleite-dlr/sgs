@@ -13,6 +13,7 @@ import { formatCurrencyDisplay } from '@/features/catalog/utils/currency-mask';
 import { FIELD_LABEL_CLASS } from '@/lib/field-classes';
 import { cn } from '@/lib/utils';
 import { SEGMENT_SELECTED_CLASS } from '../lib/chart-theme';
+import { useHasAccess } from '@/features/access/access-hooks';
 import { useHasPermission } from '../operations-permissions';
 import { brDateToIso, isoToBrDate, maskDateBR } from '../lib/input-masks';
 import { addDays, customPeriod } from '../lib/period';
@@ -40,6 +41,12 @@ function ddMm(iso: string): string {
   const [, m, d] = iso.split('-');
   return `${d}/${m}`;
 }
+
+/**
+ * Linhas que saem de um contrato: `refId` é o id dele, então dá para abrir a tela do
+ * contrato e resolver ali mesmo o que a previsão só mostra.
+ */
+const CONTRACT_KINDS = new Set(['contract_installment', 'contract_balance']);
 
 type ForecastPreset = 7 | 15 | 30 | 'custom';
 
@@ -154,6 +161,8 @@ function ForecastPeriodFilter({
 
 export function PrevisaoPage() {
   const canRead = useHasPermission('financial.read');
+  // Quem não tem o módulo de contratos cairia numa tela negada: ali o texto fica seco.
+  const canOpenContracts = useHasAccess('contratos');
   const [preset, setPreset] = useState<ForecastPreset>(30);
   const [range, setRange] = useState(() => forecastWindow());
   const [nature, setNature] = useState<ForecastNature>('ALL');
@@ -354,7 +363,17 @@ export function PrevisaoPage() {
                             )}
                           </TableCell>
                           <TableCell className="min-w-[220px]">
-                            <span>{it.label}</span>{' '}
+                            {CONTRACT_KINDS.has(it.kind) && it.refId && canOpenContracts ? (
+                              <Link
+                                to={`/contratos/${it.refId}`}
+                                className="font-medium text-primary underline"
+                                data-testid="forecast-contract-link"
+                              >
+                                {it.label}
+                              </Link>
+                            ) : (
+                              <span>{it.label}</span>
+                            )}{' '}
                             {it.overdue && <Badge variant="destructive">em atraso</Badge>}{' '}
                             {it.withoutProfessional && (
                               <Badge variant="secondary">estimada — sem profissional definido</Badge>
