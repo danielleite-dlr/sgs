@@ -50,6 +50,7 @@ type DerivedSource = Pick<
   | 'balanceOverdue'
   | 'settled'
   | 'needsAcceptance'
+  | 'acceptedVersion'
   | 'daysToBalanceDue'
 >;
 
@@ -63,7 +64,13 @@ export function derivedBadges(c: DerivedSource): DerivedBadge[] {
   }
   if (c.balanceOverdue) out.push({ label: 'Vencido', tone: 'destructive' });
   if (c.settled) out.push({ label: 'Quitado', tone: 'success' });
-  if (c.needsAcceptance) out.push({ label: 'Aguardando aceite', tone: 'outline' });
+  // Só quando JÁ houve aceite antes e o contrato mudou depois. `needsAcceptance` sozinho
+  // é só `acceptedVersion !== currentVersion`, que é verdade em todo contrato nunca
+  // aceito: o rascunho ganhava "Aguardando aceite" sem ter sido enviado para ninguém, e
+  // o contrato em awaiting_acceptance repetia o próprio status duas vezes.
+  if (c.needsAcceptance && c.acceptedVersion != null) {
+    out.push({ label: 'Reaceite pendente', tone: 'warning' });
+  }
   return out;
 }
 
