@@ -401,6 +401,7 @@ Recent decisions affecting current work:
 | 261222-cal | Calendário no filtro de período (campos De/Até passam a usar o DateField): vale para Comissões calculadas, Financeiro, Lista de comandas e Previsão | 2026-12-22 | d140495 | [261222-cal-calendario-no-filtro-de-periodo](./quick/261222-cal-calendario-no-filtro-de-periodo/) |
 | 261222-cpg | Pagamento de comissão à profissional na tela Comissões calculadas: colunas "Já pago" e "Em aberto", registro por valor/data/forma e estorno, em tabela própria `commission_payments` (RLS + permissão `commissionPayment.write`) para não mexer no "Recebido" do Financeiro, que ganha total separado | 2026-12-22 | f53d20e | [261222-cpg-pagamento-de-comissao-a-profissional](./quick/261222-cpg-pagamento-de-comissao-a-profissional/) |
 | 261222-cpf | Erro no próprio campo em "Dados da contratante" do modal de contrato: CPF, RG, CEP e celulares 2/3 ficam vermelhos com a mensagem embaixo (ao completar o valor ou ao sair do campo), o salvar trava enquanto houver erro e a prévia segue de pé omitindo o campo inválido do patch | 2026-12-22 | a478a0c | [261222-cpf-erro-no-campo-da-contratante](./quick/261222-cpf-erro-no-campo-da-contratante/) |
+| 261223-prv | Abrir o contrato pela Previsão de caixa: a descrição das linhas `contract_installment` e `contract_balance` vira link para `/contratos/:id` (o `refId` do item já é o id do contrato), só para quem tem o módulo `contratos` | 2026-12-23 | 146455a | [261223-prv-abrir-contrato-pela-previsao](./quick/261223-prv-abrir-contrato-pela-previsao/) |
 
 ## Session Continuity
 
