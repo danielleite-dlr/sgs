@@ -234,8 +234,8 @@ describe('Fase 16 - assinatura eletrônica (ZapSign)', () => {
     expect(byParty.contractor).toBe('https://app.zapsign.com.br/verificar/cli');
     expect(byParty.studio).toBe('https://app.zapsign.com.br/verificar/std');
 
-    // a chamada foi para o endpoint de criação, com o token no header
-    expect(calls).toHaveLength(1);
+    // duas chamadas: criar o documento e posicionar as assinaturas (quick 261224-rub)
+    expect(calls).toHaveLength(2);
     expect(calls[0]!.url).toBe('https://api.zapsign.com.br/api/v1/docs/');
     const headers = calls[0]!.init.headers as Record<string, string>;
     expect(headers.Authorization).toBe(`Bearer ${TOKEN}`);
@@ -256,6 +256,24 @@ describe('Fase 16 - assinatura eletrônica (ZapSign)', () => {
     const texto = pdfText(String(body.base64_pdf));
     expect(texto).toContain('CONTRATANTE');
     expect(texto).not.toContain('Aguardando aceite digital');
+
+    // e a assinatura é posicionada sobre a linha, em vez de só na página da ZapSign
+    expect(calls[1]!.url).toBe(
+      'https://api.zapsign.com.br/api/v1/docs/doc-token-1/place-signatures/',
+    );
+    const rubricas = (
+      JSON.parse(String(calls[1]!.init.body)) as { rubricas: Record<string, number | string>[] }
+    ).rubricas;
+    expect(rubricas).toHaveLength(2);
+    expect(rubricas.map((r) => r.signer_token).sort()).toEqual(['signer-cli', 'signer-studio']);
+    for (const r of rubricas) {
+      // a página das assinaturas é a 2ª do contrato, e a ZapSign conta a partir de 0
+      expect(r.page).toBe(1);
+      expect(Number(r.relative_position_left) + Number(r.relative_size_x)).toBeLessThanOrEqual(100);
+      expect(Number(r.relative_position_bottom) + Number(r.relative_size_y)).toBeLessThanOrEqual(
+        100,
+      );
+    }
 
     // e a consulta devolve o mesmo envio depois
     const q = await adm()(SIGNATURE, { id: contractId });

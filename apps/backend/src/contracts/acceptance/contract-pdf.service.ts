@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import type { ContractPdfData } from './contract-acceptance.service';
 import { mm, renderStructuredContract } from './pdf/contract-layout';
-import type { LayoutProbe } from './pdf/pdf-rich-text';
+import type { LayoutProbe, SignatureSpot } from './pdf/pdf-rich-text';
 
 export interface RenderOptions {
   /** `false` deixa o conteúdo sem compressão (só para testes que inspecionam o texto). */
@@ -16,11 +16,32 @@ export class ContractPdfService {
   lastProbe: LayoutProbe | null = null;
 
   render(data: ContractPdfData, options: RenderOptions = {}): Promise<Buffer> {
-    return data.snapshot ? this.renderStructured(data, options) : this.renderLegacy(data, options);
+    return data.snapshot
+      ? this.renderStructured(data, options).then((r) => r.buffer)
+      : this.renderLegacy(data, options);
   }
 
-  private renderStructured(data: ContractPdfData, options: RenderOptions): Promise<Buffer> {
-    return new Promise<Buffer>((resolve, reject) => {
+  /**
+   * O PDF mais onde ele reservou as assinaturas. É o que a ZapSign precisa para carimbar
+   * a assinatura sobre a linha; vem do render, e não de medidas fixas, porque cláusulas
+   * mais longas empurram o bloco de assinaturas para outra página.
+   */
+  async renderWithSignatures(
+    data: ContractPdfData,
+    options: RenderOptions = {},
+  ): Promise<{ buffer: Buffer; signatures: SignatureSpot[] }> {
+    if (!data.snapshot) {
+      return { buffer: await this.renderLegacy(data, options), signatures: [] };
+    }
+    const r = await this.renderStructured(data, options);
+    return { buffer: r.buffer, signatures: r.probe.signatures };
+  }
+
+  private renderStructured(
+    data: ContractPdfData,
+    options: RenderOptions,
+  ): Promise<{ buffer: Buffer; probe: LayoutProbe }> {
+    return new Promise<{ buffer: Buffer; probe: LayoutProbe }>((resolve, reject) => {
       const doc = new PDFDocument({
         size: 'A4',
         margins: { top: mm(40), bottom: mm(30), left: mm(20), right: mm(20) },
@@ -32,12 +53,15 @@ export class ContractPdfService {
         },
       });
       const chunks: Buffer[] = [];
+      let probe: LayoutProbe | null = null;
       doc.on('data', (c: Buffer) => chunks.push(c));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('end', () =>
+        resolve({ buffer: Buffer.concat(chunks), probe: probe ?? { maxY: [], sectionPage: {}, signatures: [] } }),
+      );
       doc.on('error', reject);
 
       try {
-        this.lastProbe = renderStructuredContract(
+        probe = this.lastProbe = renderStructuredContract(
           doc,
           data.snapshot as NonNullable<typeof data.snapshot>,
           {

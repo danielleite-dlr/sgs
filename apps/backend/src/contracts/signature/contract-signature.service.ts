@@ -4,6 +4,7 @@ import { TenantContextService } from '../../database/tenant-context.service';
 import type { TenantPrismaClient } from '../../database/types';
 import { ContractAcceptanceService } from '../acceptance/contract-acceptance.service';
 import { ContractPdfService } from '../acceptance/contract-pdf.service';
+import type { SignatureSpot } from '../acceptance/pdf/pdf-rich-text';
 import { ContractError, mapContractError, type ContractUserError } from '../contract-errors';
 import { lockContract } from '../contract-lock';
 import { refreshContractVersionTx, loadReadinessInputTx } from '../contract-render';
@@ -13,6 +14,7 @@ import {
 } from '../domain/contract-required-fields';
 import { loadEffectiveSettings } from '../contract-settings.service';
 import { ZapSignClient, ZapSignError, type ZapSignDocument } from './zapsign.client';
+import { rubricasFromSpots } from './zapsign-rubricas';
 
 /** Status em que ainda faz sentido mandar para assinatura. */
 const SENDABLE = ['draft', 'awaiting_acceptance', 'active'];
@@ -86,7 +88,10 @@ export class ContractSignatureService {
       }
       // O arquivo que a cliente recebe para assinar não leva o carimbo de "documento não
       // aceito": ele existe para a dona distinguir uma via interna da final.
-      const buffer = await this.pdf.render({ ...pdfData, notice: null });
+      const { buffer, signatures } = await this.pdf.renderWithSignatures({
+        ...pdfData,
+        notice: null,
+      });
 
       const doc = await this.zapsign.createDocument(prep.apiToken, {
         // Mesmo nome do PDF que a cliente baixa: número, de quem é e a data do evento.
@@ -104,6 +109,8 @@ export class ContractSignatureService {
         ],
       });
 
+      await this.placeSignatures(prep.apiToken, doc, signatures);
+
       return { request: await this.persist(orgId, memberId, contractId, prep, doc), errors: [] };
     } catch (e) {
       if (e instanceof ZapSignError) {
@@ -112,6 +119,37 @@ export class ContractSignatureService {
       const m = mapContractError(e);
       if (m) return { request: null, errors: [m] };
       throw e;
+    }
+  }
+
+  /**
+   * Pede à ZapSign que carimbe cada assinatura sobre a linha do contrato.
+   *
+   * Vai depois da criação porque o endpoint é outro e precisa do token de cada
+   * signatário. Se falhar, o envio **não** é desfeito: o documento já existe e os links
+   * valem — a assinatura apenas cai na página de assinaturas da ZapSign, como antes.
+   */
+  private async placeSignatures(
+    apiToken: string,
+    doc: ZapSignDocument,
+    spots: SignatureSpot[],
+  ): Promise<void> {
+    const tokenByParty: Partial<Record<SignatureSpot['party'], string>> = {};
+    for (const s of doc.signers) {
+      if (s.externalId === 'contractor' || s.externalId === 'studio') {
+        if (s.token) tokenByParty[s.externalId] = s.token;
+      }
+    }
+    const rubricas = rubricasFromSpots(spots, tokenByParty);
+    if (rubricas.length === 0) return;
+    try {
+      await this.zapsign.placeSignatures(apiToken, doc.token, rubricas);
+    } catch (e) {
+      this.logger.warn(
+        `ZapSign: documento ${doc.token} criado, mas o posicionamento das assinaturas falhou: ${
+          e instanceof Error ? e.message : String(e)
+        }`,
+      );
     }
   }
 

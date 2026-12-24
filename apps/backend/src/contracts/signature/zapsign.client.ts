@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { ZapSignRubrica } from './zapsign-rubricas';
 
 /**
  * Cliente HTTP da ZapSign (fase 16). Só o que a integração usa: criar o documento,
@@ -120,6 +121,25 @@ export class ZapSignClient {
     };
     const raw = await this.request<RawDocument>(apiToken, 'POST', '/docs/', body);
     return this.parseDocument(raw);
+  }
+
+  /**
+   * Posiciona as assinaturas no documento (ZapSign chama de rubricas). Sem isto, a
+   * assinatura entra só na página de assinaturas que eles anexam no fim; com isto, ela
+   * é carimbada sobre a linha do contrato. Um POST novo substitui as rubricas anteriores,
+   * e `[]` cancela o posicionamento.
+   */
+  async placeSignatures(
+    apiToken: string,
+    docToken: string,
+    rubricas: ZapSignRubrica[],
+  ): Promise<void> {
+    await this.request<unknown>(
+      apiToken,
+      'POST',
+      `/docs/${encodeURIComponent(docToken)}/place-signatures/`,
+      { rubricas },
+    );
   }
 
   /** Status atual do documento. `signedFileUrl` expira em 60 minutos. */

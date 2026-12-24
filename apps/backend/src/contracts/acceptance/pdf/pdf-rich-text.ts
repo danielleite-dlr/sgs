@@ -4,15 +4,34 @@ export const BODY_FONT_SIZE = 9.5;
 /** Entrelinha 1,3 sobre 9,5 pt (aprox.). */
 export const LINE_GAP = 2.85;
 
+/**
+ * Onde o documento reservou uma assinatura, em pontos do PDF. A ZapSign precisa disto
+ * para carimbar a assinatura sobre a linha, em vez de só anexar a página dela.
+ */
+export interface SignatureSpot {
+  party: 'contractor' | 'studio';
+  /** Página 1-based. */
+  page: number;
+  /** Canto esquerdo e base (a própria linha) do espaço reservado. */
+  x: number;
+  baselineY: number;
+  /** Largura da linha desenhada e tamanho da página, para virar porcentagem. */
+  lineWidth: number;
+  pageWidth: number;
+  pageHeight: number;
+}
+
 export interface LayoutProbe {
   /** Maior `y` ocupado por conteúdo em cada página (índice = página - 1). */
   maxY: number[];
   /** Página (1-based) onde cada seção começou. */
   sectionPage: Record<string, number>;
+  /** Linhas de assinatura desenhadas, na ordem em que saíram. */
+  signatures: SignatureSpot[];
 }
 
 export function createProbe(): LayoutProbe {
-  return { maxY: [], sectionPage: {} };
+  return { maxY: [], sectionPage: {}, signatures: [] };
 }
 
 /** Número (1-based) da página corrente. */

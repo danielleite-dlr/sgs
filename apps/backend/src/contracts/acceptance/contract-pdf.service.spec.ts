@@ -252,7 +252,7 @@ describe('ContractPdfService (modelo em branco)', () => {
         snapshot: model,
         letterhead: LETTERHEAD,
         code: 'MODELO',
-        notice: 'MODELO — preencha o formulário para ver a prévia com os dados',
+        notice: null,
         acceptance: null,
       },
       { compress: false },
@@ -265,6 +265,8 @@ describe('ContractPdfService (modelo em branco)', () => {
     expect(txt).toContain('Data do Evento:');
     expect(txt).toContain('SINAL');
     expect(txt).toContain('CONTRATANTE');
+    // Sem carimbo no modelo: o painel já diz o que é.
+    expect(txt).not.toContain('MODELO —');
     // A lacuna é lacuna: nada de 'undefined/undefined/' no lugar da data.
     expect(txt).not.toContain('undefined');
     for (const y of svc.lastProbe?.maxY ?? []) expect(y).toBeLessThanOrEqual(BOTTOM + 1e-6);

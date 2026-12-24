@@ -11,9 +11,6 @@ import type { ContractUserError } from '../contract-errors';
 import { ContractModelService } from './contract-model.service';
 import { ContractPdfService } from './contract-pdf.service';
 
-export const PREVIEW_NOTICE = 'PRÉVIA — não é o contrato final';
-export const MODEL_NOTICE = 'MODELO — preencha o formulário para ver a prévia com os dados';
-
 export interface ContractPreviewPdfPayload {
   filename: string | null;
   base64: string | null;
@@ -22,8 +19,9 @@ export interface ContractPreviewPdfPayload {
 
 /**
  * Prévia em PDF do formulário de contrato: mesmo renderizador do "Baixar PDF"
- * (layout estruturado + papel timbrado), com o aviso de prévia no quadro de notice.
- * Somente leitura: ContractsService.preview desfaz a transação.
+ * (layout estruturado + papel timbrado) e sem carimbo nenhum: o painel mostra o documento
+ * como ele vai chegar na ZapSign. Somente leitura: ContractsService.preview desfaz a
+ * transação.
  */
 @Resolver()
 export class ContractPreviewResolver {
@@ -56,7 +54,8 @@ export class ContractPreviewResolver {
       code: MODEL_CODE,
       text: snapshotToPlainText(r.snapshot),
       version: 0,
-      notice: MODEL_NOTICE,
+      // Sem carimbo: o painel já diz, acima do documento, que é o modelo.
+      notice: null,
       acceptance: null,
     });
     return { filename: fileName, base64: buffer.toString('base64'), errors: [] };
@@ -86,7 +85,8 @@ export class ContractPreviewResolver {
       code: PREVIEW_CODE,
       text: snapshotToPlainText(s),
       version: 0,
-      notice: PREVIEW_NOTICE,
+      // Nada de carimbo: o painel mostra o documento como ele vai chegar na ZapSign.
+      notice: null,
       acceptance: null,
     });
     return {
