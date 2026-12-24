@@ -38,8 +38,17 @@ npx tsc --noEmit -p tsconfig.json
 
 # frontend (vitest) — rodar da pasta apps/frontend
 npx vitest run <caminho>
+npx vitest related --run <arquivo-de-src>      # só o que depende do que você mexeu
 npx tsc --noEmit -p tsconfig.json
+
+# e2e (playwright) — rodar da pasta apps/e2e
+npx playwright test tests/<spec>               # a área mexida; o seed custa ~5 s
 
 # staging (mesma VPS; faz o build a partir do working tree, não do HEAD)
 ./scripts/deploy-staging.sh      # https://sgs.jessicaseixasmakeup.com.br
 ```
+
+Antes do push, rode o que a mudança alcança — `vitest related`, os specs da área, o tsc e
+o eslint —, não a suíte inteira. Esta VPS tem 2 núcleos e o staging em cima: aqui o
+frontend completo leva ~11 min e o e2e ~24, contra 2 e 7 no CI, que roda tudo a cada push.
+Suíte completa local só quando a mudança for larga o bastante para valer a espera.

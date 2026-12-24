@@ -84,3 +84,31 @@ no gate antes do push.
 - Nenhum teste foi apagado.
 - Isolamento por worker no Playwright (proposto, não feito).
 - Pré-bundle de dependências e `isolate: false` (medidos e recusados).
+
+## Emenda — o CI já faz em 9 minutos, e a decisão mudou por causa disso
+
+Ao medir o CI para dimensionar o isolamento por worker, apareceu o número que faltava:
+
+| Job do CI | Tempo |
+|---|---|
+| e2e | 7 min 27 s |
+| integration | 7 min 06 s |
+| frontend-unit | 2 min 28 s |
+| frontend-codegen | 2 min 03 s |
+| boot-time | 1 min 52 s |
+| typecheck / lint | 49 s / 35 s |
+| **CI inteiro (jobs em paralelo)** | **9 min 22 s** |
+
+Os 24 min do e2e e os 11 min do vitest são **desta VPS**: 2 núcleos, 7 GB e os 15
+containers do staging rodando em cima. O runner do GitHub faz o mesmo trabalho em menos de
+um terço do tempo.
+
+Com isso, o isolamento por worker perde a razão: levaria o job `e2e` para talvez 4 min,
+mas o CI continuaria preso ao `integration` de 7 min — cerca de 2 min de ganho de parede,
+por meio dia mexendo no seed e nos helpers de 39 specs. Aqui na VPS, com 2 núcleos, caberia
+no máximo 2 workers disputando CPU com Chromium, backend e Postgres: 24 → talvez 15 min,
+não os 8 que eu havia estimado. **Estimativa retirada; o Daniel descartou o trabalho.**
+
+No lugar dele ficou registrado no `CLAUDE.md` o gate por área: `vitest related --run`
+(52 s contra 639 s), os specs do Playwright da área mexida (o seed custa 5,4 s), tsc e
+eslint. A suíte completa é com o CI, que roda tudo a cada push em 9 minutos.
