@@ -79,4 +79,8 @@ describe('helpers', () => {
   it('formatDateBR', () => {
     expect(formatDateBR('2026-12-20')).toBe('20/12/2026');
   });
+  it('formatDateBR sem data devolve vazio (lacuna do modelo)', () => {
+    expect(formatDateBR('')).toBe('');
+    expect(formatDateBR('20/12/2026')).toBe('');
+  });
 });

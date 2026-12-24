@@ -102,6 +102,39 @@ test.describe('Prévia do contrato — telas largas', () => {
   });
 });
 
+test.describe('Modelo do contrato — telas largas', () => {
+  test.use({ viewport: { width: 1600, height: 1500 } });
+
+  /** Quick 261224-mod: o contrato em branco, com papel timbrado, antes de qualquer dado. */
+  test('o contrato em branco abre junto com o formulário', async ({ page }) => {
+    await loginViaUi(page, seed.owner.email, seed.owner.password);
+    await navigateViaMenu(page, 'Eventos', 'Contratos');
+    await page.getByTestId('new-contract').click();
+    await expect(page.getByRole('heading', { name: 'Novo contrato' })).toBeVisible();
+
+    const frame = page.getByTestId('contract-preview-model');
+    await expect(frame).toHaveAttribute('src', /^blob:/, { timeout: 15_000 });
+    const pdf = await page.evaluate(async (src) => {
+      const buf = new Uint8Array(await (await fetch(src)).arrayBuffer());
+      return { head: String.fromCharCode(...buf.slice(0, 5)), size: buf.length };
+    }, (await frame.getAttribute('src')) as string);
+    expect(pdf.head).toBe('%PDF-');
+    // com o papel timbrado da org embutido
+    expect(pdf.size).toBeGreaterThan(10_000);
+
+    // ao preencher cliente e data, a prévia de verdade toma o lugar do modelo
+    await page.getByTestId('nc-bride-name').fill(`Noiva Modelo ${unique}`);
+    await page.getByTestId('nc-date').fill(eventDate);
+    await expect(page.getByTestId('contract-preview-frame')).toHaveAttribute('src', /^blob:/, {
+      timeout: 20_000,
+    });
+    await expect(frame).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    await expectNothingSaved(`Noiva Modelo ${unique}`);
+  });
+});
+
 test.describe('Prévia do contrato — celular', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

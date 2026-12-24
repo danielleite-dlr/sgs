@@ -1,6 +1,8 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { buildModelSnapshot } from '../domain/contract-model-snapshot';
 import { buildSnapshot } from '../domain/contract-snapshot';
+import { DEFAULT_CONTRACT_TEXTS } from '../domain/contract-texts';
 import { sampleSnapshotInput } from '../domain/__fixtures__/snapshot-input';
 import { ContractPdfService } from './contract-pdf.service';
 
@@ -220,5 +222,51 @@ describe('ContractPdfService (layout estruturado)', () => {
     const probe = svc.lastProbe;
     expect(probe?.maxY.length).toBeGreaterThanOrEqual(3);
     for (const y of probe?.maxY ?? []) expect(y).toBeLessThanOrEqual(BOTTOM + 1e-6);
+  });
+});
+
+describe('ContractPdfService (modelo em branco)', () => {
+  const svc = new ContractPdfService();
+  const model = buildModelSnapshot({
+    kind: 'noiva',
+    generatedOn: '2026-12-24',
+    studio: {
+      name: 'Studio JS',
+      cnpj: '12.345.678/0001-90',
+      address: 'Rua das Flores, 100, Centro, Osasco/SP',
+      representative: 'Josi Silva',
+      representativeRg: '12.345.678-9',
+      forumCity: 'Osasco',
+      forumUf: 'SP',
+    },
+    texts: DEFAULT_CONTRACT_TEXTS,
+    letterhead: { sha256: 'a'.repeat(64), mimeType: 'image/png' },
+    balanceDueDaysBefore: 10,
+    withdrawalNoticeDays: 30,
+  });
+
+  it('sai com papel timbrado, tabelas e lacunas, sem data quebrada', async () => {
+    const buf = await svc.render(
+      {
+        ...base,
+        snapshot: model,
+        letterhead: LETTERHEAD,
+        code: 'MODELO',
+        notice: 'MODELO — preencha o formulário para ver a prévia com os dados',
+        acceptance: null,
+      },
+      { compress: false },
+    );
+    const raw = buf.toString('latin1');
+    expect(raw).toContain('/Subtype /Image');
+    const txt = pdfText(buf);
+    expect(txt).toContain('CONTRATO PARTICULAR DE PRESTA');
+    expect(txt).toContain('Contratante:');
+    expect(txt).toContain('Data do Evento:');
+    expect(txt).toContain('SINAL');
+    expect(txt).toContain('CONTRATANTE');
+    // A lacuna é lacuna: nada de 'undefined/undefined/' no lugar da data.
+    expect(txt).not.toContain('undefined');
+    for (const y of svc.lastProbe?.maxY ?? []) expect(y).toBeLessThanOrEqual(BOTTOM + 1e-6);
   });
 });

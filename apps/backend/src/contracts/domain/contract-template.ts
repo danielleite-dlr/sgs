@@ -77,7 +77,9 @@ export function maskCpf(cpf: string): string {
   return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`;
 }
 
+/** 'YYYY-MM-DD' -> 'DD/MM/YYYY'; vazio ou fora do formato -> '' (lacuna no modelo). */
 export function formatDateBR(date: string): string {
-  const [y, m, d] = date.split('-');
-  return `${d}/${m}/${y}`;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return '';
+  return `${m[3]}/${m[2]}/${m[1]}`;
 }

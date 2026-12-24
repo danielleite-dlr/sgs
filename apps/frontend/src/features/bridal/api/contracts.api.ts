@@ -422,6 +422,29 @@ export interface ContractPreviewPdfResult {
   };
 }
 
+/** O contrato em branco (mesmo PDF, com papel timbrado), para o painel abrir já mostrando. */
+export const ContractModelPdfQuery = gql`
+  query ContractModelPdf($kind: String!) {
+    contractModelPdf(kind: $kind) {
+      filename
+      base64
+      errors {
+        code
+        message
+        field
+      }
+    }
+  }
+`;
+
+export interface ContractModelPdfResult {
+  contractModelPdf: {
+    filename: string | null;
+    base64: string | null;
+    errors: { code: string; message: string; field: string | null }[];
+  };
+}
+
 /** Consulta mínima do grupo para o formulário (independente do api do 04-13). */
 export const ContractGroupQuery = gql`
   query ContractGroup($id: UUID!) {

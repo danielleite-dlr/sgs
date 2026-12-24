@@ -1,6 +1,6 @@
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ContractTextView } from './ContractTextView';
+import type { ContractModelState } from '../lib/use-contract-model-pdf';
 import type { ContractPreviewState } from '../lib/use-contract-preview';
 
 export const PREVIEW_EMPTY_MESSAGE = 'Informe a cliente e a data do evento para gerar a prévia.';
@@ -9,12 +9,12 @@ export const PREVIEW_EMPTY_MESSAGE = 'Informe a cliente e a data do evento para 
 export function ContractPreviewPanel({
   preview,
   hasInput,
-  skeleton,
+  model,
 }: {
   preview: ContractPreviewState;
   hasInput: boolean;
-  /** Modelo do contrato, mostrado enquanto o PDF ainda não pode ser gerado. */
-  skeleton?: string | null;
+  /** Contrato em branco, mostrado enquanto o PDF da prévia ainda não pode ser gerado. */
+  model?: ContractModelState;
 }) {
   return (
     <section
@@ -55,20 +55,28 @@ export function ContractPreviewPanel({
       )}
       <div className="min-h-0 flex-1">
         {!hasInput ? (
-          // Sem cliente e data o PDF não existe, mas o documento sim: o modelo aparece
-          // desde que o formulário abre, para não se preencher contrato no escuro.
-          <div className="h-full overflow-auto bg-white">
+          // Sem cliente e data a prévia não existe, mas o documento sim: o contrato em
+          // branco aparece desde que o formulário abre, no mesmo PDF (papel timbrado e
+          // tabelas) que a prévia vai mostrar depois — a troca não muda a cara da página.
+          <div className="flex h-full flex-col bg-white">
             <p
               className="border-b border-neutral-200 bg-neutral-50 px-md py-xs text-xs text-neutral-600"
               data-testid="contract-preview-empty"
             >
               {PREVIEW_EMPTY_MESSAGE}
             </p>
-            {skeleton ? (
-              <div className="p-md" data-testid="contract-preview-skeleton">
-                <ContractTextView text={skeleton} />
-              </div>
-            ) : null}
+            {model?.url ? (
+              <iframe
+                title="Modelo do contrato"
+                data-testid="contract-preview-model"
+                src={model.url}
+                className="min-h-0 flex-1 w-full border-0 bg-white"
+              />
+            ) : (
+              <p className="p-md text-sm text-neutral-600">
+                {model?.loading ? 'Abrindo o modelo do contrato…' : ''}
+              </p>
+            )}
           </div>
         ) : preview.url ? (
           <iframe

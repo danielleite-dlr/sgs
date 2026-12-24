@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { useAuthStore } from '@/infrastructure/stores/auth.store';
 import {
   ContractGroupQuery,
+  ContractModelPdfQuery,
   ContractPackagesQuery,
   ContractPreviewPdfQuery,
   ContractServicesQuery,
@@ -62,6 +63,32 @@ const BASE_MOCKS: MockedResponse[] = [
 ];
 
 const PDF_B64 = btoa('%PDF-1.7 prévia de teste');
+const MODEL_B64 = btoa('%PDF-1.7 modelo de teste');
+
+interface ModelServer {
+  kinds: string[];
+}
+
+function modelMock(server: ModelServer): MockedResponse {
+  return {
+    request: { query: ContractModelPdfQuery },
+    variableMatcher: () => true,
+    maxUsageCount: Number.POSITIVE_INFINITY,
+    result: (vars: Vars) => {
+      server.kinds.push(vars.kind as string);
+      return {
+        data: {
+          contractModelPdf: {
+            __typename: 'ContractPreviewPdf',
+            filename: 'MODELO - contrato noiva',
+            base64: MODEL_B64,
+            errors: [],
+          },
+        },
+      };
+    },
+  };
+}
 
 interface PreviewServer {
   calls: Vars[];
@@ -95,9 +122,10 @@ function renderForm(
   server: PreviewServer,
   props: { groupId?: string; contract?: ReturnType<typeof makeContract> } = {},
   delay = 0,
+  model: ModelServer = { kinds: [] },
 ) {
   return render(
-    <MockedProvider mocks={[...BASE_MOCKS, previewMock(server, delay)]}>
+    <MockedProvider mocks={[...BASE_MOCKS, previewMock(server, delay), modelMock(model)]}>
       <MemoryRouter>
         <ContractFormDialog open onOpenChange={() => undefined} {...props} />
       </MemoryRouter>
@@ -238,16 +266,40 @@ describe('ContractFormDialog — prévia do contrato em PDF', () => {
     expect(screen.getByRole('button', { name: /Atualizar prévia/ })).toBeDisabled();
   });
 
-  it('o modelo do contrato aparece desde que o formulário abre', async () => {
+  it('o contrato em branco aparece em PDF desde que o formulário abre', async () => {
     setViewport(true);
-    renderForm(server);
+    const model: ModelServer = { kinds: [] };
+    renderForm(server, {}, 0, model);
     await screen.findByTestId('new-contract-fields');
-    // sem cliente nem data ainda: nada é pedido ao servidor, mas o documento está na tela
-    const modelo = await screen.findByTestId('contract-preview-skeleton');
+    // sem cliente nem data ainda: a prévia não é pedida, mas o documento está na tela
+    const frame = await screen.findByTestId('contract-preview-model');
     expect(server.calls).toHaveLength(0);
-    expect(modelo).toHaveTextContent('CONTRATO DE PRESTAÇÃO DE SERVIÇOS');
-    expect(modelo).toHaveTextContent('Contratante:');
-    expect(modelo).not.toHaveTextContent('{{');
+    expect(model.kinds).toEqual(['noiva']);
+    expect(frame).toHaveAttribute('src', 'blob:mock/1');
+    expect(frame).toHaveAttribute('title', 'Modelo do contrato');
+  });
+
+  it('o modelo sai de cena quando a prévia de verdade entra', async () => {
+    setViewport(true);
+    const model: ModelServer = { kinds: [] };
+    renderForm(server, {}, 0, model);
+    await screen.findByTestId('contract-preview-model');
+    await fillNewContract();
+    await advance(1100);
+    await screen.findByTestId('contract-preview-frame');
+    expect(screen.queryByTestId('contract-preview-model')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contract-preview-empty')).not.toBeInTheDocument();
+    // uma chamada só do modelo: ele não é refeito a cada tecla
+    expect(model.kinds).toEqual(['noiva']);
+  });
+
+  it('debutante pede o modelo do tipo certo', async () => {
+    setViewport(true);
+    const model: ModelServer = { kinds: [] };
+    renderForm(server, {}, 0, model);
+    await screen.findByTestId('contract-preview-model');
+    fireEvent.click(screen.getByLabelText('Debutante'));
+    await waitFor(() => expect(model.kinds).toEqual(['noiva', 'debutante']));
   });
 
   it('celular: sem iframe nem chamada automática; Ver prévia abre o PDF numa nova aba', async () => {

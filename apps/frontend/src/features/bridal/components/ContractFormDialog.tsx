@@ -28,7 +28,6 @@ import {
   ContractPackagesQuery,
   ContractServicesQuery,
   ContractSettingsQuery,
-  type ContractSettingsData,
   CreateContractMutation,
   UpdateContractMutation,
   ContractsQuery,
@@ -60,7 +59,6 @@ import {
   buildContractSaveInput,
   type ContractFormState,
 } from '../lib/contract-preview';
-import { buildContractSkeleton } from '../lib/contract-skeleton';
 import {
   CONTRACTOR_EDIT_FIELDS,
   contractorDraftErrors,
@@ -72,6 +70,7 @@ import {
   type ContractorField,
 } from '../lib/contractor-edit';
 import { ClientByIdQuery, type ClientByIdResult } from '@/features/clients/api/clients.api';
+import { useContractModelPdf } from '../lib/use-contract-model-pdf';
 import { useContractPreview } from '../lib/use-contract-preview';
 import { ContractPreviewButton, ContractPreviewPanel } from './ContractPreviewPanel';
 
@@ -163,7 +162,6 @@ export function ContractFormDialog({ open, onOpenChange, groupId, contract }: Co
             services={services.data!.services}
             packages={packages.data!.packages}
             defaultDays={settings.data?.contractSettings.balanceDueDaysBefore}
-            settings={settings.data?.contractSettings}
             contract={contract}
             onClose={() => onOpenChange(false)}
           />
@@ -178,7 +176,6 @@ function ContractForm({
   services,
   packages,
   defaultDays,
-  settings,
   contract,
   onClose,
 }: {
@@ -187,8 +184,6 @@ function ContractForm({
   services: ContractServicesResult['services'];
   packages: ContractPackagesResult['packages'];
   defaultDays?: number;
-  /** Textos e dados do studio: viram o modelo mostrado antes da prévia de verdade. */
-  settings?: ContractSettingsData;
   contract?: ContractData;
   onClose: () => void;
 }) {
@@ -437,12 +432,10 @@ function ContractForm({
   // Telas largas: PDF ao lado, regerado sozinho; celular: botão "Ver prévia".
   const isLg = useMediaQuery('(min-width: 1024px)');
   const preview = useContractPreview(previewInput, { auto: isLg });
-  // Enquanto faltam cliente e data, o painel mostra o modelo do contrato em vez de uma
-  // frase: quem preenche vê desde o começo o documento que está montando.
-  const skeleton = useMemo(
-    () => buildContractSkeleton(settings, nc.eventKind),
-    [settings, nc.eventKind],
-  );
+  // Enquanto faltam cliente e data, o painel mostra o contrato em branco — mesmo PDF, com
+  // papel timbrado — em vez de uma frase: quem preenche vê o documento que está montando.
+  const modelKind = (contract?.eventKind ?? nc.eventKind) === 'debutante' ? 'debutante' : 'noiva';
+  const model = useContractModelPdf(modelKind, isLg && !previewInput);
 
   async function submit() {
     setError('');
@@ -922,11 +915,7 @@ function ContractForm({
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-lg">
       {formColumn}
       <div className="h-[75vh]">
-        <ContractPreviewPanel
-          preview={preview}
-          hasInput={!!previewInput}
-          skeleton={skeleton}
-        />
+        <ContractPreviewPanel preview={preview} hasInput={!!previewInput} model={model} />
       </div>
     </div>
   );

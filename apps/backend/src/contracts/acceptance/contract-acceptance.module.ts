@@ -3,6 +3,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { ContractAcceptanceService } from './contract-acceptance.service';
 import { ContractsModule } from '../contracts.module';
 import { ContractDocumentsResolver } from './contract-documents.resolver';
+import { ContractModelService } from './contract-model.service';
 import { ContractPdfService } from './contract-pdf.service';
 import { ContractPreviewResolver } from './contract-preview.resolver';
 import { PublicContractController } from './public-contract.controller';
@@ -19,6 +20,7 @@ import { ZapSignModule } from '../signature/zapsign.module';
   providers: [
     ContractAcceptanceService,
     ContractPdfService,
+    ContractModelService,
     ContractDocumentsResolver,
     ContractPreviewResolver,
     ContractSignatureService,

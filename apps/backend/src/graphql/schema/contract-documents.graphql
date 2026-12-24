@@ -45,4 +45,10 @@ type ContractPreviewPdf {
 extend type Query {
   # Somente leitura: monta o PDF do contrato com os dados do formulário e não grava nada.
   contractPreviewPdf(input: ContractPreviewInput!): ContractPreviewPdf!
+
+  """
+  O contrato em branco (mesmo PDF, com papel timbrado) para o painel mostrar enquanto o
+  formulário não tem cliente e data. kind: noiva | debutante.
+  """
+  contractModelPdf(kind: String!): ContractPreviewPdf!
 }
