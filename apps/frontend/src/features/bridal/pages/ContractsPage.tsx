@@ -254,12 +254,14 @@ export function ContractsPage() {
                     )}
                   </TableHead>
                 )}
-                <TableHead>Noiva</TableHead>
-                <TableHead>Data do evento</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead className="text-right">Pago</TableHead>
-                <TableHead className="text-right">Prazo / saldo</TableHead>
-                <TableHead className="text-right">Situação</TableHead>
+                {/* Larguras declaradas: sem elas a coluna da noiva engolia a folga e as
+                    quatro últimas ficavam espremidas no canto. */}
+                <TableHead className="w-[26%]">Noiva</TableHead>
+                <TableHead className="w-[14%]">Data do evento</TableHead>
+                <TableHead className="w-[13%] text-right">Total</TableHead>
+                <TableHead className="w-[13%] text-right">Pago</TableHead>
+                <TableHead className="w-[17%] text-right">Prazo / saldo</TableHead>
+                <TableHead className="w-[17%] text-right">Situação</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

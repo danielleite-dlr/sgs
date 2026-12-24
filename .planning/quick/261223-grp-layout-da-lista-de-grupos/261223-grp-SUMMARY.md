@@ -80,3 +80,16 @@ ordem não quebra nada.
 **Verificação (smoke, a pedido dele):** `npx vitest run` nos dois arquivos de tela →
 **40/40**; `tsc --noEmit` e `eslint src/features/bridal --max-warnings 0` limpos. Sem
 bateria completa nem Playwright.
+
+### Segunda emenda (2026-12-24) — largura das colunas
+
+Mesmo alinhadas, as quatro últimas colunas ficavam espremidas no canto das duas telas: o
+`Table` do DS é `w-full` com layout automático, e sem largura declarada a folga toda ia
+para a primeira coluna (nome) e para a data. Larguras em porcentagem nos `TableHead`:
+
+- **Contratos:** Noiva 26, Data 14, Total 13, Pago 13, Prazo/saldo 17, Situação 17.
+- **Grupos:** Grupo 24, Data 14, Local 16, Pessoas 10, Status 14, Contrato 22.
+
+São dicas, não camisa de força: o layout segue automático, então um nome fora da curva
+ainda estica a coluna em vez de quebrar no meio. Smoke: 40/40 nos dois arquivos de tela,
+`tsc` e `eslint` limpos.

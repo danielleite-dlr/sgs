@@ -217,14 +217,16 @@ export function BridalGroupsPage() {
           <Table data-testid="groups-table">
             <TableHeader>
               <TableRow>
-                <TableHead>Grupo</TableHead>
-                <TableHead>Data do evento</TableHead>
-                <TableHead>Local</TableHead>
+                {/* Larguras declaradas: sem elas as duas primeiras colunas ficavam com
+                    toda a folga e as quatro últimas se espremiam no canto. */}
+                <TableHead className="w-[24%]">Grupo</TableHead>
+                <TableHead className="w-[14%]">Data do evento</TableHead>
+                <TableHead className="w-[16%]">Local</TableHead>
                 {/* Daqui para a direita é o bloco de número e estado, como em Contratos:
                     número solto no meio das colunas de texto puxava o olho para um vão. */}
-                <TableHead className="text-right">Pessoas</TableHead>
-                <TableHead className="text-right">Status</TableHead>
-                <TableHead className="text-right">Contrato</TableHead>
+                <TableHead className="w-[10%] text-right">Pessoas</TableHead>
+                <TableHead className="w-[14%] text-right">Status</TableHead>
+                <TableHead className="w-[22%] text-right">Contrato</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
