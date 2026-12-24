@@ -36,3 +36,9 @@ O PDF que vai para a ZapSign já tinha perdido o carimbo no 261224-zap.
 
 - Âncoras por texto (`signature_placement`).
 - Reposicionar documentos já enviados.
+
+## Confirmado em produção de staging (24/12/2026)
+
+O dono testou gerando um contrato novo e assinando pela ZapSign: a assinatura saiu
+carimbada no lugar reservado. O caminho de posicionamento está validado ponta a ponta,
+não só pelos testes.
