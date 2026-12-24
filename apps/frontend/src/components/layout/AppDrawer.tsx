@@ -163,10 +163,10 @@ function DrawerItem({ item, open, onToggle, lowStockCount, onNavigate, level }: 
             cn(
               'flex min-h-[44px] w-full items-center gap-sm px-md text-body transition-colors',
               FOCO,
-              // Mesmo ativo do menu lateral (D-26): 1º nível lilás claro, subitem roxo.
+              // Mesmo ativo do menu lateral: 1º nível lilás claro, subitem no roxo dos botões.
               isActive
                 ? level >= 1
-                  ? 'bg-primary-800 font-semibold text-white'
+                  ? 'bg-primary-500 font-semibold text-white'
                   : 'bg-primary-50 font-semibold text-primary-900 [&>svg:first-child]:text-primary-500'
                 : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900',
             )

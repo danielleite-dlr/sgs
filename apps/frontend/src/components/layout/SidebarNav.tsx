@@ -37,8 +37,8 @@ const INATIVO = 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900';
 // Item de 1º nível ativo (D-26): lilás claro, texto roxo escuro, ícone roxo.
 const ATIVO_1 =
   'bg-primary-50 font-semibold text-primary-900 [&>svg:first-child]:text-primary-500';
-// Subitem ativo (D-26): roxo de selecionado com texto branco.
-const ATIVO_SUB = 'bg-primary-800 font-semibold text-white';
+// Subitem ativo: mesmo roxo dos botões primários (#7E22CE), com texto branco.
+const ATIVO_SUB = 'bg-primary-500 font-semibold text-white';
 
 /**
  * Menu lateral do computador (≥ lg), layout Gestor Beauty (D-15).
@@ -46,7 +46,7 @@ const ATIVO_SUB = 'bg-primary-800 font-semibold text-white';
  * 256 px, branco com borda à direita. Topo com a marca do estúdio; grupos de nível 0 com
  * rótulo em maiúsculas pequenas; itens de 44 px. Ativo no padrão da Previsão de caixa (D-26):
  * item de 1º nível (e o subgrupo que contém a rota atual) em lilás claro com texto roxo escuro
- * e ícone roxo; subitem ativo roxo #581C87 com texto branco. Rodapé com a usuária logada e o
+ * e ícone roxo; subitem ativo no roxo dos botões (#7E22CE) com texto branco. Rodapé com a usuária logada e o
  * botão Sair. A árvore é a de `menu-config.ts` (já podada).
  */
 export function SidebarNav({

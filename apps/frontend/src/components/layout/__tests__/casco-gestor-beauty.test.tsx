@@ -77,7 +77,7 @@ describe('casco Gestor Beauty: menu lateral (D-15)', () => {
     semSombra(nav);
   });
 
-  it('subitem ativo roxo #581C87 com texto branco e subgrupo pai em lilás (D-26)', () => {
+  it('subitem ativo roxo #7E22CE (o dos botões) com texto branco e subgrupo pai em lilás (D-26)', () => {
     render(
       <MemoryRouter initialEntries={['/clientes']}>
         <SidebarNav />
@@ -88,7 +88,7 @@ describe('casco Gestor Beauty: menu lateral (D-15)', () => {
       .getAllByRole('link')
       .filter((link) => link.getAttribute('aria-current') === 'page');
     expect(ativos).toHaveLength(1);
-    expect(ativos[0]).toHaveClass('bg-primary-800', 'text-white', 'font-semibold', 'rounded-md');
+    expect(ativos[0]).toHaveClass('bg-primary-500', 'text-white', 'font-semibold', 'rounded-md');
     expect(ativos[0]).toHaveClass('min-h-[44px]');
     const pai = ativos[0].closest('ul')?.parentElement?.querySelector(':scope > button');
     expect(pai).toHaveClass('bg-primary-50', 'text-primary-900');
@@ -106,7 +106,7 @@ describe('casco Gestor Beauty: menu lateral (D-15)', () => {
     const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
     const previsao = within(nav).getByRole('link', { name: 'Previsão de caixa' });
     expect(previsao).toHaveAttribute('aria-current', 'page');
-    expect(previsao).toHaveClass('bg-primary-800', 'text-white', 'font-semibold');
+    expect(previsao).toHaveClass('bg-primary-500', 'text-white', 'font-semibold');
   });
 
   it('rodapé com o nome da usuária, o papel embaixo e o botão Sair de 44 px', () => {
