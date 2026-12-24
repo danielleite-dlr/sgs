@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApolloLink, Observable, execute, from, gql, type FetchResult } from '@apollo/client';
 import { useAuthStore } from '../../stores/auth.store';
