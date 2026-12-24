@@ -251,7 +251,9 @@ describe('Fase 4 - aceite público do contrato', () => {
     expect(ok.status).toBe(201);
 
     const pdf = await g(PDF, { id });
-    expect(pdf.data.contractPdf.filename).toMatch(/^DEBUTANTE_.+\.pdf$/);
+    expect(pdf.data.contractPdf.filename).toMatch(
+      /^CT-\d{4}-\d{3,} - Debutante .+ - \d{2}-\d{2}-\d{4}\.pdf$/,
+    );
   });
 
   it('rejeita CPF diferente do cadastrado da noiva', async () => {
@@ -296,7 +298,9 @@ describe('Fase 4 - aceite público do contrato', () => {
     // D-19: o dono baixa o rascunho antes do aceite (com aviso); o link público não.
     const draft = await s.g(PDF, { id: s.id });
     expect(draft.errors).toBeUndefined();
-    expect(draft.data.contractPdf.filename).toMatch(/^NOIVA_.+\.pdf$/);
+    expect(draft.data.contractPdf.filename).toMatch(
+      /^CT-\d{4}-\d{3,} - Noiva .+ - \d{2}-\d{2}-\d{4}\.pdf$/,
+    );
     expect(
       Buffer.from(draft.data.contractPdf.base64, 'base64').subarray(0, 5).toString(),
     ).toBe('%PDF-');
@@ -319,12 +323,16 @@ describe('Fase 4 - aceite público do contrato', () => {
       });
     expect(r.status).toBe(200);
     expect(r.headers['content-type']).toContain('application/pdf');
-    expect(r.headers['content-disposition']).toMatch(/filename="NOIVA_[A-Z0-9_-]+\.pdf"/);
+    expect(r.headers['content-disposition']).toMatch(
+      /filename="CT-\d{4}-\d{3,} - Noiva [A-Za-z0-9 .-]+ - \d{2}-\d{2}-\d{4}\.pdf"/,
+    );
     expect((r.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
 
     const owner = await s.g(PDF, { id: s.id });
     expect(owner.errors).toBeUndefined();
-    expect(owner.data.contractPdf.filename).toMatch(/^NOIVA_.+\.pdf$/);
+    expect(owner.data.contractPdf.filename).toMatch(
+      /^CT-\d{4}-\d{3,} - Noiva .+ - \d{2}-\d{2}-\d{4}\.pdf$/,
+    );
     expect(Buffer.from(owner.data.contractPdf.base64, 'base64').subarray(0, 5).toString()).toBe(
       '%PDF-',
     );

@@ -108,7 +108,7 @@ function previewMock(server: PreviewServer, delay = 0): MockedResponse {
         data: {
           contractPreviewPdf: {
             __typename: 'ContractPreviewPdf',
-            filename: failed ? null : 'PREVIA - NOIVA_ANA.pdf',
+            filename: failed ? null : 'PREVIA - Noiva Ana - 15-06-2030.pdf',
             base64: failed ? null : PDF_B64,
             errors: server.errors,
           },
