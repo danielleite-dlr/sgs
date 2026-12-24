@@ -182,27 +182,52 @@ export function ContractDetailPage() {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-sm text-sm text-neutral-700">
-        <Badge variant="outline">{CONTRACT_STATUS_LABEL[c.status] ?? c.status}</Badge>
-        {derivedBadges(c).map((b) => (
-          <Badge key={b.label} variant={b.tone}>
-            {b.label}
-          </Badge>
-        ))}
-        <span>
-          {c.eventKind === 'debutante' ? 'Debutante' : 'Noiva'}: <strong>{c.brideName}</strong>
-        </span>
-        <span>
-          · Contratante: <strong>{c.contractorName}</strong>
-        </span>
-        <span>
-          · Grupo{' '}
-          <Link className="underline" to={`/noivas/${c.groupId}`}>
-            {c.groupName}
-          </Link>
-        </span>
-        <span>· Evento em {formatDateOnly(c.eventDate)}</span>
-      </div>
+      <dl
+        data-testid="contract-detail-sheet"
+        className="grid grid-cols-2 gap-x-md gap-y-sm rounded-md border border-neutral-200 bg-white p-md sm:grid-cols-4"
+      >
+        <div>
+          <dt className="text-overline uppercase text-neutral-500">Situação</dt>
+          <dd className="flex flex-wrap items-center gap-xs text-body text-neutral-800">
+            <Badge variant="outline">{CONTRACT_STATUS_LABEL[c.status] ?? c.status}</Badge>
+            {derivedBadges(c).map((b) => (
+              <Badge key={b.label} variant={b.tone}>
+                {b.label}
+              </Badge>
+            ))}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-overline uppercase text-neutral-500">
+            {c.eventKind === 'debutante' ? 'Debutante' : 'Noiva'}
+          </dt>
+          <dd className="text-body text-neutral-800" data-testid="contract-detail-bride">
+            {c.brideName}
+          </dd>
+        </div>
+        {/* Na noiva, quem contrata é ela mesma; o campo só faz sentido com outra pessoa
+            no contrato — o responsável da debutante, por exemplo (quick 261224-ctd). */}
+        {c.contractorClientId !== c.brideClientId && (
+          <div>
+            <dt className="text-overline uppercase text-neutral-500">Contratante</dt>
+            <dd className="text-body text-neutral-800" data-testid="contract-detail-contractor">
+              {c.contractorName}
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt className="text-overline uppercase text-neutral-500">Data do evento</dt>
+          <dd className="text-body tabular-nums text-neutral-800">{formatDateOnly(c.eventDate)}</dd>
+        </div>
+        <div>
+          <dt className="text-overline uppercase text-neutral-500">Grupo</dt>
+          <dd className="text-body text-neutral-800">
+            <Link className="underline" to={`/noivas/${c.groupId}`}>
+              {c.groupName}
+            </Link>
+          </dd>
+        </div>
+      </dl>
 
       {cancelled && (
         <p role="status" className="rounded-md bg-neutral-100 p-sm text-sm text-neutral-700">
@@ -212,8 +237,8 @@ export function ContractDetailPage() {
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-md lg:grid-cols-2">
-        <Card data-testid="contract-values">
+      <div className="grid grid-cols-1 items-start gap-md lg:grid-cols-2">
+        <Card className="max-w-none" data-testid="contract-values">
           <CardHeader className="pb-sm">
             <CardTitle className="text-base">Valores</CardTitle>
           </CardHeader>
@@ -275,7 +300,7 @@ export function ContractDetailPage() {
         />
       </div>
 
-      <Card data-testid="contract-installments">
+      <Card className="max-w-none" data-testid="contract-installments">
         <CardHeader className="pb-sm">
           <CardTitle className="text-base">
             Forma de pagamento: {PAYMENT_MODE_LABEL[c.paymentMode] ?? c.paymentMode}
@@ -286,11 +311,11 @@ export function ContractDetailPage() {
             <table className="w-full text-sm" data-testid="contract-installments-table">
               <thead>
                 <tr className="text-left text-xs text-neutral-500">
-                  <th scope="col" className="py-xs">Parcela</th>
-                  <th scope="col">Vencimento</th>
-                  <th scope="col" className="text-right">Valor</th>
-                  <th scope="col" className="text-right">Pago</th>
-                  <th scope="col">Situação</th>
+                  <th scope="col" className="w-[1%] whitespace-nowrap py-xs pr-md">Parcela</th>
+                  <th scope="col" className="w-full">Vencimento</th>
+                  <th scope="col" className="w-[1%] whitespace-nowrap px-md text-right">Valor</th>
+                  <th scope="col" className="w-[1%] whitespace-nowrap px-md text-right">Pago</th>
+                  <th scope="col" className="w-[1%] whitespace-nowrap">Situação</th>
                 </tr>
               </thead>
               <tbody>
@@ -298,11 +323,11 @@ export function ContractDetailPage() {
                   const label = installmentStateLabel(i);
                   return (
                     <tr key={i.seq} className="border-t border-neutral-100">
-                      <td className="py-xs">{installmentName(i.seq)}</td>
-                      <td>{formatDateOnly(i.dueDate)}</td>
-                      <td className="whitespace-nowrap text-right">{brl(i.amount)}</td>
-                      <td className="whitespace-nowrap text-right">{brl(i.paidAmount)}</td>
-                      <td>
+                      <td className="whitespace-nowrap py-xs pr-md">{installmentName(i.seq)}</td>
+                      <td className="tabular-nums">{formatDateOnly(i.dueDate)}</td>
+                      <td className="whitespace-nowrap px-md text-right tabular-nums">{brl(i.amount)}</td>
+                      <td className="whitespace-nowrap px-md text-right tabular-nums">{brl(i.paidAmount)}</td>
+                      <td className="whitespace-nowrap">
                         <Badge variant={installmentBadgeVariant(label)}>{label}</Badge>
                       </td>
                     </tr>
@@ -310,7 +335,7 @@ export function ContractDetailPage() {
                 })}
                 {c.paymentMode !== 'a_vista' && (
                   <tr className="border-t border-neutral-100">
-                    <td className="py-xs">RESTANTE</td>
+                    <td className="whitespace-nowrap py-xs pr-md">RESTANTE</td>
                     <td colSpan={4}>
                       até {c.balanceDueDaysBefore} dias antes do evento ({formatDateOnly(c.balanceDueDate)})
                     </td>
@@ -355,7 +380,7 @@ export function ContractDetailPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="max-w-none">
         <CardHeader className="pb-sm">
           <CardTitle className="text-base">Itens por pessoa</CardTitle>
         </CardHeader>
@@ -364,21 +389,21 @@ export function ContractDetailPage() {
             <table className="w-full text-sm" data-testid="contract-items-table">
               <thead>
                 <tr className="text-left text-xs text-neutral-500">
-                  <th className="py-xs">Pessoa</th>
-                  <th>Serviço</th>
-                  <th className="text-right">Qtd.</th>
-                  <th className="text-right">Preço unit.</th>
-                  <th className="text-right">Total</th>
+                  <th className="whitespace-nowrap py-xs pr-md">Pessoa</th>
+                  <th className="w-full">Serviço</th>
+                  <th className="w-[1%] whitespace-nowrap px-md text-right">Qtd.</th>
+                  <th className="w-[1%] whitespace-nowrap px-md text-right">Preço unit.</th>
+                  <th className="w-[1%] whitespace-nowrap text-right">Total</th>
                 </tr>
               </thead>
               <tbody>
                 {c.items.map((i) => (
                   <tr key={i.id} className="border-t border-neutral-100">
-                    <td className="py-xs">{i.personName}</td>
+                    <td className="whitespace-nowrap py-xs pr-md">{i.personName}</td>
                     <td>{i.description}</td>
-                    <td className="text-right">{i.quantity}</td>
-                    <td className="whitespace-nowrap text-right">{brl(i.unitPrice)}</td>
-                    <td className="whitespace-nowrap text-right">{brl(i.total)}</td>
+                    <td className="px-md text-right tabular-nums">{i.quantity}</td>
+                    <td className="whitespace-nowrap px-md text-right tabular-nums">{brl(i.unitPrice)}</td>
+                    <td className="whitespace-nowrap text-right tabular-nums">{brl(i.total)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -404,7 +429,7 @@ export function ContractDetailPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="max-w-none">
         <CardHeader className="pb-sm">
           <CardTitle className="text-base">Pagamentos</CardTitle>
         </CardHeader>
@@ -417,24 +442,26 @@ export function ContractDetailPage() {
                 <table className="w-full text-sm" data-testid="contract-payments">
                   <thead>
                     <tr className="text-left text-xs text-neutral-500">
-                      <th className="py-xs">Data</th>
-                      <th>Tipo</th>
-                      <th>Método</th>
-                      <th className="text-right">Valor</th>
-                      <th />
+                      <th className="w-[1%] whitespace-nowrap py-xs pr-md">Data</th>
+                      <th className="w-[1%] whitespace-nowrap pr-md">Tipo</th>
+                      <th className="w-full">Método</th>
+                      <th className="w-[1%] whitespace-nowrap px-md text-right">Valor</th>
+                      <th className="w-[1%]" />
                     </tr>
                   </thead>
                   <tbody>
                     {c.payments.map((p) => (
                       <tr key={p.id} className="border-t border-neutral-100">
-                        <td className="py-xs">{formatDateTime(p.paidAt)}</td>
-                        <td>
+                        <td className="whitespace-nowrap py-xs pr-md tabular-nums">
+                          {formatDateTime(p.paidAt)}
+                        </td>
+                        <td className="whitespace-nowrap pr-md">
                           {PAYMENT_KIND_LABEL[p.kind] ?? p.kind}
                           {p.reversed && ' (estornado)'}
                         </td>
                         <td>{paymentMethodLabel(p.method)}</td>
                         <td
-                          className={`whitespace-nowrap text-right ${Number(p.amount) < 0 ? 'text-outflow-700' : ''}`}
+                          className={`whitespace-nowrap px-md text-right tabular-nums ${Number(p.amount) < 0 ? 'text-outflow-700' : ''}`}
                         >
                           {brl(p.amount)}
                         </td>
@@ -493,14 +520,20 @@ export function ContractDetailPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="max-w-none">
         <CardHeader className="pb-sm">
           <CardTitle className="text-base">
             Texto do contrato (versão {c.currentVersion}) · SHA-256 {c.currentTextSha256.slice(0, 12)}…
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <ContractTextView text={c.currentText} />
+          {/* Documento inteiro numa caixa com rolagem: antes esticava a página por
+              uma tela e meia, e a linha corria a largura toda (quick 261224-ctd). */}
+          <div className="max-h-[32rem] overflow-y-auto pr-sm">
+            <div className="max-w-[80ch]">
+              <ContractTextView text={c.currentText} />
+            </div>
+          </div>
         </CardContent>
       </Card>
 

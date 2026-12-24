@@ -100,7 +100,7 @@ test.describe('Contrato que começa pela noiva: Novo contrato cria o grupo por t
     await page.getByTestId('contract-submit').click();
 
     await page.waitForURL(/\/contratos\/[0-9a-f-]{36}$/);
-    await expect(page.locator('span', { hasText: `Contratante: ${responsibleName}` }).first()).toBeVisible();
+    await expect(page.getByTestId('contract-detail-contractor')).toHaveText(responsibleName);
     await expect(page.getByRole('link', { name: `Debutante ${debutanteName}` })).toBeVisible();
   });
 });

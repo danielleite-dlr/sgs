@@ -568,9 +568,24 @@ describe('ContractDetailPage', () => {
     expect(await screen.findByRole('button', { name: 'Baixar PDF (não aceito)' })).toBeInTheDocument();
   });
 
-  it('debutante mostra "Debutante:"', async () => {
-    renderPage(makeContract({ eventKind: 'debutante', contractorName: 'Mãe da Bia' }));
-    expect(await screen.findByText('Debutante:', { exact: false })).toBeInTheDocument();
-    expect(screen.getByText('Mãe da Bia')).toBeInTheDocument();
+  it('debutante mostra a debutante e a responsável como contratante', async () => {
+    renderPage(
+      makeContract({
+        eventKind: 'debutante',
+        contractorClientId: 'c2',
+        contractorName: 'Mãe da Bia',
+      }),
+    );
+    const sheet = await screen.findByTestId('contract-detail-sheet');
+    expect(within(sheet).getByText('Debutante')).toBeInTheDocument();
+    expect(screen.getByTestId('contract-detail-contractor')).toHaveTextContent('Mãe da Bia');
+  });
+
+  it('noiva não repete o nome dela no campo Contratante', async () => {
+    renderPage(CONTRACT);
+    const sheet = await screen.findByTestId('contract-detail-sheet');
+    expect(within(sheet).getByText('Noiva')).toBeInTheDocument();
+    expect(screen.getByTestId('contract-detail-bride')).toHaveTextContent('Ana Souza');
+    expect(screen.queryByTestId('contract-detail-contractor')).not.toBeInTheDocument();
   });
 });

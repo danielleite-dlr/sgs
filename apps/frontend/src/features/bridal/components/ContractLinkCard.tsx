@@ -124,7 +124,7 @@ export function ContractLinkCard({
   const staleAcceptance = contract.needsAcceptance && contract.acceptedVersion != null;
 
   return (
-    <Card data-testid="contract-link-card">
+    <Card className="max-w-none" data-testid="contract-link-card">
       <CardHeader className="pb-sm">
         <CardTitle className="text-base">Assinatura do contrato</CardTitle>
       </CardHeader>
