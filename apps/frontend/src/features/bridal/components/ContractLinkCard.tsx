@@ -23,6 +23,10 @@ import { contractorFieldsFor } from '../lib/contractor-fields';
 import { CompleteContractorDialog } from './CompleteContractorDialog';
 import { MarkSignedDialog } from './MarkSignedDialog';
 
+/** Contrato fechado — por qualquer um dos caminhos — tem o mesmo destaque. */
+const SIGNED_CLASS =
+  'flex flex-wrap items-center gap-xs rounded-md bg-success-50 p-sm text-base font-semibold text-success-700';
+
 function MissingAction({
   field,
   groupId,
@@ -92,9 +96,10 @@ export function ContractLinkCard({
   // contrato, mas não cria linha em `acceptances` (isso é só do aceite pelo link próprio):
   // sem olhar o pedido, a tela dizia "Aguardando assinatura" em contrato já assinado.
   const signedByProvider = signature?.status === 'signed';
-  // Processo encerrado: assinado e sem alteração depois. Contrato mexido depois da
-  // assinatura volta a precisar de link novo, então aí os botões ficam.
-  const signatureSettled = signedByProvider && !staleAcceptance;
+  // Processo encerrado: assinado por qualquer um dos três caminhos (ZapSign, aceite pelo
+  // link próprio ou papel marcado na mão) e sem alteração depois. Contrato mexido depois
+  // da assinatura volta a precisar de link novo, então aí os botões ficam.
+  const signatureSettled = (signedByProvider || accepted || signedOffline) && !staleAcceptance;
   const lastSignedAt =
     contract.acceptedAt ??
     signature?.signers
@@ -148,24 +153,27 @@ export function ContractLinkCard({
       <CardContent className="space-y-sm text-sm">
         {signedByProvider ? (
           // Um status só: a lista abaixo não repete "Assinado pelas duas partes".
-          <p
-            data-testid="signature-signed-info"
-            className="flex flex-wrap items-center gap-xs rounded-md bg-success-50 p-sm text-base font-semibold text-success-700"
-          >
+          <p data-testid="signature-signed-info" className={SIGNED_CLASS}>
             <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
             {`Assinado pelas duas partes${
               lastSignedAt ? ` em ${formatDateTime(lastSignedAt)}` : ''
             }${signature ? ` · versão ${signature.version}` : ''}`}
           </p>
         ) : accepted ? (
-          <p data-testid="acceptance-info" className="text-neutral-700">
-            Aceito em {formatDateTime(a.acceptedAt)} por <strong>{a.acceptedName}</strong> · CPF{' '}
-            {a.acceptedCpfMasked} · IP {a.ip} · versão {a.version}
+          <p data-testid="acceptance-info" className={SIGNED_CLASS}>
+            <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {`Aceito em ${formatDateTime(a.acceptedAt)} por ${a.acceptedName} · CPF ${
+              a.acceptedCpfMasked
+            } · IP ${a.ip} · versão ${a.version}`}
           </p>
         ) : signedOffline ? (
-          <p data-testid="signed-offline-info" className="text-neutral-700">
-            Assinado fora do sistema em {formatDateTime(contract.acceptedAt!)}.
-            {contract.manualSignatureNote ? ` ${contract.manualSignatureNote}` : ''}
+          // Papel assinado fora do sistema vale como contrato fechado: mesmo destaque dos
+          // outros dois caminhos, e sem botão de link, que ali não resolve nada.
+          <p data-testid="signed-offline-info" className={SIGNED_CLASS}>
+            <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {`Assinado fora do sistema em ${formatDateTime(contract.acceptedAt!)}${
+              contract.manualSignatureNote ? ` · ${contract.manualSignatureNote}` : ''
+            }`}
           </p>
         ) : contract.status === 'draft' ? (
           <p className="text-neutral-700">

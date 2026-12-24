@@ -167,7 +167,11 @@ describe('ContractDetailPage', () => {
       const info = await screen.findByTestId('signed-offline-info');
       expect(info).toHaveTextContent('Assinado fora do sistema');
       expect(info).toHaveTextContent('Assinado em papel no atendimento.');
+      // Mesmo destaque dos outros caminhos de assinatura (quick 261224-ass).
+      expect(info).toHaveClass('bg-success-50');
       expect(screen.queryByTestId('contract-mark-signed')).not.toBeInTheDocument();
+      // Papel assinado é processo fechado: link novo ali não resolve nada.
+      expect(screen.queryByTestId('contract-generate-link')).not.toBeInTheDocument();
     });
   });
 

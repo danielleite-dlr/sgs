@@ -53,3 +53,11 @@ prévia do formulário), botão "Baixar via assinada" e o texto da versão recol
   assinou é preciso abrir o contrato. Alerta/notificação ficou de fora.
 - **Selo na lista de contratos.** "Ativo" segue sem distinguir assinado de marcado na mão.
 - **Reativar grupo** (herdado do 261224-grp): cancelar contrato ainda é caminho sem volta.
+
+## Emenda (24/12/2026): o mesmo destaque nos outros caminhos
+
+A pedido do usuário, o contrato marcado como **assinado fora do sistema** passou a usar o
+mesmo destaque da assinatura eletrônica, e o aceite pelo link próprio foi junto: os três
+caminhos agora são uma linha verde com o ícone e a data. Como consequência, "Gerar link de
+assinatura" e "A cliente já assinou fora do sistema" também somem no contrato marcado na
+mão — ali o link não resolve nada. Contrato alterado depois segue reabrindo os botões.
