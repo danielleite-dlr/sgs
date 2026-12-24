@@ -101,7 +101,6 @@ export function ContractDocument({ snapshot: s }: { snapshot: ContractSnapshot }
         <Field label="email:">{c.email}</Field>
         <Field label="Celular 1:">{c.phone1}</Field>
         <Field label="Celular 2:">{c.phone2}</Field>
-        <Field label="Celular 3:">{c.phone3}</Field>
         <Field label="Data do Evento:" span={2}>
           {formatDateBR(s.event.date)}
         </Field>

@@ -66,11 +66,11 @@ function contractorRows(s: ContractSnapshot): TableRow[] {
         { text: `**email:**\n${c.email}` },
       ],
     },
+    // Dois celulares: é o que a ficha pede e o que o contrato precisa (D-09).
     {
       cells: [
-        { text: `**Celular 1:** ${c.phone1}` },
+        { text: `**Celular 1:** ${c.phone1}`, colspan: 2 },
         { text: `**Celular 2:** ${c.phone2}` },
-        { text: `**Celular 3:** ${c.phone3}` },
       ],
     },
     {
@@ -185,12 +185,32 @@ function paymentRows(s: ContractSnapshot): TableRow[] {
 /** Altura livre acima de cada linha, para a assinatura caber sobre ela. */
 const SIGNATURE_SPACE = 60;
 
-function drawSignatures(doc: PDFKit.PDFDocument, s: ContractSnapshot, width: number): void {
+function drawSignatures(
+  doc: PDFKit.PDFDocument,
+  s: ContractSnapshot,
+  width: number,
+  probe: LayoutProbe,
+): void {
   const left = doc.page.margins.left;
   ensureSpace(doc, SIGNATURE_SPACE + 30);
   const y = doc.y + SIGNATURE_SPACE;
   const lineW = width * 0.4;
   const x2 = left + width * 0.6;
+  const page = currentPageNumber(doc);
+  for (const [party, x] of [
+    ['contractor', left],
+    ['studio', x2],
+  ] as const) {
+    probe.signatures.push({
+      party,
+      page,
+      x,
+      baselineY: y,
+      lineWidth: lineW,
+      pageWidth: doc.page.width,
+      pageHeight: doc.page.height,
+    });
+  }
   doc.lineWidth(0.75).strokeColor('#000000');
   doc
     .moveTo(left, y)
@@ -354,7 +374,7 @@ export function renderStructuredContract(
     probe,
   });
   doc.y += 18 - LINE_GAP;
-  drawSignatures(doc, s, width);
+  drawSignatures(doc, s, width, probe);
   track(doc, probe);
 
   if (opts.acceptance) drawAcceptance(doc, opts.acceptance, probe);

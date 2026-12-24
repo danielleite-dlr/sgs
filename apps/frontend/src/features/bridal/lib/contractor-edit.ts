@@ -20,8 +20,7 @@ export type ContractorField =
   | 'postalCode'
   | 'email'
   | 'phone'
-  | 'phone2'
-  | 'phone3';
+  | 'phone2';
 
 export type ContractorDraft = Record<ContractorField, string>;
 
@@ -41,7 +40,6 @@ export const CONTRACTOR_EDIT_FIELDS: {
   { field: 'email', label: 'E-mail', inputMode: 'email', autoComplete: 'email' },
   { field: 'phone', label: 'Celular 1', inputMode: 'tel' },
   { field: 'phone2', label: 'Celular 2', inputMode: 'tel' },
-  { field: 'phone3', label: 'Celular 3', inputMode: 'tel' },
 ];
 
 const EMPTY: ContractorDraft = {
@@ -53,7 +51,6 @@ const EMPTY: ContractorDraft = {
   email: '',
   phone: '',
   phone2: '',
-  phone3: '',
 };
 
 /** Máscara de digitação por campo (as mesmas da ficha da cliente). */
@@ -61,7 +58,7 @@ export function maskContractorValue(field: ContractorField, raw: string): string
   if (field === 'cpf') return formatCpf(raw);
   if (field === 'rg') return maskRg(raw);
   if (field === 'postalCode') return maskCep(raw);
-  if (field === 'phone' || field === 'phone2' || field === 'phone3') return maskBrPhone(raw);
+  if (field === 'phone' || field === 'phone2') return maskBrPhone(raw);
   return raw;
 }
 
@@ -115,7 +112,7 @@ export function contractorFieldError(field: ContractorField, value: string): str
   if (field === 'cpf') return validateCpf(v) ? null : 'CPF inválido. Verifique os números.';
   if (field === 'rg') return /^[0-9Xx.\-\s]{5,20}$/.test(v) ? null : 'RG inválido.';
   if (field === 'postalCode') return /^\d{5}-?\d{3}$/.test(v) ? null : 'CEP inválido.';
-  if (field === 'phone2' || field === 'phone3') {
+  if (field === 'phone2') {
     return /^[\d\s()+-]{8,30}$/.test(v) ? null : 'Telefone inválido.';
   }
   return null;
@@ -142,6 +139,6 @@ export function contractorFieldFilled(field: ContractorField, value: string): bo
   const digits = value.replace(/\D/g, '');
   if (field === 'cpf') return digits.length >= 11;
   if (field === 'postalCode') return digits.length >= 8;
-  if (field === 'phone2' || field === 'phone3') return digits.length >= 10;
+  if (field === 'phone2') return digits.length >= 10;
   return false;
 }

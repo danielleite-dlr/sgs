@@ -120,7 +120,7 @@ export function BridalPersonFields({
           </div>
           <div>
             <Label className={LABEL_CLASS} htmlFor={`${idPrefix}-phone`}>
-              Telefone (opcional)
+              {contractorFields ? 'Celular 1' : 'Telefone (opcional)'}
             </Label>
             <Input
               id={`${idPrefix}-phone`}

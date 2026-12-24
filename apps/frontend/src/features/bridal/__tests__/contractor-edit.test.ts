@@ -16,7 +16,6 @@ const EMPTY: ContractorDraft = {
   email: '',
   phone: '',
   phone2: '',
-  phone3: '',
 };
 
 describe('contractorFieldError (261222-cpf)', () => {
