@@ -75,7 +75,7 @@ function CancelForm({ contract, onClose }: { contract: ContractData; onClose: ()
       <DialogHeader>
         <DialogTitle>Cancelar contrato {contract.code}</DialogTitle>
         <DialogDescription>
-          Os agendamentos vinculados ao contrato serão cancelados.
+          O grupo de noivas e os agendamentos dele também serão cancelados.
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-sm">

@@ -285,10 +285,26 @@ export async function cancelContractTx(
       note: reason,
     });
   }
-  // Só os agendamentos vinculados ao contrato (D-19); apaga os deslocamentos do grupo.
-  await cancelGroupAppointmentsTx(tx, orgId, memberId, {
+  // Cancelar o contrato cancela o grupo junto (quick 261224-grp), desde que não reste
+  // outro contrato vivo nele. Com o grupo indo embora, cancela a agenda inteira do grupo,
+  // como faz o botão "Cancelar grupo"; senão, só os agendamentos do contrato (D-19).
+  const otherLive = await tx.contract.findFirst({
+    where: {
+      bridalGroupId: c.bridal_group_id,
+      status: { not: 'cancelled' },
+      id: { not: a.contractId },
+    },
+    select: { id: true },
+  });
+  const group = await tx.bridalGroup.findUnique({
+    where: { id: c.bridal_group_id },
+    select: { status: true },
+  });
+  const cancelGroupToo = !otherLive && group?.status === 'active';
+  // Apaga os deslocamentos do grupo de qualquer jeito.
+  const cancelledAppointments = await cancelGroupAppointmentsTx(tx, orgId, memberId, {
     groupId: c.bridal_group_id,
-    contractId: a.contractId,
+    contractId: cancelGroupToo ? null : a.contractId,
     reason,
   });
   await tx.contractAccessToken.updateMany({
@@ -305,8 +321,26 @@ export async function cancelContractTx(
       cancelledByParty: a.party,
     },
   });
+  if (cancelGroupToo) {
+    await tx.bridalGroup.update({
+      where: { id: c.bridal_group_id },
+      data: { status: 'cancelled', cancelledAt: new Date(), cancelReason: reason },
+    });
+    await recordAudit(tx, {
+      orgId,
+      actorMemberId: memberId,
+      action: 'bridal.cancel',
+      entityType: 'bridal_group',
+      entityId: c.bridal_group_id,
+      reason,
+      metadata: { cancelledAppointments, viaContractId: a.contractId },
+    });
+  }
   await syncContractCoverageTx(tx, orgId, c.bridal_group_id);
-  await rebuildTravelBlocksTx(tx, orgId, memberId, c.bridal_group_id);
+  // Grupo cancelado não tem agenda para recompor deslocamento.
+  if (!cancelGroupToo) {
+    await rebuildTravelBlocksTx(tx, orgId, memberId, c.bridal_group_id);
+  }
   await recordAudit(tx, {
     orgId,
     actorMemberId: memberId,
@@ -314,6 +348,6 @@ export async function cancelContractTx(
     entityType: 'contract',
     entityId: a.contractId,
     reason,
-    metadata: { party: a.party, paidCents, retainedCents, refundCents },
+    metadata: { party: a.party, paidCents, retainedCents, refundCents, cancelledGroup: cancelGroupToo },
   });
 }

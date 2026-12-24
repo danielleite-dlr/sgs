@@ -146,7 +146,7 @@ describe('Fase 4 - cancelamento do contrato com acerto (CONT-03)', () => {
     ).not.toBe('cancelled');
   });
 
-  it('cancelamento pela noiva retém tudo, cancela só os agendamentos do contrato e revoga o link', async () => {
+  it('cancelamento pela noiva retém tudo, cancela o grupo com a agenda dele e revoga o link', async () => {
     const { g, contractId, token } = await setup();
     const reason = 'Noiva desistiu do casamento';
     const r = await adm()(CANCEL, { input: { contractId, party: 'client', reason } });
@@ -165,11 +165,20 @@ describe('Fase 4 - cancelamento do contrato com acerto (CONT-03)', () => {
     expect(bride).toHaveLength(1);
     expect(bride[0].status).toBe('cancelled');
     expect(bride[0].cancelReason).toContain(reason);
+    // quick 261224-grp: o grupo cai junto, então a agenda inteira dele vai com o contrato,
+    // inclusive a da acompanhante avulsa (não coberta pelo contrato).
     const companion = await adminPrisma.appointment.findMany({
       where: { bridalGroupId: g.groupId, clientId: g.companionClientIds[0] },
     });
     expect(companion).toHaveLength(1);
-    expect(companion[0].status).toBe('scheduled');
+    expect(companion[0].status).toBe('cancelled');
+    const group = await adminPrisma.bridalGroup.findUniqueOrThrow({ where: { id: g.groupId } });
+    expect(group.status).toBe('cancelled');
+    expect(group.cancelReason).toBe(reason);
+    expect(group.cancelledAt).not.toBeNull();
+    await adminPrisma.auditLog.findFirstOrThrow({
+      where: { organizationId: w.orgId, action: 'bridal.cancel', entityId: g.groupId },
+    });
 
     const pub = await request(w.app.getHttpServer())
       .get(`/public/contracts/${w.orgId}/${token}`)
@@ -193,17 +202,17 @@ describe('Fase 4 - cancelamento do contrato com acerto (CONT-03)', () => {
       paidCents: 240000,
       retainedCents: 240000,
       refundCents: 0,
+      cancelledGroup: true,
     });
 
-    // novo contrato para o mesmo grupo é permitido (índice parcial uq_contracts_group_live)
+    // com o grupo cancelado não se escreve outro contrato em cima dele
     const fresh = await adm()(CREATE_CONTRACT, {
       input: {
         groupId: g.groupId,
         items: [{ groupMemberId: g.brideMemberId, serviceId: w.serviceId, unitPrice: '1000.00' }],
       },
     });
-    expect(fresh.data.createContract.errors).toEqual([]);
-    expect(fresh.data.createContract.contract.id).not.toBe(contractId);
+    expect(fresh.data.createContract.errors[0].code).toBe('GROUP_NOT_ACTIVE');
   });
 
   it('cancelamento pelo estúdio devolve tudo, exige forma de devolução e lança saída no caixa', async () => {

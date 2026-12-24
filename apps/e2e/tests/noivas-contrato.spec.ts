@@ -345,7 +345,7 @@ test.describe('Fase 4: pacote -> grupo de noivas -> contrato -> aceite público 
     await page.waitForURL(new RegExp(`/contratos/${contractId}$`));
   });
 
-  test('cancelar contrato pela noiva: sem devolução, agendamentos cobertos cancelados, avulsas mantidas', async ({ page }) => {
+  test('cancelar contrato pela noiva: sem devolução, grupo cancelado e agenda do grupo inteira cancelada', async ({ page }) => {
     await loginViaUi(page, seed.owner.email, seed.owner.password);
     await page.goto(`/contratos/${contractId}`);
     await page.getByRole('button', { name: 'Cancelar contrato' }).click();
@@ -356,19 +356,25 @@ test.describe('Fase 4: pacote -> grupo de noivas -> contrato -> aceite público 
     await expect(page.getByText('Contrato cancelado.')).toBeVisible();
     await expect(page.getByText('Cancelado', { exact: true }).first()).toBeVisible();
 
+    // quick 261224-grp: o grupo cai junto com o contrato, e com ele a agenda toda do
+    // grupo — inclusive as acompanhantes avulsas.
     const appts = await groupAppointments(token, groupId);
     const bride = appts.find((a) => a.clientName === brideName);
     expect(bride?.status).toBe('cancelled');
     const companions = appts.filter((a) => a.clientName !== brideName);
     expect(companions.length).toBe(3);
-    for (const c of companions) expect(c.status).not.toBe('cancelled');
+    for (const c of companions) expect(c.status).toBe('cancelled');
 
-    // o contrato aparece cancelado na API
-    const data = await gql<{ contract: { status: string } }>(
-      `query($id: UUID!) { contract(id: $id) { status } }`,
-      { id: contractId },
+    // o contrato e o grupo aparecem cancelados na API
+    const data = await gql<{ contract: { status: string }; bridalGroup: { status: string } }>(
+      `query($id: UUID!, $g: UUID!) {
+        contract(id: $id) { status }
+        bridalGroup(id: $g) { status }
+      }`,
+      { id: contractId, g: groupId },
       { token },
     );
     expect(data.contract.status).toBe('cancelled');
+    expect(data.bridalGroup.status).toBe('cancelled');
   });
 });
