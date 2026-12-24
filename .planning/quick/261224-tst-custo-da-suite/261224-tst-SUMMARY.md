@@ -112,3 +112,26 @@ não os 8 que eu havia estimado. **Estimativa retirada; o Daniel descartou o tra
 No lugar dele ficou registrado no `CLAUDE.md` o gate por área: `vitest related --run`
 (52 s contra 639 s), os specs do Playwright da área mexida (o seed custa 5,4 s), tsc e
 eslint. A suíte completa é com o CI, que roda tudo a cada push em 9 minutos.
+
+## Emenda — o CI caiu no `e0a4dcb`, e por quê
+
+`push-route.test.ts` usa `sessionStorage`. Passou a rodar em `node` e quebrou no CI com
+`ReferenceError: sessionStorage is not defined` — 17 testes.
+
+A varredura empírica que eu tinha feito (rodar os 57 em node e marcar quem quebra) não
+pegou: **o Node desta VPS é o 26, que expõe `sessionStorage` como global; o do CI é o 22,
+que não expõe**. O arquivo passava aqui e falhava lá — o pior tipo de verificação, a que
+dá verde sem valer.
+
+Duas correções:
+
+1. `push-route.test.ts` declara `// @vitest-environment jsdom`.
+2. O `test-setup.ts` ganhou o ramo `else`: quando não há DOM, apaga `sessionStorage` e
+   `localStorage` do `globalThis`. A máquina local passa a reprovar o mesmo que o CI
+   reprova, em vez de depender da versão do Node de quem roda.
+
+Com o `else` no lugar, rodar os 57 arquivos reproduziu a falha do CI exatamente — 1
+arquivo, 17 testes —, e depois da marcação: **57 arquivos, 501 testes verdes**.
+
+**Lição para o gate local:** rodar a suíte completa aqui não garante o CI se o ambiente
+diferir. Vale mais igualar o ambiente do que repetir o volume.
