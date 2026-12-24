@@ -106,7 +106,7 @@ test.describe('Fase 4.1: debutante com responsável -> contrato à vista -> acei
     expect(acceptUrl).toContain(`/aceite/${seed.orgId}/`);
   });
 
-  test('aceite com o CPF da debutante é recusado; com o da responsável é aceito; PDF DEBUTANTE_', async ({ browser }) => {
+  test('aceite com o CPF da debutante é recusado; com o da responsável é aceito; PDF com o nome do contrato', async ({ browser }) => {
     expect(contractId).not.toBe('');
     const context = await browser.newContext({ locale: 'pt-BR' });
     const pub = await context.newPage();
@@ -132,7 +132,7 @@ test.describe('Fase 4.1: debutante com responsável -> contrato à vista -> acei
         pub.waitForEvent('download'),
         pub.getByRole('link', { name: 'Baixar PDF' }).click(),
       ]);
-      expect(download.suggestedFilename()).toMatch(/^DEBUTANTE_.+\.pdf$/);
+      expect(download.suggestedFilename()).toMatch(/^CT-.+ - Debutante .+ - \d{2}-\d{2}-\d{4}\.pdf$/);
       expect((await readDownload(download)).subarray(0, 4).toString('latin1')).toBe('%PDF');
     } finally {
       await context.close();

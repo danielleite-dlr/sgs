@@ -65,6 +65,20 @@ describe('buildSnapshot', () => {
     expect(s.budget.package?.cents).toBe(0);
   });
 
+  it('formata os celulares da contratante, venham como vierem', () => {
+    const s = buildSnapshot(
+      sampleSnapshotInput({
+        contractor: {
+          name: 'Maria', cpf: null, rg: null, address: null, postalCode: null, email: null,
+          phone1: '+5511989897687', phone2: '(11) 98789-0987', phone3: '1133334444',
+        },
+      }),
+    );
+    expect(s.contractor.phone1).toBe('(11) 98989-7687');
+    expect(s.contractor.phone2).toBe('(11) 98789-0987');
+    expect(s.contractor.phone3).toBe('(11) 3333-4444');
+  });
+
   it('recusa total divergente', () => {
     expect(() => buildSnapshot(sampleSnapshotInput({ totalCents: 1 }))).toThrow(
       new RangeError('SNAPSHOT_TOTAL_MISMATCH'),

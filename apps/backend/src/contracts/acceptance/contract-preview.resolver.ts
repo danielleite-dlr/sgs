@@ -47,7 +47,7 @@ export class ContractPreviewResolver {
   ): Promise<ContractPreviewPdfPayload> {
     const k: ContractKind = kind === 'debutante' ? 'debutante' : 'noiva';
     const r = await this.model.build(tenant.organizationId, k);
-    const fileName = `MODELO - contrato ${k}`;
+    const fileName = `MODELO - contrato ${k}.pdf`;
     const buffer = await this.pdf.render({
       snapshot: r.snapshot,
       letterhead: r.letterhead,
@@ -72,12 +72,12 @@ export class ContractPreviewResolver {
     const r = await this.contracts.preview(tenant.organizationId, tenant.memberId, input);
     if ('errors' in r) return { filename: null, base64: null, errors: r.errors };
     const s = r.snapshot;
-    const fileName = `PREVIA - ${contractFileName(
+    const fileName = contractFileName(
+      PREVIEW_CODE,
       s.kind,
       s.kind === 'debutante' ? (s.debutanteName ?? s.contractor.name) : s.contractor.name,
       s.event.date,
-      s.budget.package?.name ?? null,
-    )}`;
+    );
     const buffer = await this.pdf.render({
       snapshot: s,
       letterhead: r.letterhead,

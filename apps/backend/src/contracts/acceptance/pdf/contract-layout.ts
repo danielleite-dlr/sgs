@@ -182,10 +182,13 @@ function paymentRows(s: ContractSnapshot): TableRow[] {
   return rows;
 }
 
+/** Altura livre acima de cada linha, para a assinatura caber sobre ela. */
+const SIGNATURE_SPACE = 60;
+
 function drawSignatures(doc: PDFKit.PDFDocument, s: ContractSnapshot, width: number): void {
   const left = doc.page.margins.left;
-  ensureSpace(doc, 60);
-  const y = doc.y + 30;
+  ensureSpace(doc, SIGNATURE_SPACE + 30);
+  const y = doc.y + SIGNATURE_SPACE;
   const lineW = width * 0.4;
   const x2 = left + width * 0.6;
   doc.lineWidth(0.75).strokeColor('#000000');

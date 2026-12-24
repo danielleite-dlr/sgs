@@ -331,10 +331,10 @@ export class ContractAcceptanceService {
 
   private fileNameFor(s: ContractSnapshot): string {
     return contractFileName(
+      s.code,
       s.kind,
       s.kind === 'debutante' ? (s.debutanteName ?? s.contractor.name) : s.contractor.name,
       s.event.date,
-      s.budget.package?.name ?? null,
     );
   }
 

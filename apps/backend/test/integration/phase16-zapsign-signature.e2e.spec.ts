@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib';
 import request from 'supertest';
 import { adminPrisma } from './setup';
 import {
@@ -59,6 +60,28 @@ const TOKEN = 'zapsign-token-de-teste-123456';
 interface FetchCall {
   url: string;
   init: RequestInit;
+}
+
+/** Texto do PDF gerado: infla os streams e junta as strings dos operadores TJ. */
+function pdfText(base64: string): string {
+  const raw = Buffer.from(base64, 'base64').toString('latin1');
+  const out: string[] = [];
+  for (const stream of raw.matchAll(/stream\r?\n([\s\S]*?)endstream/g)) {
+    let content: string;
+    try {
+      content = inflateSync(Buffer.from(stream[1]!, 'latin1')).toString('latin1');
+    } catch {
+      continue; // imagem ou stream que não é Flate
+    }
+    for (const m of content.matchAll(/\[((?:<[0-9a-fA-F]*>|[^\]<])*)\]\s*TJ/g)) {
+      let line = '';
+      for (const h of m[1]!.matchAll(/<([0-9a-fA-F]*)>/g)) {
+        line += Buffer.from(h[1]!, 'hex').toString('latin1');
+      }
+      out.push(line);
+    }
+  }
+  return out.join('\n');
 }
 
 describe('Fase 16 - assinatura eletrônica (ZapSign)', () => {
@@ -226,6 +249,13 @@ describe('Fase 16 - assinatura eletrônica (ZapSign)', () => {
       expect(s.send_automatic_whatsapp).toBe(false);
     }
     expect(String(body.base64_pdf)).not.toContain('data:');
+
+    // o nome do documento é o mesmo do PDF que a cliente baixa (quick 261224-zap)
+    expect(String(body.name)).toMatch(/^CT-\d{4}-\d{3,} - Noiva .+ - \d{2}-\d{2}-\d{4}$/);
+    // e o arquivo que ela assina não leva o carimbo de "documento não aceito"
+    const texto = pdfText(String(body.base64_pdf));
+    expect(texto).toContain('CONTRATANTE');
+    expect(texto).not.toContain('Aguardando aceite digital');
 
     // e a consulta devolve o mesmo envio depois
     const q = await adm()(SIGNATURE, { id: contractId });

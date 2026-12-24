@@ -84,10 +84,13 @@ export class ContractSignatureService {
       if (!pdfData) {
         throw new ContractError('CONTRACT_NOT_FOUND', 'Contrato não encontrado.', 'id');
       }
-      const buffer = await this.pdf.render(pdfData);
+      // O arquivo que a cliente recebe para assinar não leva o carimbo de "documento não
+      // aceito": ele existe para a dona distinguir uma via interna da final.
+      const buffer = await this.pdf.render({ ...pdfData, notice: null });
 
       const doc = await this.zapsign.createDocument(prep.apiToken, {
-        name: `Contrato ${prep.code}`,
+        // Mesmo nome do PDF que a cliente baixa: número, de quem é e a data do evento.
+        name: pdfData.fileName?.replace(/\.pdf$/i, '') ?? `Contrato ${prep.code}`,
         base64Pdf: buffer.toString('base64'),
         externalId: contractId,
         signers: [

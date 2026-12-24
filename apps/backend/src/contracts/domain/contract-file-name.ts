@@ -1,24 +1,31 @@
-/** Nome do PDF: {NOIVA|DEBUTANTE}_{NOME}_{DD-MM-AAAA}_{PACOTE}.pdf (A-Z0-9_, sem acento). */
+/**
+ * Nome do PDF: "CT-2027-048 - Noiva Luciana Aguiar - 09-01-2027.pdf".
+ *
+ * É o nome que a cliente vê ao baixar e o título do documento na ZapSign, então ele
+ * carrega o que identifica o contrato na conversa: número, de quem é e quando é o evento.
+ * Acentos saem e só sobram letras, números, espaço, ponto e hífen — nome de arquivo
+ * precisa atravessar Content-Disposition, Windows e a API da ZapSign sem susto.
+ */
 
-function slug(s: string | null | undefined, fallback: string): string {
+function clean(s: string | null | undefined, fallback: string): string {
   const cleaned = (s ?? '')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toUpperCase()
-    .replace(/\s+/g, '_')
-    .replace(/[^A-Z0-9_]/g, '')
-    .replace(/_+/g, '_')
-    .replace(/^_|_$/g, '');
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9 .-]/g, ' ')
+    .replace(/-{2,}/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
   return cleaned.length > 0 ? cleaned : fallback;
 }
 
 export function contractFileName(
+  code: string,
   kind: 'noiva' | 'debutante',
   personName: string,
   eventDate: string,
-  packageName: string | null,
 ): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(eventDate);
-  const date = m ? `${m[3]}-${m[2]}-${m[1]}` : slug(eventDate, 'SEM_DATA');
-  return `${kind === 'noiva' ? 'NOIVA' : 'DEBUTANTE'}_${slug(personName, 'SEM_NOME')}_${date}_${slug(packageName, 'SEM_PACOTE')}.pdf`;
+  const date = m ? `${m[3]}-${m[2]}-${m[1]}` : clean(eventDate, 'sem data');
+  const who = kind === 'noiva' ? 'Noiva' : 'Debutante';
+  return `${clean(code, 'Contrato')} - ${who} ${clean(personName, 'sem nome')} - ${date}.pdf`;
 }

@@ -212,7 +212,7 @@ test.describe('Fase 4: pacote -> grupo de noivas -> contrato -> aceite público 
         pub.waitForEvent('download'),
         pub.getByRole('link', { name: 'Baixar PDF' }).click(),
       ]);
-      expect(download.suggestedFilename()).toMatch(/^NOIVA_.+\.pdf$/);
+      expect(download.suggestedFilename()).toMatch(/^CT-.+ - Noiva .+ - \d{2}-\d{2}-\d{4}\.pdf$/);
       expect((await readDownload(download)).subarray(0, 4).toString('latin1')).toBe('%PDF');
     } finally {
       await context.close();

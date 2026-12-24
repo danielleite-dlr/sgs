@@ -126,6 +126,16 @@ function formatCpf(cpf: string | null): string {
   return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
 }
 
+/** '+5511988887777' -> '(11) 98888-7777'; o que não for telefone BR volta como veio. */
+function formatPhone(raw: string | null): string {
+  if (!raw) return '';
+  let d = raw.replace(/\D/g, '');
+  if ((d.length === 12 || d.length === 13) && d.startsWith('55')) d = d.slice(2);
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return raw;
+}
+
 function extraLabel(i: SnapshotItemInput): string {
   return (
     'Serviço Adicional: ' +
@@ -180,9 +190,9 @@ export function buildSnapshot(input: SnapshotInput): ContractSnapshot {
       address: c.address ?? '',
       postalCode: c.postalCode ?? '',
       email: c.email ?? '',
-      phone1: c.phone1 ?? '',
-      phone2: c.phone2 ?? '',
-      phone3: c.phone3 ?? '',
+      phone1: formatPhone(c.phone1),
+      phone2: formatPhone(c.phone2),
+      phone3: formatPhone(c.phone3),
     },
     debutanteName: input.debutanteName,
     event: {
