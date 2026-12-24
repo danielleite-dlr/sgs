@@ -30,8 +30,18 @@ function signerStatusLabel(s: ContractSignatureSignerData): string {
   return SIGNER_STATUS[s.status] ?? s.status;
 }
 
-/** Um link de assinatura, com o botão de copiar ao lado. */
-function SignerRow({ signer }: { signer: ContractSignatureSignerData }) {
+/**
+ * Um signatário: o link de assinatura com o botão de copiar ao lado enquanto falta
+ * assinar. Com o documento fechado o link não serve mais a ninguém (`hideLink`) e a linha
+ * vira só o registro de quem assinou e quando.
+ */
+function SignerRow({
+  signer,
+  hideLink,
+}: {
+  signer: ContractSignatureSignerData;
+  hideLink: boolean;
+}) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(signer.signUrl);
@@ -54,21 +64,23 @@ function SignerRow({ signer }: { signer: ContractSignatureSignerData }) {
           {signerStatusLabel(signer)}
         </p>
       </div>
-      <div className="mt-xs flex items-center gap-sm">
-        <code className="flex-1 select-all truncate rounded-md border border-neutral-200 bg-neutral-50 px-sm py-xs text-xs">
-          {signer.signUrl}
-        </code>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void copy()}
-          data-testid={`signature-copy-${signer.party}`}
-        >
-          <Copy className="mr-xs h-4 w-4" aria-hidden="true" />
-          Copiar
-        </Button>
-      </div>
+      {!hideLink && (
+        <div className="mt-xs flex items-center gap-sm">
+          <code className="flex-1 select-all truncate rounded-md border border-neutral-200 bg-neutral-50 px-sm py-xs text-xs">
+            {signer.signUrl}
+          </code>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void copy()}
+            data-testid={`signature-copy-${signer.party}`}
+          >
+            <Copy className="mr-xs h-4 w-4" aria-hidden="true" />
+            Copiar
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -80,6 +92,9 @@ function SignerRow({ signer }: { signer: ContractSignatureSignerData }) {
  * valor nenhum, e isso não pode depender de a pessoa lembrar em que ambiente está.
  */
 export function ContractSignatureLinks({ request }: { request: ContractSignatureData }) {
+  // Assinado pelas duas partes: quem mostra o estado é o card, numa linha só, e o link de
+  // assinatura sai da tela — ninguém mais tem o que assinar ali.
+  const done = request.status === 'signed';
   return (
     <div className="space-y-sm" data-testid="contract-signature-links">
       {request.sandbox && (
@@ -92,17 +107,19 @@ export function ContractSignatureLinks({ request }: { request: ContractSignature
           Configurações pelo da sua conta de verdade e gere o link de novo.
         </p>
       )}
-      <p className="text-sm text-neutral-700">
-        {REQUEST_STATUS[request.status] ?? request.status} · versão {request.version} ·
-        enviado em {formatDateTime(request.createdAt)}
-      </p>
+      {!done && (
+        <p className="text-sm text-neutral-700">
+          {REQUEST_STATUS[request.status] ?? request.status} · versão {request.version} ·
+          enviado em {formatDateTime(request.createdAt)}
+        </p>
+      )}
       {request.refusedReason && (
         <p className="text-sm text-error-600" data-testid="signature-refused">
           {request.refusedReason}
         </p>
       )}
       {request.signers.map((s) => (
-        <SignerRow key={s.party} signer={s} />
+        <SignerRow key={s.party} signer={s} hideLink={done} />
       ))}
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApolloClient, useQuery } from '@apollo/client';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -13,8 +13,10 @@ import { useBridalPermission, useCanWriteContract } from '../bridal-permissions'
 import {
   ContractPdfQuery,
   ContractQuery,
+  ContractSignedDocumentQuery,
   type ContractPdfResult,
   type ContractResult,
+  type ContractSignedDocumentResult,
 } from '../api/contracts.api';
 import {
   CONTRACT_STATUS_LABEL,
@@ -68,6 +70,29 @@ export function ContractDetailPage() {
     skip: !id || !canRead,
   });
 
+  // Via assinada pelas duas partes (ZapSign). `acceptanceSource` vira 'zapsign' no webhook,
+  // quando o documento fecha — é o que evita pedir o PDF inteiro em todo contrato aberto.
+  const signedByProvider =
+    data?.contract?.acceptanceSource === 'zapsign' && data?.contract?.acceptedAt != null;
+  const signedDocQuery = useQuery<ContractSignedDocumentResult>(ContractSignedDocumentQuery, {
+    variables: { contractId: id },
+    skip: !id || !canRead || !signedByProvider,
+  });
+  const signedDoc = signedDocQuery.data?.contractSignedDocument ?? null;
+  const signedUrl = useMemo(
+    () =>
+      signedDoc
+        ? URL.createObjectURL(base64ToBlob(signedDoc.base64, 'application/pdf'))
+        : null,
+    [signedDoc],
+  );
+  useEffect(
+    () => () => {
+      if (signedUrl) URL.revokeObjectURL(signedUrl);
+    },
+    [signedUrl],
+  );
+
   const [payOpen, setPayOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -103,7 +128,9 @@ export function ContractDetailPage() {
   }
 
   const cancelled = c.status === 'cancelled';
-  const hasAcceptance = c.acceptance != null;
+  // A ZapSign não cria linha em `acceptances`, mas grava `acceptedAt`/`acceptedVersion`:
+  // o PDF do servidor já sai sem o carimbo de "documento não aceito".
+  const hasAcceptance = c.acceptance != null || c.acceptedAt != null;
 
   async function downloadPdf() {
     setPdfBusy(true);
@@ -520,20 +547,67 @@ export function ContractDetailPage() {
         </CardContent>
       </Card>
 
-      <Card className="max-w-none">
-        <CardHeader className="pb-sm">
+      <Card className="max-w-none" data-testid="contract-document-card">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-sm space-y-0 pb-sm">
           <CardTitle className="text-base">
-            Texto do contrato (versão {c.currentVersion}) · SHA-256 {c.currentTextSha256.slice(0, 12)}…
+            {signedUrl && signedDoc
+              ? 'Via assinada pelas duas partes'
+              : `Texto do contrato (versão ${c.currentVersion}) · SHA-256 ${c.currentTextSha256.slice(0, 12)}…`}
           </CardTitle>
+          {signedUrl && signedDoc && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid="contract-signed-download"
+              onClick={() => {
+                const a = document.createElement('a');
+                a.href = signedUrl;
+                a.download = signedDoc.filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+              }}
+            >
+              Baixar via assinada
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
-          {/* Documento inteiro numa caixa com rolagem: antes esticava a página por
-              uma tela e meia, e a linha corria a largura toda (quick 261224-ctd). */}
-          <div className="max-h-[32rem] overflow-y-auto pr-sm">
-            <div className="max-w-[80ch]">
-              <ContractTextView text={c.currentText} />
+          {signedUrl && signedDoc ? (
+            // Assinado: a via que vale é o PDF da ZapSign, com as duas assinaturas sobre as
+            // linhas — o texto da versão fica abaixo, recolhido, para conferência.
+            <>
+              <iframe
+                title="Via assinada do contrato"
+                data-testid="contract-signed-frame"
+                src={signedUrl}
+                className="h-[32rem] w-full rounded-md border border-neutral-200 bg-white"
+              />
+              <p className="mt-sm text-xs text-neutral-600" data-testid="contract-signed-meta">
+                {signedDoc.signedAt ? `Assinado em ${formatDateTime(signedDoc.signedAt)} · ` : ''}
+                SHA-256 {signedDoc.sha256.slice(0, 12)}… · {Math.round(signedDoc.sizeBytes / 1024)} KB
+              </p>
+              <details className="mt-sm">
+                <summary className="cursor-pointer text-sm text-neutral-600">
+                  Ver o texto da versão {c.currentVersion}
+                </summary>
+                <div className="mt-sm max-h-[32rem] overflow-y-auto pr-sm">
+                  <div className="max-w-[80ch]">
+                    <ContractTextView text={c.currentText} />
+                  </div>
+                </div>
+              </details>
+            </>
+          ) : (
+            /* Documento inteiro numa caixa com rolagem: antes esticava a página por
+               uma tela e meia, e a linha corria a largura toda (quick 261224-ctd). */
+            <div className="max-h-[32rem] overflow-y-auto pr-sm">
+              <div className="max-w-[80ch]">
+                <ContractTextView text={c.currentText} />
+              </div>
             </div>
-          </div>
+          )}
         </CardContent>
       </Card>
 

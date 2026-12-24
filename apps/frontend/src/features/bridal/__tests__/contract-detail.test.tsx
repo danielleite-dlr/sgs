@@ -9,6 +9,7 @@ import {
   ContractQuery,
   ContractReadinessQuery,
   ContractSignatureQuery,
+  ContractSignedDocumentQuery,
   GenerateContractSignatureLinkMutation,
   MarkContractSignedMutation,
   RecordContractPaymentMutation,
@@ -271,6 +272,134 @@ describe('ContractDetailPage', () => {
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith('https://app.zapsign.com.br/verificar/abc'),
     );
+  });
+
+  /**
+   * Assinatura concluída na ZapSign (quick 261224-ass). O webhook grava `acceptedAt` e a
+   * origem no contrato, sem criar linha em `acceptances` — a tela mostrava "Aguardando
+   * assinatura" junto com "Assinado pelas duas partes".
+   */
+  describe('assinado pelas duas partes na ZapSign', () => {
+    const SIGNED_REQUEST = {
+      __typename: 'ContractSignatureRequest',
+      id: 'sr9',
+      provider: 'zapsign',
+      status: 'signed',
+      sandbox: false,
+      version: 1,
+      hasSignedFile: true,
+      refusedReason: null,
+      createdAt: '2030-01-20T12:00:00.000Z',
+      signers: [
+        {
+          __typename: 'ContractSignatureSigner',
+          party: 'contractor',
+          name: 'Ana Souza',
+          email: 'ana@exemplo.com',
+          signUrl: 'https://app.zapsign.com.br/verificar/abc',
+          status: 'signed',
+          signedAt: '2030-01-21T13:00:00.000Z',
+        },
+        {
+          __typename: 'ContractSignatureSigner',
+          party: 'studio',
+          name: 'Jéssica',
+          email: 'studio@exemplo.com',
+          signUrl: 'https://app.zapsign.com.br/verificar/def',
+          status: 'signed',
+          signedAt: '2030-01-21T14:00:00.000Z',
+        },
+      ],
+    };
+
+    const signedContract = (over: Partial<ContractData> = {}) =>
+      makeContract({
+        payments: PAYMENTS,
+        acceptance: null,
+        acceptedAt: '2030-01-21T14:00:00.000Z',
+        acceptanceSource: 'zapsign',
+        acceptedVersion: 1,
+        ...over,
+      });
+
+    const signedMock = (request: unknown = SIGNED_REQUEST): MockedResponse => ({
+      request: { query: ContractSignatureQuery, variables: { contractId: 'ct1' } },
+      maxUsageCount: 10,
+      result: { data: { contractSignature: request } },
+    });
+
+    const docMock = (doc: unknown): MockedResponse => ({
+      request: { query: ContractSignedDocumentQuery, variables: { contractId: 'ct1' } },
+      maxUsageCount: 10,
+      result: { data: { contractSignedDocument: doc } },
+    });
+
+    it('mostra um status só, em destaque, e esconde link e botões', async () => {
+      renderPage(signedContract(), [docMock(null)], readinessMock(), signedMock());
+
+      const status = await screen.findByTestId('signature-signed-info');
+      expect(status).toHaveTextContent('Assinado pelas duas partes');
+      expect(status).toHaveTextContent('versão 1');
+      expect(screen.queryByText('Aguardando assinatura')).not.toBeInTheDocument();
+      // O link não serve mais a ninguém, e o processo não tem próximo passo.
+      expect(screen.queryByTestId('signature-copy-contractor')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('contract-generate-link')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('contract-mark-signed')).not.toBeInTheDocument();
+      // Quem assinou e quando continua à vista.
+      expect(screen.getByTestId('signature-status-contractor')).toHaveTextContent('assinou em');
+    });
+
+    it('contrato alterado depois da assinatura volta a pedir link novo', async () => {
+      renderPage(
+        signedContract({ currentVersion: 2, needsAcceptance: true }),
+        [docMock(null)],
+        readinessMock(),
+        signedMock(),
+      );
+
+      expect(await screen.findByTestId('contract-generate-link')).toBeInTheDocument();
+      expect(
+        screen.getByText('Contrato alterado depois do aceite — gere novo link.'),
+      ).toBeInTheDocument();
+    });
+
+    it('a via assinada entra no lugar do texto do contrato, com download', async () => {
+      // jsdom não implementa object URL; o iframe só precisa de um href qualquer.
+      Object.defineProperty(URL, 'createObjectURL', {
+        configurable: true,
+        writable: true,
+        value: vi.fn(() => 'blob:assinado'),
+      });
+      Object.defineProperty(URL, 'revokeObjectURL', {
+        configurable: true,
+        writable: true,
+        value: vi.fn(),
+      });
+      renderPage(
+        signedContract(),
+        [
+          docMock({
+            __typename: 'ContractSignedDocument',
+            filename: 'CT-2027-047 - Noiva Ana Souza - 09-01-2027 - ASSINADO.pdf',
+            base64: 'JVBERi0=',
+            sha256: 'abc123def456789',
+            sizeBytes: 204800,
+            signedAt: '2030-01-21T14:00:00.000Z',
+          }),
+        ],
+        readinessMock(),
+        signedMock(),
+      );
+
+      const card = await screen.findByTestId('contract-document-card');
+      expect(card).toHaveTextContent('Via assinada pelas duas partes');
+      expect(card).not.toHaveTextContent('Texto do contrato (versão');
+      expect(screen.getByTestId('contract-signed-frame')).toBeInTheDocument();
+      expect(screen.getByTestId('contract-signed-download')).toBeInTheDocument();
+      expect(screen.getByTestId('contract-signed-meta')).toHaveTextContent('SHA-256 abc123def456');
+      // O texto da versão segue acessível, recolhido, para conferência.
+      expect(screen.getByTestId('contract-text')).toBeInTheDocument();
+    });
   });
 
   it('envio em sandbox avisa que a assinatura não vale (fase 16)', async () => {

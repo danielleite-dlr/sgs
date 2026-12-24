@@ -1,3 +1,4 @@
+import { CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { Link } from 'react-router-dom';
@@ -81,9 +82,31 @@ export function ContractLinkCard({
   });
   const signature = signatureQuery.data?.contractSignature ?? null;
   const [markOpen, setMarkOpen] = useState(false);
+
+  const a = contract.acceptance;
+  const accepted = a != null;
+  // Assinado fora do sistema: não há prova eletrônica, mas o contrato está aceito.
+  const signedOffline = contract.acceptanceSource === 'manual' && contract.acceptedAt != null;
+  const staleAcceptance = contract.needsAcceptance && contract.acceptedVersion != null;
+  // Assinatura eletrônica concluída. O webhook da ZapSign grava `acceptedAt` e a origem no
+  // contrato, mas não cria linha em `acceptances` (isso é só do aceite pelo link próprio):
+  // sem olhar o pedido, a tela dizia "Aguardando assinatura" em contrato já assinado.
+  const signedByProvider = signature?.status === 'signed';
+  // Processo encerrado: assinado e sem alteração depois. Contrato mexido depois da
+  // assinatura volta a precisar de link novo, então aí os botões ficam.
+  const signatureSettled = signedByProvider && !staleAcceptance;
+  const lastSignedAt =
+    contract.acceptedAt ??
+    signature?.signers
+      .map((x) => x.signedAt)
+      .filter((d): d is string => d != null)
+      .sort()
+      .at(-1) ??
+    null;
   const canGenerate =
     canWrite &&
     contract.status !== 'cancelled' &&
+    !signatureSettled &&
     (contract.acceptance == null || contract.needsAcceptance);
   const readiness = useQuery<ContractReadinessResult>(ContractReadinessQuery, {
     variables: { id: contract.id },
@@ -117,19 +140,24 @@ export function ContractLinkCard({
     }
   }
 
-  const a = contract.acceptance;
-  const accepted = a != null;
-  // Assinado fora do sistema: não há prova eletrônica, mas o contrato está aceito.
-  const signedOffline = contract.acceptanceSource === 'manual' && contract.acceptedAt != null;
-  const staleAcceptance = contract.needsAcceptance && contract.acceptedVersion != null;
-
   return (
     <Card className="max-w-none" data-testid="contract-link-card">
       <CardHeader className="pb-sm">
         <CardTitle className="text-base">Assinatura do contrato</CardTitle>
       </CardHeader>
       <CardContent className="space-y-sm text-sm">
-        {accepted ? (
+        {signedByProvider ? (
+          // Um status só: a lista abaixo não repete "Assinado pelas duas partes".
+          <p
+            data-testid="signature-signed-info"
+            className="flex flex-wrap items-center gap-xs rounded-md bg-success-50 p-sm text-base font-semibold text-success-700"
+          >
+            <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {`Assinado pelas duas partes${
+              lastSignedAt ? ` em ${formatDateTime(lastSignedAt)}` : ''
+            }${signature ? ` · versão ${signature.version}` : ''}`}
+          </p>
+        ) : accepted ? (
           <p data-testid="acceptance-info" className="text-neutral-700">
             Aceito em {formatDateTime(a.acceptedAt)} por <strong>{a.acceptedName}</strong> · CPF{' '}
             {a.acceptedCpfMasked} · IP {a.ip} · versão {a.version}

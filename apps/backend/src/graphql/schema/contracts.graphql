@@ -448,3 +448,22 @@ extend type Mutation {
   "Envia o contrato para a ZapSign e devolve os links de assinatura"
   generateContractSignatureLink(contractId: ID!): ContractSignaturePayload!
 }
+
+"""
+A via do contrato assinada pelas duas partes, como a ZapSign devolveu. É o arquivo que o
+webhook baixou e guardou no banco: a URL da ZapSign expira em 60 minutos.
+"""
+type ContractSignedDocument {
+  filename: String!
+  base64: String!
+  "SHA-256 dos bytes guardados — o mesmo que confere a via impressa"
+  sha256: String!
+  sizeBytes: Int!
+  "Quando a última das partes assinou"
+  signedAt: DateTime
+}
+
+extend type Query {
+  "A via assinada; null enquanto as duas partes não tiverem assinado"
+  contractSignedDocument(contractId: ID!): ContractSignedDocument
+}

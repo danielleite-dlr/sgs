@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 import request from 'supertest';
 import { adminPrisma } from './setup';
@@ -49,6 +50,10 @@ const SIGNATURE = `query($id: ID!) {
   contractSignature(contractId: $id) {
     id status sandbox signers { party signUrl status }
   }
+}`;
+
+const SIGNED_DOC = `query($id: ID!) {
+  contractSignedDocument(contractId: $id) { filename base64 sha256 sizeBytes signedAt }
 }`;
 
 const CREATE = `mutation($input: CreateContractInput!) {
@@ -341,6 +346,63 @@ describe('Fase 16 - assinatura eletrônica (ZapSign)', () => {
     await post();
     const again = await adminPrisma.contract.findUniqueOrThrow({ where: { id: contractId } });
     expect(again.acceptedAt).toEqual(firstAcceptedAt);
+  });
+
+  /**
+   * A via assinada (quick 261224-ass): o webhook baixa o arquivo na hora, porque a URL da
+   * ZapSign expira em 60 minutos, e a tela do contrato passa a oferecê-lo para download.
+   */
+  it('a via assinada fica disponível para download depois do doc_signed', async () => {
+    const secret = await configure();
+    fakeZapSign();
+    const contractId = await readyContract();
+    await adm()(GENERATE, { id: contractId });
+
+    const pdf = Buffer.from('%PDF-1.4 via assinada pelas duas partes');
+    const zapsign = global.fetch;
+    global.fetch = (async (url: string | URL, init: RequestInit = {}) => {
+      if (String(url).endsWith('/via-assinada.pdf')) {
+        return {
+          ok: true,
+          status: 200,
+          arrayBuffer: async () => pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.length),
+        } as unknown as Response;
+      }
+      return zapsign(url, init);
+    }) as typeof fetch;
+
+    await request(w.app.getHttpServer())
+      .post(`/public/zapsign/webhook/${w.orgId}`)
+      .set('x-sgs-webhook-secret', secret)
+      .send({
+        event_type: 'doc_signed',
+        token: 'doc-token-1',
+        status: 'signed',
+        signed_file: 'https://zapsign.test/via-assinada.pdf',
+        signers: [
+          { token: 'signer-cli', status: 'signed', signed_at: '2026-12-22T10:00:00.000Z' },
+          { token: 'signer-studio', status: 'signed', signed_at: '2026-12-22T11:00:00.000Z' },
+        ],
+      });
+
+    const doc = (await adm()(SIGNED_DOC, { id: contractId })).data.contractSignedDocument;
+    expect(doc.base64).toBe(pdf.toString('base64'));
+    expect(doc.sizeBytes).toBe(pdf.length);
+    expect(doc.sha256).toBe(createHash('sha256').update(pdf).digest('hex'));
+    // Mesmo nome do contrato, marcado como a via que vale.
+    expect(doc.filename).toMatch(/ - ASSINADO\.pdf$/);
+    // A data é a da última assinatura, não a do callback.
+    expect(doc.signedAt).toBe('2026-12-22T11:00:00.000Z');
+  });
+
+  it('contrato sem assinatura concluída não tem via assinada', async () => {
+    await configure();
+    fakeZapSign();
+    const contractId = await readyContract();
+    await adm()(GENERATE, { id: contractId });
+    expect(
+      (await adm()(SIGNED_DOC, { id: contractId })).data.contractSignedDocument,
+    ).toBeNull();
   });
 
   it('assinatura de um só signatário ainda não fecha o contrato', async () => {

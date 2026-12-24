@@ -871,6 +871,34 @@ export interface ContractSignatureResult {
   contractSignature: ContractSignatureData | null;
 }
 
+/**
+ * A via assinada pelas duas partes. O base64 é o PDF inteiro, então a consulta fica fora
+ * da tela do contrato até haver assinatura concluída (`skip` no componente).
+ */
+export const ContractSignedDocumentQuery = gql`
+  query ContractSignedDocument($contractId: ID!) {
+    contractSignedDocument(contractId: $contractId) {
+      filename
+      base64
+      sha256
+      sizeBytes
+      signedAt
+    }
+  }
+`;
+
+export interface ContractSignedDocumentData {
+  filename: string;
+  base64: string;
+  sha256: string;
+  sizeBytes: number;
+  signedAt: string | null;
+}
+
+export interface ContractSignedDocumentResult {
+  contractSignedDocument: ContractSignedDocumentData | null;
+}
+
 export interface GenerateContractSignatureLinkResult {
   generateContractSignatureLink: {
     request: ContractSignatureData | null;

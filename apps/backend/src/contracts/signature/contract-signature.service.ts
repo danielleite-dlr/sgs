@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { recordAudit } from '../../common/audit-log';
 import { TenantContextService } from '../../database/tenant-context.service';
 import type { TenantPrismaClient } from '../../database/types';
@@ -39,6 +40,14 @@ export interface SignatureRequestView {
   refusedReason: string | null;
   createdAt: Date;
   signers: SignatureSignerView[];
+}
+
+export interface SignedDocumentView {
+  filename: string;
+  base64: string;
+  sha256: string;
+  sizeBytes: number;
+  signedAt: Date | null;
 }
 
 export interface SignaturePayload {
@@ -290,6 +299,86 @@ export class ContractSignatureService {
       if (!view) throw new Error('signature request disappeared right after creation');
       return view;
     });
+  }
+
+  /**
+   * A via assinada pelas duas partes, para a tela oferecer o download.
+   *
+   * O arquivo vem do banco: o webhook o baixa no momento em que o documento fecha, porque
+   * a URL da ZapSign vale 60 minutos. Se aquele download tiver falhado (a gravação é
+   * tolerante de propósito, para não perder a assinatura), busca-se uma vez agora e
+   * guarda-se — daí em diante é leitura pura.
+   */
+  async signedDocument(orgId: string, contractId: string): Promise<SignedDocumentView | null> {
+    const found = await this.tenant.runWithTenant(orgId, async (tx) => {
+      const row = await tx.contractSignatureRequest.findFirst({
+        where: { contractId, status: 'signed' },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          docToken: true,
+          signedFile: true,
+          signedFileSha256: true,
+          signedFileSize: true,
+          signers: { select: { signedAt: true } },
+        },
+      });
+      if (!row) return null;
+      const signedAt = row.signers
+        .map((x) => x.signedAt)
+        .filter((d): d is Date => d != null)
+        .sort((a, b) => b.getTime() - a.getTime())[0];
+      return { ...row, signedAt: signedAt ?? null };
+    });
+    if (!found) return null;
+
+    let bytes: Buffer | null = found.signedFile ? Buffer.from(found.signedFile) : null;
+    let sha = found.signedFileSha256;
+    if (!bytes) {
+      bytes = await this.fetchSignedFile(orgId, found.id, found.docToken);
+      sha = bytes ? createHash('sha256').update(bytes).digest('hex') : null;
+    }
+    if (!bytes || !sha) return null;
+
+    const data = await this.acceptance.pdfDataForOwner(orgId, contractId);
+    const base = data?.fileName?.replace(/\.pdf$/i, '') ?? `contrato-${data?.code ?? contractId}`;
+    return {
+      filename: `${base} - ASSINADO.pdf`,
+      base64: bytes.toString('base64'),
+      sha256: sha,
+      sizeBytes: found.signedFileSize ?? bytes.length,
+      signedAt: found.signedAt,
+    };
+  }
+
+  /** Segunda tentativa de baixar a via assinada, quando o webhook não conseguiu. */
+  private async fetchSignedFile(
+    orgId: string,
+    requestId: string,
+    docToken: string,
+  ): Promise<Buffer | null> {
+    const apiToken = await this.tenant.runWithTenant(orgId, (tx) => this.rawToken(tx, orgId));
+    if (!apiToken) return null;
+    try {
+      const doc = await this.zapsign.getDocument(apiToken, docToken);
+      if (!doc.signedFileUrl) return null;
+      const file = await this.zapsign.downloadSignedFile(doc.signedFileUrl);
+      const bytes = new Uint8Array(file);
+      await this.tenant.runWithTenant(orgId, (tx) =>
+        tx.contractSignatureRequest.update({
+          where: { id: requestId },
+          data: {
+            signedFile: bytes,
+            signedFileSha256: createHash('sha256').update(bytes).digest('hex'),
+            signedFileSize: bytes.length,
+          },
+        }),
+      );
+      return file;
+    } catch {
+      this.logger.warn('Não foi possível obter o documento assinado na ZapSign agora.');
+      return null;
+    }
   }
 
   /** Último pedido de assinatura do contrato, para a tela mostrar os links. */
