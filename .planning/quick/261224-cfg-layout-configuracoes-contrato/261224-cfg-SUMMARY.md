@@ -41,3 +41,21 @@ Smoke, como combinado para os ajustes de layout: sem bateria completa nem Playwr
 
 - Rever o `max-w-[400px]` do `Card` do design system.
 - Qualquer mudança nos campos, textos ou regras da aba — só o arranjo.
+
+## Emenda — a aba Integrações tinha o mesmo vão
+
+Mesma causa, mesmo dia: `ZapSignSettingsCard` é um `Card`, logo parava em 400 px, e a aba
+inteira é só ele — daí o branco ocupando a direita da tela.
+
+- `max-w-none` no card.
+- O conteúdo passou a duas colunas a partir de `lg`: à esquerda token, chaves e quem
+  assina; à direita o bloco do webhook, que é quem mais sofria — as duas URLs apareciam
+  cortadas no meio ("https://gestorbeauty.jessicaseixasmake…").
+- Sem webhook cadastrado, a coluna da esquerda recebe `lg:col-span-2` e ocupa o card, em
+  vez de deixar metade vazia.
+
+Cuidado que apareceu na implementação: trocar `{zapsign.webhookUrl && zapsign.webhookHeader &&`
+por um booleano pré-calculado tira o narrowing do TypeScript e quebra o build. O booleano
+ficou só no `className`; a condição do JSX continua testando os campos.
+
+**Verificação:** `contract-settings-tab.test.tsx` 9/9, `tsc` e `eslint` limpos.
