@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ContractTextView } from './ContractTextView';
 import type { ContractPreviewState } from '../lib/use-contract-preview';
 
 export const PREVIEW_EMPTY_MESSAGE = 'Informe a cliente e a data do evento para gerar a prévia.';
@@ -8,9 +9,12 @@ export const PREVIEW_EMPTY_MESSAGE = 'Informe a cliente e a data do evento para 
 export function ContractPreviewPanel({
   preview,
   hasInput,
+  skeleton,
 }: {
   preview: ContractPreviewState;
   hasInput: boolean;
+  /** Modelo do contrato, mostrado enquanto o PDF ainda não pode ser gerado. */
+  skeleton?: string | null;
 }) {
   return (
     <section
@@ -51,9 +55,21 @@ export function ContractPreviewPanel({
       )}
       <div className="min-h-0 flex-1">
         {!hasInput ? (
-          <p className="p-md text-sm text-neutral-600" data-testid="contract-preview-empty">
-            {PREVIEW_EMPTY_MESSAGE}
-          </p>
+          // Sem cliente e data o PDF não existe, mas o documento sim: o modelo aparece
+          // desde que o formulário abre, para não se preencher contrato no escuro.
+          <div className="h-full overflow-auto bg-white">
+            <p
+              className="border-b border-neutral-200 bg-neutral-50 px-md py-xs text-xs text-neutral-600"
+              data-testid="contract-preview-empty"
+            >
+              {PREVIEW_EMPTY_MESSAGE}
+            </p>
+            {skeleton ? (
+              <div className="p-md" data-testid="contract-preview-skeleton">
+                <ContractTextView text={skeleton} />
+              </div>
+            ) : null}
+          </div>
         ) : preview.url ? (
           <iframe
             title="Prévia do contrato"

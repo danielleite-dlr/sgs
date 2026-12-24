@@ -28,6 +28,7 @@ import {
   ContractPackagesQuery,
   ContractServicesQuery,
   ContractSettingsQuery,
+  type ContractSettingsData,
   CreateContractMutation,
   UpdateContractMutation,
   ContractsQuery,
@@ -59,6 +60,7 @@ import {
   buildContractSaveInput,
   type ContractFormState,
 } from '../lib/contract-preview';
+import { buildContractSkeleton } from '../lib/contract-skeleton';
 import {
   CONTRACTOR_EDIT_FIELDS,
   contractorDraftErrors,
@@ -161,6 +163,7 @@ export function ContractFormDialog({ open, onOpenChange, groupId, contract }: Co
             services={services.data!.services}
             packages={packages.data!.packages}
             defaultDays={settings.data?.contractSettings.balanceDueDaysBefore}
+            settings={settings.data?.contractSettings}
             contract={contract}
             onClose={() => onOpenChange(false)}
           />
@@ -175,6 +178,7 @@ function ContractForm({
   services,
   packages,
   defaultDays,
+  settings,
   contract,
   onClose,
 }: {
@@ -183,6 +187,8 @@ function ContractForm({
   services: ContractServicesResult['services'];
   packages: ContractPackagesResult['packages'];
   defaultDays?: number;
+  /** Textos e dados do studio: viram o modelo mostrado antes da prévia de verdade. */
+  settings?: ContractSettingsData;
   contract?: ContractData;
   onClose: () => void;
 }) {
@@ -431,6 +437,12 @@ function ContractForm({
   // Telas largas: PDF ao lado, regerado sozinho; celular: botão "Ver prévia".
   const isLg = useMediaQuery('(min-width: 1024px)');
   const preview = useContractPreview(previewInput, { auto: isLg });
+  // Enquanto faltam cliente e data, o painel mostra o modelo do contrato em vez de uma
+  // frase: quem preenche vê desde o começo o documento que está montando.
+  const skeleton = useMemo(
+    () => buildContractSkeleton(settings, nc.eventKind),
+    [settings, nc.eventKind],
+  );
 
   async function submit() {
     setError('');
@@ -910,7 +922,11 @@ function ContractForm({
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-lg">
       {formColumn}
       <div className="h-[75vh]">
-        <ContractPreviewPanel preview={preview} hasInput={!!previewInput} />
+        <ContractPreviewPanel
+          preview={preview}
+          hasInput={!!previewInput}
+          skeleton={skeleton}
+        />
       </div>
     </div>
   );

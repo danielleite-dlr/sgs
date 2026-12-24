@@ -238,6 +238,18 @@ describe('ContractFormDialog — prévia do contrato em PDF', () => {
     expect(screen.getByRole('button', { name: /Atualizar prévia/ })).toBeDisabled();
   });
 
+  it('o modelo do contrato aparece desde que o formulário abre', async () => {
+    setViewport(true);
+    renderForm(server);
+    await screen.findByTestId('new-contract-fields');
+    // sem cliente nem data ainda: nada é pedido ao servidor, mas o documento está na tela
+    const modelo = await screen.findByTestId('contract-preview-skeleton');
+    expect(server.calls).toHaveLength(0);
+    expect(modelo).toHaveTextContent('CONTRATO DE PRESTAÇÃO DE SERVIÇOS');
+    expect(modelo).toHaveTextContent('Contratante:');
+    expect(modelo).not.toHaveTextContent('{{');
+  });
+
   it('celular: sem iframe nem chamada automática; Ver prévia abre o PDF numa nova aba', async () => {
     setViewport(false);
     const win = { location: { href: '' }, close: vi.fn() };
