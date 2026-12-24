@@ -9,7 +9,12 @@ import { ClientsListQuery, type ClientsListResult } from '@/features/clients/api
 import { ServicesQuery, type ServicesQueryResult } from '@/features/catalog/api/servicos.api';
 import { maskBrPhone } from '@/features/identity/member-validation';
 import { PURPOSE_LABEL } from '../lib/bridal-labels';
-import type { PersonDraft } from '../lib/person-draft';
+import {
+  CONTRACTOR_EDIT_FIELDS,
+  contractorFieldError,
+  maskContractorValue,
+} from '../lib/contractor-edit';
+import type { ContractorExtraField, PersonDraft } from '../lib/person-draft';
 
 const SELECT_CLASS = `${NATIVE_SELECT_CLASS} mt-xs`;
 const LABEL_CLASS = 'text-xs font-semibold text-neutral-700';
@@ -24,7 +29,20 @@ interface Props {
   hideCoverage?: boolean;
   /** Só escolher/cadastrar a cliente (sem relação, cobertura nem serviços). */
   compact?: boolean;
+  /**
+   * Pede a ficha inteira da cliente nova — CPF, RG, e-mail, endereço, CEP e os outros
+   * celulares. Vale onde a pessoa é a contratante: são os campos que o contrato imprime,
+   * e três deles travam a geração do link de assinatura (D-09). Sem isso, a pessoa só
+   * descobre o que falta depois de criar o contrato.
+   */
+  contractorFields?: boolean;
 }
+
+/** A ficha menos nome e Celular 1, que o cadastro rápido já pede. */
+const EXTRA_FIELDS = CONTRACTOR_EDIT_FIELDS.filter(
+  (f): f is (typeof CONTRACTOR_EDIT_FIELDS)[number] & { field: ContractorExtraField } =>
+    f.field !== 'fullName' && f.field !== 'phone',
+);
 
 export function BridalPersonFields({
   idPrefix,
@@ -34,6 +52,7 @@ export function BridalPersonFields({
   onRemove,
   hideCoverage,
   compact,
+  contractorFields,
 }: Props) {
   const [search, setSearch] = useState('');
   const { data: clients } = useQuery<ClientsListResult>(ClientsListQuery, {
@@ -112,6 +131,46 @@ export function BridalPersonFields({
               onChange={(e) => patch({ newPhone: maskBrPhone(e.target.value) })}
             />
           </div>
+          {contractorFields &&
+            EXTRA_FIELDS.map(({ field, label, wide, inputMode, autoComplete }) => {
+              const raw = value.contractorExtra[field] ?? '';
+              const erro = contractorFieldError(field, raw);
+              return (
+                <div key={field} className={wide ? 'sm:col-span-2' : undefined}>
+                  <Label className={LABEL_CLASS} htmlFor={`${idPrefix}-${field}`}>
+                    {label}
+                  </Label>
+                  <Input
+                    id={`${idPrefix}-${field}`}
+                    data-testid={`${idPrefix}-${field}`}
+                    className="mt-xs"
+                    inputMode={inputMode}
+                    autoComplete={autoComplete}
+                    aria-invalid={erro ? true : undefined}
+                    value={raw}
+                    onChange={(e) =>
+                      patch({
+                        contractorExtra: {
+                          ...value.contractorExtra,
+                          [field]: maskContractorValue(field, e.target.value),
+                        },
+                      })
+                    }
+                  />
+                  {erro && (
+                    <p role="alert" className="mt-xs text-xs text-error-600">
+                      {erro}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          {contractorFields && (
+            <p className="text-xs text-neutral-600 sm:col-span-2">
+              CPF, endereço e Celular 2 são exigidos para gerar o link de assinatura. Dá
+              para criar o contrato sem eles e completar depois, na tela do contrato.
+            </p>
+          )}
         </div>
       ) : (
         <div>

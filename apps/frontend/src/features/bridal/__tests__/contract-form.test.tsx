@@ -334,6 +334,68 @@ describe('ContractFormDialog — novo contrato sem grupo', () => {
     expect(sent[0].groupMemberId).toBeUndefined();
   });
 
+  it('pede a ficha da contratante na criação e manda tudo no newClient', async () => {
+    const captured: Captured = { vars: null };
+    renderNew(captured);
+    await screen.findByTestId('new-contract-fields');
+    fillText('nc-bride-name', 'Ana Souza');
+    fillText('nc-bride-phone', '11988887777');
+    fillText('nc-bride-cpf', '52998224725');
+    fillText('nc-bride-address', 'Rua das Flores, 10 — Osasco');
+    fillText('nc-bride-phone2', '11977776666');
+    fillText('nc-bride-email', 'ana@example.com');
+    fillText('nc-bride-postalCode', '06083290');
+    fillText('nc-date', '2030-06-15');
+    fireEvent.change(screen.getByLabelText('Pessoa'), { target: { value: 'nova-noiva' } });
+    fireEvent.change(screen.getByLabelText('Serviço'), { target: { value: 's1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+    typeMoney('Valor do sinal (R$)', '10000');
+    fireEvent.click(screen.getByTestId('contract-submit'));
+    await waitFor(() => expect(captured.vars).not.toBeNull());
+    const input = (captured.vars as Vars).input as Vars;
+    expect((input.newGroup as Vars).bride).toMatchObject({
+      newClient: {
+        fullName: 'Ana Souza',
+        // o CPF viaja só com os dígitos, como no diálogo de completar dados
+        cpf: '52998224725',
+        address: 'Rua das Flores, 10 — Osasco',
+        phone2: '(11) 97777-6666',
+        email: 'ana@example.com',
+        postalCode: '06083-290',
+      },
+    });
+  });
+
+  it('campo em branco não é enviado, e CPF inválido avisa na hora', async () => {
+    const captured: Captured = { vars: null };
+    renderNew(captured);
+    await screen.findByTestId('new-contract-fields');
+    fillText('nc-bride-name', 'Ana Souza');
+    fillText('nc-bride-cpf', '11111111111');
+    expect(screen.getByText('CPF inválido. Verifique os números.')).toBeInTheDocument();
+    fillText('nc-bride-cpf', '');
+    fillText('nc-date', '2030-06-15');
+    fireEvent.change(screen.getByLabelText('Pessoa'), { target: { value: 'nova-noiva' } });
+    fireEvent.change(screen.getByLabelText('Serviço'), { target: { value: 's1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+    typeMoney('Valor do sinal (R$)', '10000');
+    fireEvent.click(screen.getByTestId('contract-submit'));
+    await waitFor(() => expect(captured.vars).not.toBeNull());
+    const bride = ((captured.vars as Vars).newGroup ??
+      ((captured.vars as Vars).input as Vars).newGroup) as Vars;
+    expect((bride.bride as Vars).newClient).not.toHaveProperty('cpf');
+    expect((bride.bride as Vars).newClient).not.toHaveProperty('rg');
+  });
+
+  it('na debutante a ficha vai no responsável, que é quem assina', async () => {
+    renderNew({ vars: null });
+    await screen.findByTestId('new-contract-fields');
+    expect(screen.getByTestId('nc-bride-cpf')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('nc-kind-debutante'));
+    expect(screen.queryByTestId('nc-bride-cpf')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nc-responsible-cpf')).toBeInTheDocument();
+  });
+
   it('debutante: pede a responsável e envia newResponsible', async () => {
     const captured: Captured = { vars: null };
     renderNew(captured);

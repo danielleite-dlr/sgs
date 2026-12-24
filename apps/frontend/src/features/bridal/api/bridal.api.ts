@@ -409,7 +409,17 @@ export interface BridalMemberServiceInput {
 
 export interface BridalPersonInput {
   clientId?: string;
-  newClient?: { fullName: string; phone?: string };
+  newClient?: {
+    fullName: string;
+    phone?: string;
+    phone2?: string;
+    phone3?: string;
+    cpf?: string;
+    rg?: string;
+    email?: string;
+    address?: string;
+    postalCode?: string;
+  };
   relationLabel?: string;
   coveredByContract?: boolean;
   services?: BridalMemberServiceInput[];

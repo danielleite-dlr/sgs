@@ -36,8 +36,10 @@ export function NewContractEventFields({ value, onChange }: Props) {
           ))}
         </div>
       </fieldset>
+      {/* A ficha completa vai em quem assina: a noiva, ou o responsável na debutante. */}
       <BridalPersonFields
         compact
+        contractorFields={!debutante}
         idPrefix="nc-bride"
         title={debutante ? 'Debutante' : 'Noiva'}
         value={value.bride}
@@ -46,6 +48,7 @@ export function NewContractEventFields({ value, onChange }: Props) {
       {debutante && (
         <BridalPersonFields
           compact
+          contractorFields
           idPrefix="nc-responsible"
           title="Responsável (contratante)"
           value={value.responsible}

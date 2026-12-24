@@ -96,9 +96,22 @@ input BridalGroupFieldsInput {
   contractNotRequiredReason: String
 }
 
+"""
+Ficha da cliente no cadastro rápido. São os mesmos campos que o contrato imprime na
+tabela da contratante; CPF, endereço e Celular 2 ainda travam a geração do link (D-09),
+mas todos continuam opcionais aqui — o contrato nasce rascunho e a pendência aparece
+na tela dele.
+"""
 input BridalNewClientInput {
   fullName: String!
   phone: String
+  phone2: String
+  phone3: String
+  cpf: String
+  rg: String
+  email: String
+  address: String
+  postalCode: String
 }
 
 input BridalMemberServiceInput {
