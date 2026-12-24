@@ -572,6 +572,14 @@ Ideias estacionadas, sem ordem. Entram no roadmap só quando a usuária promover
 - Grupo de noivas (06-09): coluna profissional e valor por pessoa; assessoria responsável e local da produção; plano financeiro, envio e checklist do contrato; notas da diretora criativa e código do contrato no cabeçalho
 - Decisão da usuária em 2026-11-06: fase 6 é só o visual com os dados que já existem
 
+### 999.8: Revisão dos textos do site
+- Decisão de 2026-12-23: não há teste grátis. No lugar entra "7 dias para desistir, com devolução integral"
+- Tirar o teste grátis do site novo (`apps/site/src`): `components/SiteHeader.tsx`, `components/Slide.tsx`, `components/ui.tsx` (`DIAS_TESTE`), `sections/Hero.tsx`, `sections/Passos.tsx`, `sections/Contato.tsx` (texto e botão "Quero testar"), `sections/CtaTeste.tsx`, `sections/Planos.tsx`; ajustar `__tests__/home-page.test.tsx`
+- Tirar o teste grátis da landing antiga (`apps/frontend/src/features/landing/components`): `LandingHeader.tsx`, `LandingHero.tsx`, `LandingSegments.tsx`, `LandingFinalCta.tsx`, `LandingFooter.tsx`
+- Revisar as frases sobre segurança da conta e cópias de dados na landing antiga: `LandingFaq.tsx` ("Meus dados ficam seguros?") e `LandingDifferentials.tsx`
+- Trocar os três planos (Solo, Studio e Salão) por um só: `apps/site/src/sections/Planos.tsx` (hoje fora da home) e a resposta em `sections/Duvidas.tsx` que cita o plano Solo
+- Alinhar a fase 15 antes de executar: D-15.1 e 15-03 (página `/teste-gratis`), D-15.9 e 15-07 (três planos)
+
 ## Progress
 
 **Execution Order:** 1 → 2 → 3 → 4 → 5
