@@ -124,11 +124,9 @@ test.describe('Exclusão definitiva de profissional e de noiva', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('Esta ação é irreversível.')).toBeVisible();
     await expect(dialog.getByText('As clientes continuam cadastradas.')).toBeVisible();
+    // Grupo de noivas confirma com sim/não: a digitação do nome saiu (quick 261224-exc).
+    await expect(dialog.getByTestId('confirm-name-input')).toHaveCount(0);
     const confirm = dialog.getByTestId('confirm-delete');
-    await expect(confirm).toBeDisabled();
-    await dialog.getByTestId('confirm-name-input').fill('outro nome');
-    await expect(confirm).toBeDisabled();
-    await dialog.getByTestId('confirm-name-input').fill(groupName);
     await expect(confirm).toBeEnabled();
     await confirm.click();
 

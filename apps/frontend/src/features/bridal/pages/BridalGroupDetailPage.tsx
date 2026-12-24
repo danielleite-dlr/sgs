@@ -327,23 +327,34 @@ export function BridalGroupDetailPage() {
               <p>As clientes continuam cadastradas.</p>
             </>
           }
-          expectedName={group.name}
           loading={deleting}
           error={deleteError}
           onConfirm={() => {
             void (async () => {
-              const res = await deleteGroup({
-                variables: { id: group.id },
-                refetchQueries: ['BridalGroups'],
-              });
-              const payload = res.data?.deleteBridalGroupPermanently;
-              if (!payload) return;
-              if (payload.errors.length) {
-                setDeleteError(payload.errors[0].message);
-                return;
+              // Sem o try, uma falha do servidor virava promessa rejeitada e sumia: o
+              // diálogo ficava aberto, sem mensagem, como se nada tivesse acontecido
+              // (quick 261224-exc).
+              setDeleteError(null);
+              try {
+                const res = await deleteGroup({
+                  variables: { id: group.id },
+                  refetchQueries: ['BridalGroups'],
+                });
+                const payload = res.data?.deleteBridalGroupPermanently;
+                if (payload?.errors.length) {
+                  setDeleteError(payload.errors[0].message);
+                  return;
+                }
+                if (!payload?.deletedId) {
+                  setDeleteError('Não foi possível excluir o grupo. Tente de novo.');
+                  return;
+                }
+                setDeleteOpen(false);
+                toast.success(`${group.name} foi excluído definitivamente.`);
+                navigate('/noivas');
+              } catch {
+                setDeleteError('Não foi possível excluir o grupo. Tente de novo.');
               }
-              toast.success(`${group.name} foi excluído definitivamente.`);
-              navigate('/noivas');
             })();
           }}
         />

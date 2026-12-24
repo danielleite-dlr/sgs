@@ -453,6 +453,56 @@ describe('Exclusão definitiva de profissional e de grupo de noiva', () => {
     expect(audit.actorMemberId).toBe(w.members.admin);
   });
 
+  /**
+   * Quick 261224-exc: `contract_signature_requests` (fase 16) aponta para
+   * `contract_versions` sem cascade e não entrava na purga — todo grupo cujo contrato já
+   * tinha ido para a ZapSign recusava a exclusão com violação de chave estrangeira, e a
+   * tela não mostrava nada.
+   */
+  it('exclui grupo cujo contrato foi para assinatura na ZapSign', async () => {
+    const g = await buildGroup('awaiting_acceptance');
+    const version = await adminPrisma.contractVersion.findFirstOrThrow({
+      where: { contractId: g.contractId },
+      select: { id: true },
+    });
+    const req = await adminPrisma.contractSignatureRequest.create({
+      data: {
+        organizationId: w.orgId,
+        contractId: g.contractId,
+        versionId: version.id,
+        provider: 'zapsign',
+        docToken: `doc-${g.contractId.slice(0, 8)}`,
+        status: 'signed',
+        sandbox: true,
+        signedFile: Buffer.from('%PDF-1.4 via assinada'),
+        signedFileSha256: 'a'.repeat(64),
+        signedFileSize: 21,
+        createdBy: w.members.admin,
+      },
+      select: { id: true },
+    });
+    await adminPrisma.contractSignatureSigner.create({
+      data: {
+        organizationId: w.orgId,
+        requestId: req.id,
+        party: 'contractor',
+        name: 'Noiva Teste',
+        signerToken: 'signer-cli',
+        signUrl: 'https://app.zapsign.com.br/verificar/cli',
+        status: 'signed',
+        signedAt: new Date(),
+      },
+    });
+
+    const out = (await adm()(DELETE_GROUP, { id: g.groupId })).data.deleteBridalGroupPermanently;
+    expect(out.errors).toEqual([]);
+    expect(out.deletedId).toBe(g.groupId);
+    expect(await count(`bridal_groups WHERE id = '${g.groupId}'`)).toBe(0);
+    expect(await count(`contract_signature_requests WHERE id = '${req.id}'`)).toBe(0);
+    // os signatários caem por cascade do pedido
+    expect(await count(`contract_signature_signers WHERE request_id = '${req.id}'`)).toBe(0);
+  });
+
   it('exclui grupo com contrato não cancelado e funciona para a gerente', async () => {
     const g = await buildGroup('awaiting_acceptance');
     const out = (await gqlAs(w, w.tokens.manager)(DELETE_GROUP, { id: g.groupId })).data

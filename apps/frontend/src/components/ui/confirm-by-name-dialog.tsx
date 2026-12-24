@@ -17,8 +17,11 @@ export interface ConfirmByNameDialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description: ReactNode;
-  /** Nome que precisa ser digitado para liberar o botão destrutivo. */
-  expectedName: string;
+  /**
+   * Nome que precisa ser digitado para liberar o botão destrutivo. Sem ele o diálogo
+   * é um sim/não: a digitação só se justifica onde o engano é caro e silencioso.
+   */
+  expectedName?: string | null;
   confirmLabel?: string;
   loading?: boolean;
   /** Mensagem de bloqueio/erro exibida dentro do diálogo (role="alert"). */
@@ -33,16 +36,17 @@ function namesMatch(typed: string, expected: string): boolean {
 }
 
 /**
- * Confirmação de ação destrutiva e irreversível: o botão só libera depois de o
- * usuário digitar o nome exato do que será apagado.
+ * Confirmação de ação destrutiva e irreversível. Com `expectedName`, o botão só libera
+ * depois de o usuário digitar o nome exato do que será apagado; sem ele, o diálogo
+ * pergunta sim ou não (quick 261224-exc).
  */
 export function ConfirmByNameDialog({
   open,
   onOpenChange,
   title,
   description,
-  expectedName,
-  confirmLabel = 'Excluir definitivamente',
+  expectedName = null,
+  confirmLabel,
   loading = false,
   error = null,
   onConfirm,
@@ -53,7 +57,9 @@ export function ConfirmByNameDialog({
     if (!open) setTyped('');
   }, [open]);
 
-  const canConfirm = namesMatch(typed, expectedName) && !loading;
+  const asksName = !!expectedName;
+  const canConfirm = (!asksName || namesMatch(typed, expectedName)) && !loading;
+  const confirmText = confirmLabel ?? (asksName ? 'Excluir definitivamente' : 'Sim, excluir');
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -71,19 +77,21 @@ export function ConfirmByNameDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-xs">
-            <Label htmlFor="confirm-name-input" className="normal-case text-sm text-neutral-800">
-              Digite <strong>{expectedName}</strong> para confirmar
-            </Label>
-            <Input
-              id="confirm-name-input"
-              data-testid="confirm-name-input"
-              autoComplete="off"
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              disabled={loading}
-            />
-          </div>
+          {asksName && (
+            <div className="space-y-xs">
+              <Label htmlFor="confirm-name-input" className="normal-case text-sm text-neutral-800">
+                Digite <strong>{expectedName}</strong> para confirmar
+              </Label>
+              <Input
+                id="confirm-name-input"
+                data-testid="confirm-name-input"
+                autoComplete="off"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                disabled={loading}
+              />
+            </div>
+          )}
 
           {error && (
             <p role="alert" className="text-sm text-error-500" data-testid="confirm-name-error">
@@ -98,7 +106,7 @@ export function ConfirmByNameDialog({
               onClick={() => onOpenChange(false)}
               disabled={loading}
             >
-              Cancelar
+              {asksName ? 'Cancelar' : 'Não'}
             </Button>
             <Button
               type="submit"
@@ -106,7 +114,7 @@ export function ConfirmByNameDialog({
               data-testid="confirm-delete"
               disabled={!canConfirm}
             >
-              {confirmLabel}
+              {confirmText}
             </Button>
           </DialogFooter>
         </form>

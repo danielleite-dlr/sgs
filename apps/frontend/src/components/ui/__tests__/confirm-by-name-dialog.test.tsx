@@ -59,6 +59,24 @@ describe('ConfirmByNameDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
+  /** Quick 261224-exc: sem `expectedName` o diálogo vira um sim/não. */
+  describe('sem nome para digitar', () => {
+    it('não pede digitação e já libera o sim', () => {
+      const { onConfirm } = setup({ expectedName: null });
+      expect(screen.queryByTestId('confirm-name-input')).not.toBeInTheDocument();
+      expect(botao()).toBeEnabled();
+      expect(botao()).toHaveTextContent('Sim, excluir');
+      expect(screen.getByRole('button', { name: 'Não' })).toBeInTheDocument();
+      fireEvent.click(botao());
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('carregando, o sim fica travado', () => {
+      setup({ expectedName: null, loading: true });
+      expect(botao()).toBeDisabled();
+    });
+  });
+
   it('mostra o erro dentro do diálogo e mantém o botão', () => {
     setup({ error: 'Ana tem 1 comanda aberta.' });
     expect(screen.getByRole('alert')).toHaveTextContent('Ana tem 1 comanda aberta.');
