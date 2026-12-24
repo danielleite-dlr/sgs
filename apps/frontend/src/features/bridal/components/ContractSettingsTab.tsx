@@ -197,95 +197,102 @@ function SettingsForm({ settings }: { settings: ContractSettingsData }) {
         void submit();
       }}
     >
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Dados do studio</CardTitle>
-          <p className="text-xs text-neutral-600">
-            Aparecem em &apos;I. Das partes&apos;, nas assinaturas e no foro.
-          </p>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-sm sm:grid-cols-2">
-          {STUDIO_FIELDS.map(({ key, label }) => {
-            const err = errorsByField[`studio.${key}`];
-            return (
-              <div key={key} className={key === 'address' ? 'sm:col-span-2' : undefined}>
-                <Label htmlFor={`studio-${key}`} className="text-xs font-semibold text-neutral-700">
-                  {label}
+      {/* O Card do DS para em 400 px (max-w no componente). Em tela larga isso deixava
+          toda a metade direita vazia: aqui os blocos curtos vão lado a lado e os que têm
+          texto longo ficam em largura inteira. */}
+      <div className="grid grid-cols-1 gap-lg lg:grid-cols-2">
+        <Card className="max-w-none">
+          <CardHeader>
+            <CardTitle className="text-base">Dados do studio</CardTitle>
+            <p className="text-xs text-neutral-600">
+              Aparecem em &apos;I. Das partes&apos;, nas assinaturas e no foro.
+            </p>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-sm sm:grid-cols-2">
+            {STUDIO_FIELDS.map(({ key, label }) => {
+              const err = errorsByField[`studio.${key}`];
+              return (
+                <div key={key} className={key === 'address' ? 'sm:col-span-2' : undefined}>
+                  <Label htmlFor={`studio-${key}`} className="text-xs font-semibold text-neutral-700">
+                    {label}
+                  </Label>
+                  <Input
+                    id={`studio-${key}`}
+                    className="mt-xs"
+                    value={studio[key]}
+                    maxLength={key === 'forumUf' ? 2 : undefined}
+                    aria-invalid={err ? true : undefined}
+                    aria-describedby={err ? `studio-${key}-error` : undefined}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setStudio((st) => ({
+                        ...st,
+                        [key]: key === 'cnpj' ? maskCnpj(v) : key === 'forumUf' ? v.toUpperCase() : v,
+                      }));
+                    }}
+                  />
+                  {err && (
+                    <p
+                      id={`studio-${key}-error`}
+                      role="alert"
+                      className="mt-xs text-xs text-error-600"
+                    >
+                      {err}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+
+        <div className="space-y-lg">
+          <LetterheadUpload letterhead={settings.letterhead} />
+
+          <Card className="max-w-none">
+            <CardHeader>
+              <CardTitle className="text-base">Prazos</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 gap-sm sm:grid-cols-2">
+              <div>
+                <Label htmlFor="set-days" className="text-xs font-semibold text-neutral-700">
+                  Prazo do restante (dias antes do evento)
                 </Label>
                 <Input
-                  id={`studio-${key}`}
+                  id="set-days"
                   className="mt-xs"
-                  value={studio[key]}
-                  maxLength={key === 'forumUf' ? 2 : undefined}
-                  aria-invalid={err ? true : undefined}
-                  aria-describedby={err ? `studio-${key}-error` : undefined}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setStudio((st) => ({
-                      ...st,
-                      [key]: key === 'cnpj' ? maskCnpj(v) : key === 'forumUf' ? v.toUpperCase() : v,
-                    }));
-                  }}
+                  type="number"
+                  min={0}
+                  max={365}
+                  value={days}
+                  onChange={(e) => setDays(e.target.value)}
                 />
-                {err && (
-                  <p
-                    id={`studio-${key}-error`}
-                    role="alert"
-                    className="mt-xs text-xs text-error-600"
-                  >
-                    {err}
+              </div>
+              <div>
+                <Label htmlFor="set-withdrawal-days" className="text-xs font-semibold text-neutral-700">
+                  Prazo para desistência (dias)
+                </Label>
+                <Input
+                  id="set-withdrawal-days"
+                  className="mt-xs"
+                  type="number"
+                  min={0}
+                  max={365}
+                  value={withdrawalDays}
+                  onChange={(e) => setWithdrawalDays(e.target.value)}
+                />
+                {errorsByField.withdrawalNoticeDays && (
+                  <p role="alert" className="mt-xs text-xs text-error-600">
+                    {errorsByField.withdrawalNoticeDays}
                   </p>
                 )}
               </div>
-            );
-          })}
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
 
-      <LetterheadUpload letterhead={settings.letterhead} />
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Prazos</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-sm sm:grid-cols-2">
-          <div>
-            <Label htmlFor="set-days" className="text-xs font-semibold text-neutral-700">
-              Prazo do restante (dias antes do evento)
-            </Label>
-            <Input
-              id="set-days"
-              className="mt-xs"
-              type="number"
-              min={0}
-              max={365}
-              value={days}
-              onChange={(e) => setDays(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="set-withdrawal-days" className="text-xs font-semibold text-neutral-700">
-              Prazo para desistência (dias)
-            </Label>
-            <Input
-              id="set-withdrawal-days"
-              className="mt-xs"
-              type="number"
-              min={0}
-              max={365}
-              value={withdrawalDays}
-              onChange={(e) => setWithdrawalDays(e.target.value)}
-            />
-            {errorsByField.withdrawalNoticeDays && (
-              <p role="alert" className="mt-xs text-xs text-error-600">
-                {errorsByField.withdrawalNoticeDays}
-              </p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
+      <Card className="max-w-none">
         <CardHeader>
           <CardTitle className="text-base">Textos do contrato</CardTitle>
           <p className="text-xs text-neutral-600">
@@ -308,11 +315,14 @@ function SettingsForm({ settings }: { settings: ContractSettingsData }) {
             ))}
           </div>
         </CardHeader>
-        <CardContent className="space-y-md">
+        <CardContent className="grid grid-cols-1 gap-md lg:grid-cols-2">
           {TEXT_SECTIONS.map(({ key, label, rows }) => {
             const err = errorsByField[`texts.${key}`];
             return (
-              <div key={key} className="space-y-xs">
+              <div
+                key={key}
+                className={key === 'clauses' ? 'space-y-xs lg:col-span-2' : 'space-y-xs'}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-xs">
                   <div className="flex items-center gap-xs">
                     <Label

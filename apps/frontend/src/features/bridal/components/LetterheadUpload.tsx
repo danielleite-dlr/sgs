@@ -117,7 +117,7 @@ export function LetterheadUpload({ letterhead }: { letterhead: ContractLetterhea
   const label = letterhead ? 'Trocar papel timbrado' : 'Enviar papel timbrado';
 
   return (
-    <Card data-testid="letterhead-upload">
+    <Card className="max-w-none" data-testid="letterhead-upload">
       <CardHeader>
         <CardTitle className="text-base">Papel timbrado</CardTitle>
       </CardHeader>
