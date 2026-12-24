@@ -259,7 +259,7 @@ export function ContractsPage() {
                 <TableHead className="text-right">Total</TableHead>
                 <TableHead className="text-right">Pago</TableHead>
                 <TableHead className="text-right">Prazo / saldo</TableHead>
-                <TableHead>Situação</TableHead>
+                <TableHead className="text-right">Situação</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -310,8 +310,8 @@ export function ContractsPage() {
                     </span>
                     <span className="block font-semibold text-neutral-900">{brl(c.balance)}</span>
                   </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-xs">
+                  <TableCell className="text-right">
+                    <div className="flex flex-wrap justify-end gap-xs">
                       <Badge variant="outline">{CONTRACT_STATUS_LABEL[c.status] ?? c.status}</Badge>
                       {derivedBadges(c).map((b) => (
                         <Badge key={b.label} variant={b.tone}>

@@ -219,10 +219,12 @@ export function BridalGroupsPage() {
               <TableRow>
                 <TableHead>Grupo</TableHead>
                 <TableHead>Data do evento</TableHead>
-                <TableHead className="text-right">Pessoas</TableHead>
                 <TableHead>Local</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Contrato</TableHead>
+                {/* Daqui para a direita é o bloco de número e estado, como em Contratos:
+                    número solto no meio das colunas de texto puxava o olho para um vão. */}
+                <TableHead className="text-right">Pessoas</TableHead>
+                <TableHead className="text-right">Status</TableHead>
+                <TableHead className="text-right">Contrato</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -271,14 +273,14 @@ export function BridalGroupsPage() {
                     <TableCell className="whitespace-nowrap">
                       {formatEventDate(g.eventDate)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{g.members.length}</TableCell>
                     <TableCell className="whitespace-nowrap">
                       {LOCATION_LABEL[g.locationKind] ?? g.locationKind}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className="text-right tabular-nums">{g.members.length}</TableCell>
+                    <TableCell className="whitespace-nowrap text-right">
                       {GROUP_STATUS_LABEL[g.status] ?? g.status}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-right">
                       {g.contractCode ? (
                         <Badge variant="outline">
                           {g.contractCode}

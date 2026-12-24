@@ -57,3 +57,26 @@ busca voltando o intervalo para a primeira página.
 - Paginação e ordenação no servidor.
 - Seleção em lote (não há ação em lote para grupo).
 - Cartões de resumo.
+
+## Emenda (2026-12-24) — alinhamento coeso nas duas telas
+
+O Daniel apontou nos prints que as colunas misturavam esquerda e direita sem regra, e que
+as duas telas não combinavam entre si. A regra que ficou, igual nas duas:
+
+- **À esquerda:** identificação e texto livre (Noiva/Grupo, Data do evento, Local).
+- **À direita:** número, estado e selo (Total, Pago, Prazo/saldo, Situação; Pessoas,
+  Status, Contrato) — um bloco contíguo encostado na borda da tabela.
+
+Em **Contratos**, "Situação" era a única coluna à esquerda depois de três colunas de
+dinheiro à direita; passou para a direita (`justify-end` no flex dos selos, porque
+`text-right` não move filho flex).
+
+Em **Grupos**, "Pessoas" estava alinhada à direita entre "Data do evento" e "Local", as
+duas à esquerda — um número sozinho no meio do texto, que era o salto mais visível do
+print. A coluna desceu para depois de "Local", e Status e Contrato foram para a direita
+junto. Nenhum teste nem spec do e2e usa seletor posicional (`nth-child`), então a troca de
+ordem não quebra nada.
+
+**Verificação (smoke, a pedido dele):** `npx vitest run` nos dois arquivos de tela →
+**40/40**; `tsc --noEmit` e `eslint src/features/bridal --max-warnings 0` limpos. Sem
+bateria completa nem Playwright.
