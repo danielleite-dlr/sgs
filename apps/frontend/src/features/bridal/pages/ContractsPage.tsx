@@ -81,17 +81,23 @@ export function ContractsPage() {
     variables: active.vars,
     skip: !canRead,
   });
-  const contracts = useMemo(
-    () =>
-      (data?.contracts ?? []).filter((c) =>
-        matchesNameOrPhone(
-          [c.brideName, c.contractorName, c.code, c.groupName],
-          [c.bridePhone, c.contractorPhone],
-          search,
-        ),
+  const contracts = useMemo(() => {
+    const found = (data?.contracts ?? []).filter((c) =>
+      matchesNameOrPhone(
+        [c.brideName, c.contractorName, c.code, c.groupName],
+        [c.bridePhone, c.contractorPhone],
+        search,
       ),
-    [data, search],
-  );
+    );
+    // Em "Todos", contrato cancelado vai para o fim da fila: ele não pede nada de
+    // ninguém e empurrava para a segunda página os que pedem (quick 261224-ord). O
+    // `sort` do JS é estável, então dentro de cada grupo a ordem do servidor fica.
+    // Nos outros filtros nada muda — "Cancelados" lista só cancelado mesmo.
+    if (filter !== 'all') return found;
+    return [...found].sort(
+      (a, b) => Number(a.status === 'cancelled') - Number(b.status === 'cancelled'),
+    );
+  }, [data, search, filter]);
 
   // A seleção e a página valem para o que está na tela: mudar o filtro ou a busca zera as
   // duas, para ninguém marcar em lote um contrato que não está mais vendo.

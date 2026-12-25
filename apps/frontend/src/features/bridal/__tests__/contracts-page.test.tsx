@@ -101,6 +101,25 @@ describe('ContractsPage', () => {
     expect(screen.getByText('Bia Lima')).toBeInTheDocument();
   });
 
+  /** Quick 261224-ord: cancelado não pede nada; sai da frente de quem pede. */
+  it('em Todos, o cancelado vai para o fim da fila', async () => {
+    const CANCELADO = makeContract({
+      id: 'ct-canc',
+      code: 'CT-2030-000',
+      status: 'cancelled',
+      brideName: 'Carla Cancelada',
+    });
+    renderPage([
+      // o servidor devolve o cancelado primeiro (mais recente)
+      listMock({}, [withTypenames(CANCELADO), withTypenames(LATE), withTypenames(PENDING)]),
+    ]);
+    const table = await screen.findByTestId('contracts-table');
+    const codes = within(table)
+      .getAllByText(/^CT-2030-\d{3}$/)
+      .map((el) => el.textContent);
+    expect(codes).toEqual(['CT-2030-001', 'CT-2030-002', 'CT-2030-000']);
+  });
+
   it('busca filtra por nome da noiva enquanto digita (sem acento)', async () => {
     const JOSE = makeContract({
       id: 'ct-j',
