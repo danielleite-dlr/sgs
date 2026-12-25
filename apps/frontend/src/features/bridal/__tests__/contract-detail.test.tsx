@@ -6,6 +6,7 @@ import { useAuthStore } from '@/infrastructure/stores/auth.store';
 import {
   CancelContractMutation,
   ContractCancellationPreviewQuery,
+  ContractPdfQuery,
   ContractQuery,
   ContractReadinessQuery,
   ContractSignatureQuery,
@@ -64,6 +65,32 @@ const readinessMock = (
     },
   },
 });
+
+/**
+ * Quick 261224-doc: fora da ZapSign, o card do documento mostra o PDF do próprio sistema,
+ * com papel timbrado. Os testes que não mockam esta query caem no texto da versão.
+ */
+const pdfMock = (
+  doc: unknown = { __typename: 'ContractPdf', filename: 'contrato.pdf', base64: 'JVBERi0=' },
+): MockedResponse => ({
+  request: { query: ContractPdfQuery, variables: { id: 'ct1' } },
+  maxUsageCount: 10,
+  result: { data: { contractPdf: doc } },
+});
+
+function stubObjectUrl(): void {
+  // jsdom não implementa object URL; o iframe só precisa de um href qualquer.
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(() => 'blob:doc'),
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    configurable: true,
+    writable: true,
+    value: vi.fn(),
+  });
+}
 
 /** Fase 16: o card consulta o último envio para assinatura ao abrir. */
 const signatureMock = (request: unknown = null): MockedResponse => ({
@@ -278,6 +305,43 @@ describe('ContractDetailPage', () => {
     );
   });
 
+  /** Quick 261224-doc: o documento na tela é sempre o contrato timbrado. */
+  describe('documento do contrato', () => {
+    it('aguardando assinatura mostra o PDF do sistema, com o selo', async () => {
+      stubObjectUrl();
+      renderPage(makeContract({ status: 'awaiting_acceptance', acceptance: null }), [pdfMock()]);
+
+      const card = await screen.findByTestId('contract-document-card');
+      expect(await screen.findByTestId('contract-pdf-frame')).toBeInTheDocument();
+      expect(card).toHaveTextContent('Contrato (versão 1)');
+      expect(card).toHaveTextContent('Aguardando assinatura');
+      // O texto da versão segue acessível, recolhido, com o SHA-256.
+      expect(screen.getByTestId('contract-text')).toBeInTheDocument();
+    });
+
+    it('assinado fora do sistema mostra o mesmo PDF, com o selo e a data', async () => {
+      stubObjectUrl();
+      renderPage(
+        makeContract({
+          status: 'active',
+          acceptedAt: '2026-11-12T15:00:00.000Z',
+          acceptanceSource: 'manual',
+          acceptedVersion: 1,
+          acceptance: null,
+        }),
+        [pdfMock()],
+      );
+
+      expect(await screen.findByTestId('contract-pdf-frame')).toBeInTheDocument();
+      expect(screen.getByTestId('contract-doc-offline-badge')).toHaveTextContent(
+        'Assinado fora do sistema em',
+      );
+      // Não é a via da ZapSign: nada de "via assinada" aqui.
+      expect(screen.queryByTestId('contract-signed-frame')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('contract-signed-download')).not.toBeInTheDocument();
+    });
+  });
+
   /**
    * Assinatura concluída na ZapSign (quick 261224-ass). O webhook grava `acceptedAt` e a
    * origem no contrato, sem criar linha em `acceptances` — a tela mostrava "Aguardando
@@ -368,17 +432,7 @@ describe('ContractDetailPage', () => {
     });
 
     it('a via assinada entra no lugar do texto do contrato, com download', async () => {
-      // jsdom não implementa object URL; o iframe só precisa de um href qualquer.
-      Object.defineProperty(URL, 'createObjectURL', {
-        configurable: true,
-        writable: true,
-        value: vi.fn(() => 'blob:assinado'),
-      });
-      Object.defineProperty(URL, 'revokeObjectURL', {
-        configurable: true,
-        writable: true,
-        value: vi.fn(),
-      });
+      stubObjectUrl();
       renderPage(
         signedContract(),
         [
@@ -397,7 +451,7 @@ describe('ContractDetailPage', () => {
 
       const card = await screen.findByTestId('contract-document-card');
       expect(card).toHaveTextContent('Via assinada pelas duas partes');
-      expect(card).not.toHaveTextContent('Texto do contrato (versão');
+      expect(card).not.toHaveTextContent('Contrato (versão');
       expect(screen.getByTestId('contract-signed-frame')).toBeInTheDocument();
       expect(screen.getByTestId('contract-signed-download')).toBeInTheDocument();
       expect(screen.getByTestId('contract-signed-meta')).toHaveTextContent('SHA-256 abc123def456');

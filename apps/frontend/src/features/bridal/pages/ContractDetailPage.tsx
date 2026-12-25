@@ -93,6 +93,30 @@ export function ContractDetailPage() {
     [signedUrl],
   );
 
+  // Sem via da ZapSign, o card mostra o contrato do próprio sistema — com papel timbrado,
+  // como ele sai impresso. Vale para o que aguarda assinatura e para o que foi assinado no
+  // papel: o documento é o mesmo, muda o selo (quick 261224-doc).
+  const pdfQuery = useQuery<ContractPdfResult>(ContractPdfQuery, {
+    variables: { id },
+    // Com via da ZapSign é ela que aparece; se a busca falhar e não vier arquivo, o
+    // documento do sistema entra no lugar, para o card nunca ficar sem contrato.
+    skip:
+      !id ||
+      !canRead ||
+      (signedByProvider && (signedDocQuery.loading || signedDocQuery.data == null || signedDoc != null)),
+  });
+  const pdf = pdfQuery.data?.contractPdf ?? null;
+  const pdfUrl = useMemo(
+    () => (pdf ? URL.createObjectURL(base64ToBlob(pdf.base64, 'application/pdf')) : null),
+    [pdf],
+  );
+  useEffect(
+    () => () => {
+      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+    },
+    [pdfUrl],
+  );
+
   const [payOpen, setPayOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -128,6 +152,20 @@ export function ContractDetailPage() {
   }
 
   const cancelled = c.status === 'cancelled';
+  const signedOffline = c.acceptanceSource === 'manual' && c.acceptedAt != null;
+  // O texto da versão continua à mão, recolhido: é ele que casa com o SHA-256 gravado.
+  const textoDaVersao = (
+    <details className="mt-sm">
+      <summary className="cursor-pointer text-sm text-neutral-600">
+        Ver o texto da versão {c.currentVersion} · SHA-256 {c.currentTextSha256.slice(0, 12)}…
+      </summary>
+      <div className="mt-sm max-h-[32rem] overflow-y-auto pr-sm">
+        <div className="max-w-[80ch]">
+          <ContractTextView text={c.currentText} />
+        </div>
+      </div>
+    </details>
+  );
   // A ZapSign não cria linha em `acceptances`, mas grava `acceptedAt`/`acceptedVersion`:
   // o PDF do servidor já sai sem o carimbo de "documento não aceito".
   const hasAcceptance = c.acceptance != null || c.acceptedAt != null;
@@ -549,10 +587,17 @@ export function ContractDetailPage() {
 
       <Card className="max-w-none" data-testid="contract-document-card">
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-sm space-y-0 pb-sm">
-          <CardTitle className="text-base">
-            {signedUrl && signedDoc
-              ? 'Via assinada pelas duas partes'
-              : `Texto do contrato (versão ${c.currentVersion}) · SHA-256 ${c.currentTextSha256.slice(0, 12)}…`}
+          <CardTitle className="flex flex-wrap items-center gap-sm text-base">
+            {signedDoc ? 'Via assinada pelas duas partes' : `Contrato (versão ${c.currentVersion})`}
+            {/* O documento é sempre o mesmo; o selo diz em que pé está a assinatura. */}
+            {!signedDoc && signedOffline && (
+              <Badge variant="success" data-testid="contract-doc-offline-badge">
+                Assinado fora do sistema em {formatDateTime(c.acceptedAt!)}
+              </Badge>
+            )}
+            {!signedDoc && !signedOffline && c.status === 'awaiting_acceptance' && (
+              <Badge variant="outline">Aguardando assinatura</Badge>
+            )}
           </CardTitle>
           {signedUrl && signedDoc && (
             <Button
@@ -575,8 +620,8 @@ export function ContractDetailPage() {
         </CardHeader>
         <CardContent>
           {signedUrl && signedDoc ? (
-            // Assinado: a via que vale é o PDF da ZapSign, com as duas assinaturas sobre as
-            // linhas — o texto da versão fica abaixo, recolhido, para conferência.
+            // Assinado na ZapSign: a via que vale é a de lá, com as duas assinaturas sobre
+            // as linhas.
             <>
               <iframe
                 title="Via assinada do contrato"
@@ -588,20 +633,23 @@ export function ContractDetailPage() {
                 {signedDoc.signedAt ? `Assinado em ${formatDateTime(signedDoc.signedAt)} · ` : ''}
                 SHA-256 {signedDoc.sha256.slice(0, 12)}… · {Math.round(signedDoc.sizeBytes / 1024)} KB
               </p>
-              <details className="mt-sm">
-                <summary className="cursor-pointer text-sm text-neutral-600">
-                  Ver o texto da versão {c.currentVersion}
-                </summary>
-                <div className="mt-sm max-h-[32rem] overflow-y-auto pr-sm">
-                  <div className="max-w-[80ch]">
-                    <ContractTextView text={c.currentText} />
-                  </div>
-                </div>
-              </details>
+              {textoDaVersao}
+            </>
+          ) : pdfUrl ? (
+            // Papel assinado ou assinatura pendente: o contrato do sistema, com o papel
+            // timbrado, como ele sai impresso. Sem assinatura nenhuma no documento.
+            <>
+              <iframe
+                title={`Contrato ${c.code}`}
+                data-testid="contract-pdf-frame"
+                src={pdfUrl}
+                className="h-[32rem] w-full rounded-md border border-neutral-200 bg-white"
+              />
+              {textoDaVersao}
             </>
           ) : (
-            /* Documento inteiro numa caixa com rolagem: antes esticava a página por
-               uma tela e meia, e a linha corria a largura toda (quick 261224-ctd). */
+            /* Enquanto o PDF não chega (ou se falhar), o texto da versão segura a tela.
+               Documento numa caixa com rolagem: antes esticava a página (quick 261224-ctd). */
             <div className="max-h-[32rem] overflow-y-auto pr-sm">
               <div className="max-w-[80ch]">
                 <ContractTextView text={c.currentText} />
